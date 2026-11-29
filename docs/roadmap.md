@@ -65,10 +65,12 @@ Microtarefas (agentes em paralelo):
 - [ ] Corpus: documento com imagens (raster, vetorial, decorativa, escaneada)
 
 Microtarefas, 1ª leva (agentes em paralelo):
-- [ ] **0.2.0-a** (`agent/corpus-imagens`, achado 014): documento `images` no corpus (raster JPEG e PNG, com transparência, figura vetorial, imagem decorativa, imagem repetida, página escaneada) nos 5 produtores
+- [x] **0.2.0-a** (`agent/corpus-imagens`, achado 014): documento `images` no corpus (raster JPEG e PNG, com transparência, figura vetorial, imagem decorativa, imagem repetida, página escaneada) nos 5 produtores
 - [x] **0.2.0-b** (`agent/imagens-medidas`, achado 015): como cada produtor guarda imagens (filtros, máscaras, forms, repetição, `/Alt`, tamanho exibido × nativo, decorativas); `dump` mostra o que faltar
 - [ ] **0.2.0-c** (`agent/imagens-extracao`, achado 016): extração e gravação (JPEG sem recodificar, resto em PNG, deduplicação), caminhos da decisão 0004, `--assets`, `--no-images`, `![alt](…)` na posição de leitura
 - [x] **0.2.0-d** (`agent/paginas-escaneadas`, achado 017): detectar página escaneada (imagem cobrindo a página, sem texto ou só com texto invisível de OCR), renderizar a página e avisar
+
+- [ ] **0.2.0-e** (`agent/scans-reais`, achado 017): scans reais do documento `images`: o LibreOffice põe o scan só dentro das margens (59 % da folha) com o número da página visível, e hoje sai como "has no text"; a camada OCR do LaTeX (p. 5) já é reconhecida. Teste positivo nos 5 PDFs
 
 2ª leva (depois das medidas da 0.2.0-b): legenda como texto alternativo (legenda geométrica, depois `/Alt`; sem repetir a legenda como parágrafo), filtro de decorativas (regras propostas no achado 015, a medir no corpus `images`), form de figura e figura vetorial renderizados como uma imagem, scan de uma imagem só copiando o JPEG original, validação de scans reais (achado 017).
 
