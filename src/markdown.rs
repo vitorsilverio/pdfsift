@@ -12,7 +12,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::layout::group::{ALIGN_TOL, SIZE_TOL, is_marker};
+use crate::layout::group::{ALIGN_TOL, BASELINE_TOL, SIZE_TOL, is_marker};
 use crate::layout::hyphen::{self, Candidate, Decision, DocEvidence, HyphenSignals};
 use crate::layout::{Block, CharKind, Page, Word};
 
@@ -194,53 +194,113 @@ fn isolated(page: &Page, i: usize) -> bool {
     })
 }
 
-/// Typographic heading candidates: (block, size or None for "bold at body size").
-fn typo_candidates(pages: &[Page], body: f32) -> Vec<(BlockId, Option<f32>)> {
+/// A typographic heading candidate.
+#[derive(Clone, Copy, Debug)]
+struct TypoCand {
+    id: BlockId,
+    /// Heading-sized: its size; None for "bold at body size".
+    size: Option<f32>,
+    lines: usize,
+}
+
+/// Typographic heading candidates, in reading order. Up to [`MAX_TITLE_LINES`] lines
+/// here: only the title may keep more than [`MAX_HEADING_LINES`] ([`typo_levels`]).
+fn typo_candidates(pages: &[Page], body: f32) -> Vec<TypoCand> {
     let mut out = Vec::new();
     for (pi, p) in pages.iter().enumerate() {
         for (bi, b) in p.blocks.iter().enumerate() {
-            if !heading_shaped(b, MAX_HEADING_LINES) || !isolated(p, bi) {
+            if !heading_shaped(b, MAX_TITLE_LINES) || !isolated(p, bi) {
                 continue;
             }
+            let lines = b.lines.len();
             if b.size >= HEADING_SIZE_RATIO * body {
-                out.push(((pi, bi), Some(b.size)));
-            } else if b.style.bold && b.lines.len() == 1 && (b.size - body).abs() <= SIZE_TOL * body
-            {
-                out.push(((pi, bi), None));
+                out.push(TypoCand {
+                    id: (pi, bi),
+                    size: Some(b.size),
+                    lines,
+                });
+            } else if b.style.bold && lines == 1 && (b.size - body).abs() <= SIZE_TOL * body {
+                out.push(TypoCand {
+                    id: (pi, bi),
+                    size: None,
+                    lines,
+                });
             }
         }
     }
     out
 }
 
-/// Levels from typography: heading sizes ranked from the largest (level 1); bold at
-/// body size comes after every size.
-fn typo_levels(cands: &[(BlockId, Option<f32>)]) -> Vec<(BlockId, u8)> {
-    let mut sizes: Vec<f32> = Vec::new();
-    for s in cands.iter().filter_map(|c| c.1) {
-        if !sizes.iter().any(|x| (x - s).abs() <= SIZE_TOL * x.max(s)) {
-            sizes.push(s);
+/// Index of `s` among the size classes (`None` = bold at body size, its own class).
+fn size_class(classes: &mut Vec<Option<f32>>, s: Option<f32>) -> usize {
+    let same = |x: &Option<f32>| match (x, s) {
+        (Some(x), Some(s)) => (x - s).abs() <= SIZE_TOL * x.max(s),
+        (None, None) => true,
+        _ => false,
+    };
+    match classes.iter().position(same) {
+        Some(i) => i,
+        None => {
+            classes.push(s);
+            classes.len() - 1
         }
     }
-    sizes.sort_by(|a, b| b.total_cmp(a));
-    cands
-        .iter()
-        .map(|(id, s)| {
-            let rank = match s {
-                Some(s) => sizes
-                    .iter()
-                    .position(|x| (x - s).abs() <= SIZE_TOL * x.max(*s))
-                    .unwrap_or(0),
-                None => sizes.len(),
-            };
-            (*id, u8::try_from(rank + 1).unwrap_or(6).min(6))
-        })
-        .collect()
 }
 
-/// Matches outline titles to blocks on their target page (then the next one, for
-/// destinations that point just before the heading).
-fn outline_levels(pages: &[Page], outline: &[OutlineEntry]) -> Vec<(BlockId, u8)> {
+/// Levels from typography. Front matter first: on page 1, the candidates before the
+/// first one whose size class occurs again are the title (the largest, level 1) and
+/// one-off lines that are not headings (LaTeX's 12 pt author line, the `Resumo` label).
+/// Then heading sizes ranked from the largest (level 1, as the title: Chrome's title and
+/// H1 share 24 pt); bold at body size comes after every size.
+fn typo_levels(cands: &[TypoCand]) -> Vec<(BlockId, u8)> {
+    let mut classes: Vec<Option<f32>> = Vec::new();
+    let class: Vec<usize> = cands
+        .iter()
+        .map(|c| size_class(&mut classes, c.size))
+        .collect();
+    let mut counts = vec![0usize; classes.len()];
+    for &k in &class {
+        counts[k] += 1;
+    }
+    let first_repeated = class
+        .iter()
+        .position(|&k| counts[k] >= 2)
+        .unwrap_or(cands.len());
+    let front: Vec<usize> = (0..first_repeated)
+        .filter(|&i| cands[i].id.0 == 0)
+        .collect();
+    let title = front
+        .iter()
+        .copied()
+        .filter(|&i| cands[i].size.is_some())
+        .max_by(|&a, &b| {
+            let (sa, sb) = (cands[a].size.unwrap_or(0.0), cands[b].size.unwrap_or(0.0));
+            sa.total_cmp(&sb).then(b.cmp(&a))
+        });
+    let kept: Vec<usize> = (0..cands.len())
+        .filter(|i| !front.contains(i) && cands[*i].lines <= MAX_HEADING_LINES)
+        .collect();
+    let mut sizes: Vec<f32> = kept.iter().filter_map(|&i| cands[i].size).collect();
+    sizes.sort_by(|a, b| b.total_cmp(a));
+    sizes.dedup_by(|a, b| (*a - *b).abs() <= SIZE_TOL * a.max(*b));
+    let mut out: Vec<(BlockId, u8)> = title.map(|t| (cands[t].id, 1)).into_iter().collect();
+    for i in kept {
+        let rank = match cands[i].size {
+            Some(s) => sizes
+                .iter()
+                .position(|x| (x - s).abs() <= SIZE_TOL * x.max(s))
+                .unwrap_or(0),
+            None => sizes.len(),
+        };
+        out.push((cands[i].id, u8::try_from(rank + 1).unwrap_or(6).min(6)));
+    }
+    out
+}
+
+/// Matches outline titles to blocks on their target page, then the next and the previous
+/// one (destinations that point just before or after the heading: arXiv 2509.23299's
+/// `References` points to p. 5, the heading is at the end of p. 4).
+fn outline_levels(pages: &[Page], outline: &[OutlineEntry], body: f32) -> Vec<(BlockId, u8)> {
     let mut taken: BTreeSet<BlockId> = BTreeSet::new();
     let mut out = Vec::new();
     for e in outline {
@@ -249,18 +309,25 @@ fn outline_levels(pages: &[Page], outline: &[OutlineEntry]) -> Vec<(BlockId, u8)
             continue;
         }
         let want_unnumbered = norm_unnumbered(&e.title);
-        let found = [e.page, e.page + 1].into_iter().find_map(|n| {
-            let pi = n.checked_sub(1)?;
-            let p = pages.get(pi)?;
-            p.blocks.iter().enumerate().find_map(|(bi, b)| {
-                if taken.contains(&(pi, bi)) || b.lines.len() > MAX_HEADING_LINES {
-                    return None;
-                }
-                let t = block_text(b);
-                let hit = norm(&t) == want || norm_unnumbered(&t) == want_unnumbered;
-                hit.then_some((pi, bi))
-            })
-        });
+        let found = [e.page, e.page + 1, e.page.saturating_sub(1)]
+            .into_iter()
+            .find_map(|n| {
+                let pi = n.checked_sub(1)?;
+                let p = pages.get(pi)?;
+                p.blocks.iter().enumerate().find_map(|(bi, b)| {
+                    // Smaller text is a figure label repeating the title (arXiv 2509.23299:
+                    // `SSL Encoder` inside Fig. 1, 7.3 pt, before the 10 pt heading).
+                    if taken.contains(&(pi, bi))
+                        || b.lines.len() > MAX_HEADING_LINES
+                        || b.size < FOOTNOTE_RATIO * body
+                    {
+                        return None;
+                    }
+                    let t = block_text(b);
+                    let hit = norm(&t) == want || norm_unnumbered(&t) == want_unnumbered;
+                    hit.then_some((pi, bi))
+                })
+            });
         if let Some(id) = found {
             taken.insert(id);
             out.push((id, u8::try_from(e.level.clamp(1, 6)).unwrap_or(6)));
@@ -324,22 +391,22 @@ fn headings(
     };
     match source {
         HeadingSource::Outline => (
-            with_title(outline_levels(pages, outline)),
+            with_title(outline_levels(pages, outline, body)),
             HeadingSource::Outline,
         ),
-        HeadingSource::Tags => (tagged(), HeadingSource::Tags),
+        HeadingSource::Tags => (with_title(tagged()), HeadingSource::Tags),
         HeadingSource::Typography => (
             typo_levels(&typo_candidates(pages, body)),
             HeadingSource::Typography,
         ),
         HeadingSource::Auto => {
-            let o = outline_levels(pages, outline);
+            let o = outline_levels(pages, outline, body);
             if use_outline(&o) {
                 return (with_title(o), HeadingSource::Outline);
             }
             let t = tagged();
             if !t.is_empty() {
-                return (t, HeadingSource::Tags);
+                return (with_title(t), HeadingSource::Tags);
             }
             (
                 typo_levels(&typo_candidates(pages, body)),
@@ -518,7 +585,9 @@ fn comment_safe(s: &str) -> String {
 enum Item<'a> {
     PageMarker(usize),
     NoText(usize),
-    Heading(u8, Vec<Seg<'a>>),
+    /// Level, lines, and (page, baseline of the last line, size) to rejoin a heading
+    /// cut in two on one line.
+    Heading(u8, Vec<Seg<'a>>, (usize, f32, f32)),
     Paragraph {
         segs: Vec<Seg<'a>>,
         size: f32,
@@ -685,7 +754,22 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                 None => Kind::Paragraph,
             };
             match kind {
-                Kind::Heading(l) => items.push(Item::Heading(l, segs(false))),
+                Kind::Heading(l) => {
+                    let base = b.lines.first().map_or(0.0, |l| l.baseline);
+                    let end = b.lines.last().map_or(0.0, |l| l.baseline);
+                    // `4.` and `CONCLUSIONS` are two blocks when the number sits far
+                    // from the text (arXiv 2509.09931, a gap wider than LINE_SPLIT_GAP).
+                    if let Some(Item::Heading(pl, ps, (pp, pb, psize))) = items.last_mut()
+                        && *pl == l
+                        && *pp == p.number
+                        && (base - *pb).abs() <= BASELINE_TOL * psize.max(b.size)
+                    {
+                        ps.extend(segs(false));
+                        *pb = end;
+                        continue;
+                    }
+                    items.push(Item::Heading(l, segs(false), (p.number, end, b.size)));
+                }
                 Kind::Code => items.push(Item::Code(code_text(b))),
                 Kind::ListItem => {
                     let m = &b.lines[0].words[0];
@@ -753,7 +837,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
             Item::NoText(n) => {
                 out.push_str(&format!("<!-- pdfsift: page {n} has no text layer -->\n"))
             }
-            Item::Heading(l, segs) => {
+            Item::Heading(l, segs, _) => {
                 let mut t = escape_inline(&join_lines(segs, &ev));
                 if t.ends_with('#') {
                     t.insert(t.len() - 1, '\\');
