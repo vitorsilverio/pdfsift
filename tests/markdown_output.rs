@@ -221,3 +221,58 @@ fn page_selection_and_markers_off() {
     assert!(md.contains("# Palavras compostas"));
     assert!(!md.contains("# Introdução"));
 }
+
+/// Footnote marks are Unicode superscripts, never glued digits (achado 011, 0.1.1-a):
+/// the call site reads `frase.¹` for every producer, and a footnote whose mark is a
+/// superscript reads `¹ Notas`. Baseline marks stay (LibreOffice `1 Notas`, Chrome's
+/// `1.` list). Elsewhere the output has no superscript the source lacks.
+#[test]
+fn footnote_marks_are_superscripts() {
+    const SUPS: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+    for pdf in corpus("generated") {
+        let Some(md) = convert(&pdf, &[]) else {
+            return;
+        };
+        let name = pdf.display().to_string().replace('\\', "/");
+        if name.contains("/kitchen-sink/") {
+            assert!(md.contains("desta frase.¹\n"), "{name}: call mark");
+            for glued in ["frase.1", "frase. 1", "1Notas", "¹Notas"] {
+                assert!(!md.contains(glued), "{name}: {glued}");
+            }
+            let note =
+                if name.ends_with("pandoc-typst.pdf") || name.ends_with("pandoc-lualatex.pdf") {
+                    "\n¹ Notas de rodapé"
+                } else if name.ends_with("libreoffice.pdf") {
+                    "\n1 Notas de rodapé"
+                } else {
+                    "\n1. Notas de rodapé"
+                };
+            assert!(md.contains(note), "{name}: footnote {note:?}");
+        } else {
+            // Only the source's own superscript chars (`m³` in hard-tables).
+            let count = |s: &str| s.chars().filter(|c| SUPS.contains(c)).count();
+            assert!(
+                count(&md) <= count(&source_md(&pdf)),
+                "{name}: unexpected superscript"
+            );
+        }
+    }
+    let third = |f: &str| {
+        let pdf = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/corpus/third-party/arxiv")
+            .join(f);
+        convert(&pdf, &[])
+    };
+    let Some(md) = third("2509.09931v1.pdf") else {
+        return;
+    };
+    assert!(md.contains("Ee-Leng Tan¹, Jun Wei Yeow¹,"));
+    let Some(md) = third("2509.23299v2.pdf") else {
+        return;
+    };
+    assert!(md.contains("Boyi Kang²,¹ †"));
+    assert!(md.contains("learning rate of 1 × 10⁻³ exponentially"));
+    // A raised run with a letter is left alone, not half-converted.
+    assert!(md.contains("−(1−γ)"));
+    assert!(md.contains("\n¹ https://huggingface.co/openai/whisper-large-v3"));
+}
