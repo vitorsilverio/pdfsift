@@ -5,12 +5,17 @@
 //!   that touches PDFium).
 //! - [`group`] holds the grouping heuristics as pure functions over these types, so
 //!   they can be unit-tested with synthetic characters.
+//! - [`columns`] finds column gutters on the words (before lines are formed) and
+//!   splits the page into regions in reading order.
 //!
 //! All coordinates are PDF points with the origin at the TOP-left of the page
 //! (y grows downwards), the same convention as `pdfsift dump`.
 
+pub mod columns;
 pub mod extract;
 pub mod group;
+
+pub use columns::Region;
 
 use pdfium_render::prelude::PdfPage;
 
@@ -18,11 +23,13 @@ use pdfium_render::prelude::PdfPage;
 pub fn analyze_page(page: &PdfPage, number: usize) -> Page {
     let chars = extract::page_chars(page);
     let marks = extract::page_path_marks(page);
+    let (regions, blocks) = group::layout_from_chars(&chars, &marks);
     Page {
         number,
         width: page.width().value,
         height: page.height().value,
-        blocks: group::blocks_from_chars(&chars, &marks),
+        regions,
+        blocks,
     }
 }
 
@@ -171,6 +178,8 @@ pub struct Block {
     pub bbox: Rect,
     pub size: f32,
     pub style: Style,
+    /// Index into [`Page::regions`] (the column or full-width band the block is in).
+    pub region: usize,
 }
 
 /// One page after grouping.
@@ -180,5 +189,8 @@ pub struct Page {
     pub number: usize,
     pub width: f32,
     pub height: f32,
+    /// Regions in reading order (full-width bands and columns, see [`columns`]).
+    pub regions: Vec<Region>,
+    /// Blocks in reading order: region by region, top to bottom inside a region.
     pub blocks: Vec<Block>,
 }

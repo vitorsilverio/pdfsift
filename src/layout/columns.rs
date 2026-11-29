@@ -1,0 +1,709 @@
+//! Column detection and reading order (docs/arquitetura.md, part 2, stage 4;
+//! docs/achados/005-colunas-ordem-de-leitura.md).
+//!
+//! Runs on words, **before** line formation, so that no line can cross a column
+//! gutter. A fixed gap threshold cannot find gutters: justified word gaps reach
+//! 20–31 pt while real gutters are 8–15 pt (finding 003, finding 5). What a gutter has
+//! and a wide word gap does not is **vertical consistency**: the same x-range is empty
+//! in every text row over a long run of rows, with text on both sides.
+//!
+//! The algorithm:
+//! 1. Rows: words clustered by baseline (page-wide, so the two columns of LaTeX's
+//!    aligned baselines share a row; rows with text on only one side are fine).
+//! 2. Stripes: sweep the rows top to bottom keeping the x-intervals that are empty in
+//!    every row so far (an interval narrows as rows are added and dies when a word
+//!    crosses it). Every free interval of a row at least [`MIN_GUTTER`] wide starts or
+//!    continues a stripe.
+//! 3. A stripe is *consistent* when, after dropping the leading rows that have text on
+//!    only one side, it still has [`MIN_ROWS`] rows with text on each side.
+//! 4. A consistent stripe is a *gutter* when the columns it separates look like prose:
+//!    each one at least [`MIN_COLUMN_WIDTH`] wide and typically filled
+//!    ([`MIN_FILL`]). Columns are bounded by neighbouring consistent stripes, so a
+//!    table (several narrow, ragged columns) is never split into page-level columns:
+//!    being conservative here only leaves a borderless table to the table stage.
+//! 5. Bands and regions: rows covered by the same set of gutters form a band; a band
+//!    with `n` gutters has `n + 1` column regions. Reading order is bands top to
+//!    bottom and, inside a band, columns left to right.
+//!
+//! Pure functions over our own types, unit-tested with synthetic words.
+
+use std::cmp::Ordering;
+
+use super::group::{BASELINE_TOL, MAX_LEADING};
+use super::{Rect, Word};
+
+/// Minimum width of a gutter, in em of the page's body size. Measured gutters, as the
+/// band left empty by every row of the column run (finding 005): LaTeX 0.75–0.80 em
+/// (7.5–8 pt at 10 pt, narrower than the nominal 10 pt `\columnsep`), Typst
+/// 1.12–1.16, LibreOffice 1.19–1.21, Chrome 1.42. It must stay above the list
+/// marker → text gap (at most 0.59 em, finding 004, finding 7), which is empty in every
+/// row of a list with hanging indent. The margin on the LaTeX side is small (0.05 em).
+pub const MIN_GUTTER: f32 = 0.7;
+
+/// Minimum number of rows with text on EACH side of a stripe. Rivers (word gaps of
+/// loose justified lines that line up) of at least [`MIN_GUTTER`] last at most 8
+/// page rows in the corpus (Chrome, which justifies without hyphenating; about 4
+/// lines of one column, since Chrome's two columns do not share baselines); real
+/// columns have 20–55 rows per page. Tables of the kitchen-sink document have 5–6.
+pub const MIN_ROWS: usize = 6;
+
+/// Minimum width of a text column, in em of the body size. Columns of the A5 corpus
+/// measure 13.3 em (LibreOffice, 12 pt) to 16.5 em (LaTeX). A river splits a
+/// 16 em column into halves of at most 7.5 em; kitchen-sink table columns are
+/// 4.7–13.3 em but always have neighbouring stripes (see [`NEIGHBOR_OVERLAP`]).
+pub const MIN_COLUMN_WIDTH: f32 = 10.0;
+
+/// Minimum median fill of a text column: median width of a row's text on that side,
+/// divided by the column width. Justified prose: 0.97–1.00 in the corpus; the lowest
+/// is 0.59 (LibreOffice page 1, where an indented abstract and a 28 pt title broken
+/// over 4 lines fill column 1). Table columns without neighbours were not observed
+/// yet (the kitchen-sink tables measure 0.29–1.00 but are rejected by their
+/// neighbours); this guard is for two-column tables with short cells.
+pub const MIN_FILL: f32 = 0.5;
+
+/// Another empty stripe (consistent or not) bounds a column when it overlaps at least
+/// this fraction of the stripe's rows, so a table is seen as several narrow columns (and rejected)
+/// while a small table inside one text column does not shrink that column.
+pub const NEIGHBOR_OVERLAP: f32 = 0.5;
+
+/// One region of the page in reading order: a full-width band (`columns == 1`) or one
+/// column of a multi-column band.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Region {
+    /// Union of the boxes of the words assigned to the region.
+    pub rect: Rect,
+    /// Index of the band (top to bottom).
+    pub band: usize,
+    /// 0-based column inside the band (left to right).
+    pub column: usize,
+    /// Number of columns of the band.
+    pub columns: usize,
+}
+
+/// A detected column gutter: an x-range empty in every row of a run of rows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Gutter {
+    pub left: f32,
+    pub right: f32,
+    /// Row indices (see [`rows`]) covered by the gutter, inclusive.
+    pub first_row: usize,
+    pub last_row: usize,
+}
+
+/// Words sharing a baseline across the whole page (no x splitting).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Row {
+    /// Indices into the word slice, left to right.
+    pub words: Vec<usize>,
+    pub baseline: f32,
+    /// Merged x-intervals covered by the words, left to right.
+    pub spans: Vec<(f32, f32)>,
+}
+
+impl Row {
+    fn left(&self) -> f32 {
+        self.spans.first().map_or(f32::INFINITY, |s| s.0)
+    }
+    fn right(&self) -> f32 {
+        self.spans.last().map_or(f32::NEG_INFINITY, |s| s.1)
+    }
+    /// Leftmost and rightmost covered x strictly inside `(lo, hi)`.
+    fn extent_in(&self, lo: f32, hi: f32) -> Option<(f32, f32)> {
+        let mut out: Option<(f32, f32)> = None;
+        for &(a, b) in &self.spans {
+            if a >= lo && b <= hi {
+                out = Some(out.map_or((a, b), |(l, r)| (l.min(a), r.max(b))));
+            }
+        }
+        out
+    }
+}
+
+fn finite(w: &Word) -> bool {
+    w.bbox.left.is_finite()
+        && w.bbox.right.is_finite()
+        && w.baseline.is_finite()
+        && w.size.is_finite()
+        && w.size > 0.0
+}
+
+/// Dominant size of the words (by characters, 0.1 pt buckets; ties → larger).
+pub fn body_size(words: &[Word]) -> f32 {
+    let mut buckets: Vec<(i64, usize)> = Vec::new();
+    for w in words.iter().filter(|w| finite(w)) {
+        let k = (w.size * 10.0).round() as i64;
+        match buckets.iter_mut().find(|(b, _)| *b == k) {
+            Some((_, c)) => *c += w.len,
+            None => buckets.push((k, w.len)),
+        }
+    }
+    buckets
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)))
+        .map_or(0.0, |(k, _)| k as f32 / 10.0)
+}
+
+/// Clusters the (finite) words into page-wide rows by baseline, top to bottom.
+pub fn rows(words: &[Word]) -> Vec<Row> {
+    let mut idx: Vec<usize> = (0..words.len()).filter(|&i| finite(&words[i])).collect();
+    idx.sort_by(|&a, &b| {
+        cmp(words[a].baseline, words[b].baseline)
+            .then(cmp(words[a].bbox.left, words[b].bbox.left))
+            .then(a.cmp(&b))
+    });
+    let mut clusters: Vec<Vec<usize>> = Vec::new();
+    for i in idx {
+        if let Some(c) = clusters.last_mut() {
+            let first = &words[c[0]];
+            let size = first.size.min(words[i].size);
+            if (words[i].baseline - first.baseline).abs() <= BASELINE_TOL * size {
+                c.push(i);
+                continue;
+            }
+        }
+        clusters.push(vec![i]);
+    }
+    clusters
+        .into_iter()
+        .map(|mut c| {
+            c.sort_by(|&a, &b| cmp(words[a].bbox.left, words[b].bbox.left).then(a.cmp(&b)));
+            let mut spans: Vec<(f32, f32)> = Vec::new();
+            for &i in &c {
+                let (l, r) = (words[i].bbox.left, words[i].bbox.right);
+                match spans.last_mut() {
+                    Some(s) if l <= s.1 => s.1 = s.1.max(r),
+                    _ => spans.push((l, r)),
+                }
+            }
+            Row {
+                baseline: words[c[0]].baseline,
+                words: c,
+                spans,
+            }
+        })
+        .collect()
+}
+
+/// A run of rows sharing an empty x-interval.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Stripe {
+    lo: f32,
+    hi: f32,
+    first: usize,
+    last: usize,
+}
+
+/// Maximum number of stripes followed at once (see [`stripes`]).
+const MAX_ACTIVE: usize = 256;
+
+/// Sweeps the rows and returns every maximal stripe at least `min_gap` wide.
+fn stripes(rows: &[Row], min_gap: f32) -> Vec<Stripe> {
+    let x0 = rows.iter().map(Row::left).fold(f32::INFINITY, f32::min) - 1.0;
+    let x1 = rows
+        .iter()
+        .map(Row::right)
+        .fold(f32::NEG_INFINITY, f32::max)
+        + 1.0;
+    let mut active: Vec<Stripe> = Vec::new();
+    let mut closed: Vec<Stripe> = Vec::new();
+    for (i, row) in rows.iter().enumerate() {
+        // Free intervals of the row, including the outer ones (a row with text on one
+        // side only does not cross a gutter on the other side).
+        let mut free = Vec::new();
+        let mut x = x0;
+        for &(a, b) in &row.spans {
+            if a - x >= min_gap {
+                free.push((x, a));
+            }
+            x = x.max(b);
+        }
+        if x1 - x >= min_gap {
+            free.push((x, x1));
+        }
+        let mut next: Vec<Stripe> = Vec::new();
+        for s in active {
+            let mut alive = false;
+            for &(a, b) in &free {
+                let (lo, hi) = (s.lo.max(a), s.hi.min(b));
+                if hi - lo >= min_gap {
+                    next.push(Stripe {
+                        lo,
+                        hi,
+                        first: s.first,
+                        last: i,
+                    });
+                    alive = true;
+                }
+            }
+            if !alive {
+                closed.push(s);
+            }
+        }
+        // Several stripes can narrow to the same interval: keep the oldest (longest).
+        next.sort_by(|a, b| {
+            cmp(a.lo, b.lo)
+                .then(cmp(a.hi, b.hi))
+                .then(a.first.cmp(&b.first))
+        });
+        next.dedup_by(|b, a| a.lo == b.lo && a.hi == b.hi);
+        // A free interval starts a new stripe unless a live stripe already spans all of
+        // it: a narrower live stripe (say, the page margin) does not represent the
+        // wider empty band that starts here (the gutter under a full-width title).
+        for &(a, b) in &free {
+            if !next.iter().any(|s| s.lo == a && s.hi == b) {
+                next.push(Stripe {
+                    lo: a,
+                    hi: b,
+                    first: i,
+                    last: i,
+                });
+            }
+        }
+        // Bound the work on pathological pages (thousands of scattered glyphs): keep
+        // the oldest stripes, which are the ones that can become gutters.
+        if next.len() > MAX_ACTIVE {
+            next.sort_by(|a, b| a.first.cmp(&b.first).then(cmp(a.lo, b.lo)));
+            closed.extend(next.drain(MAX_ACTIVE..));
+        }
+        active = next;
+    }
+    closed.extend(active);
+    closed.sort_by(|a, b| a.first.cmp(&b.first).then(cmp(a.lo, b.lo)));
+    closed
+}
+
+/// A stripe with text on both sides over enough rows. Leading rows that only have
+/// text on the LEFT and sit more than [`MAX_LEADING`] above the first row with text
+/// on the right are dropped from it: they are read first in any case, and leaving
+/// them to the band above keeps a full-width paragraph whose short last line stops
+/// before the gutter in one piece (Chrome abstract: 3.8 em above column 2, finding
+/// 005). Closer left-only rows are the top of the left column when the columns do not
+/// share baselines, and stay. Leading rows with text only on the right are always
+/// kept: they are the top of the right column when its first baseline is higher
+/// (LibreOffice page 1, Typst page 3), and moving them up would read them before the
+/// left column.
+fn consistent(s: &Stripe, rows: &[Row], body: f32) -> Option<Stripe> {
+    let has_left = |r: &Row| r.left() < s.lo;
+    let has_right = |r: &Row| r.right() > s.hi;
+    let first_right = s.first + rows[s.first..=s.last].iter().position(has_right)?;
+    let limit = rows[first_right].baseline - MAX_LEADING * body;
+    let start = (s.first..first_right)
+        .find(|&i| rows[i].baseline >= limit)
+        .unwrap_or(first_right);
+    let span = &rows[start..=s.last];
+    let left_rows = span.iter().filter(|r| has_left(r)).count();
+    let right_rows = span.iter().filter(|r| has_right(r)).count();
+    (left_rows >= MIN_ROWS && right_rows >= MIN_ROWS).then_some(Stripe { first: start, ..*s })
+}
+
+/// Width and median fill of the text in `(lo, hi)` over the rows `first..=last`.
+fn column_shape(rows: &[Row], first: usize, last: usize, lo: f32, hi: f32) -> (f32, f32) {
+    let extents: Vec<(f32, f32)> = rows[first..=last]
+        .iter()
+        .filter_map(|r| r.extent_in(lo, hi))
+        .collect();
+    let left = extents.iter().map(|e| e.0).fold(f32::INFINITY, f32::min);
+    let right = extents
+        .iter()
+        .map(|e| e.1)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let width = right - left;
+    if extents.is_empty() || width <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let mut fills: Vec<f32> = extents.iter().map(|e| (e.1 - e.0) / width).collect();
+    fills.sort_by(|a, b| cmp(*a, *b));
+    (width, fills[fills.len() / 2])
+}
+
+/// Detects the column gutters of a page. `rows` must come from [`rows`] on the same
+/// words; `body` is the body font size ([`body_size`]).
+pub fn gutters(rows: &[Row], body: f32) -> Vec<Gutter> {
+    if rows.is_empty() || !body.is_finite() || body <= 0.0 {
+        return Vec::new();
+    }
+    let all = stripes(rows, MIN_GUTTER * body);
+    let cands: Vec<Stripe> = all
+        .iter()
+        .filter(|s| s.last + 1 - s.first >= MIN_ROWS)
+        .filter_map(|s| consistent(s, rows, body))
+        .collect();
+    let overlap = |a: &Stripe, b: &Stripe| {
+        (a.last.min(b.last) + 1).saturating_sub(a.first.max(b.first)) as f32
+    };
+    let mut out = Vec::new();
+    for c in &cands {
+        let n = (c.last + 1 - c.first) as f32;
+        // Any empty stripe counts, not only consistent ones: inside a table the cell
+        // gaps are empty over all of its rows even when a column has fewer than
+        // MIN_ROWS filled cells (LibreOffice kitchen-sink table: 5 body rows). A
+        // stripe overlapping `c` in x is the same gutter and bounds nothing.
+        let neighbours = all.iter().filter(|d| overlap(c, d) >= NEIGHBOR_OVERLAP * n);
+        let mut lbound = f32::NEG_INFINITY;
+        let mut rbound = f32::INFINITY;
+        for d in neighbours {
+            if d.hi <= c.lo {
+                lbound = lbound.max(d.hi);
+            } else if d.lo >= c.hi {
+                rbound = rbound.min(d.lo);
+            }
+        }
+        let (lw, lf) = column_shape(rows, c.first, c.last, lbound, c.lo);
+        let (rw, rf) = column_shape(rows, c.first, c.last, c.hi, rbound);
+        let wide = lw >= MIN_COLUMN_WIDTH * body && rw >= MIN_COLUMN_WIDTH * body;
+        if wide && lf >= MIN_FILL && rf >= MIN_FILL {
+            out.push(Gutter {
+                left: c.lo,
+                right: c.hi,
+                first_row: c.first,
+                last_row: c.last,
+            });
+        }
+    }
+    merge(out)
+}
+
+/// Stripes that start at different rows can narrow onto the same gutter (each row
+/// whose free interval is wider than the live stripe starts one). Gutters that
+/// overlap both in x and in rows are one gutter: rows united, x intersected.
+fn merge(mut gs: Vec<Gutter>) -> Vec<Gutter> {
+    gs.sort_by(|a, b| a.first_row.cmp(&b.first_row).then(cmp(a.left, b.left)));
+    let mut out: Vec<Gutter> = Vec::new();
+    for g in gs {
+        let same = out
+            .iter_mut()
+            .find(|m| m.left < g.right && g.left < m.right && g.first_row <= m.last_row + 1);
+        match same {
+            Some(m) => {
+                m.left = m.left.max(g.left);
+                m.right = m.right.min(g.right);
+                m.last_row = m.last_row.max(g.last_row);
+            }
+            None => out.push(g),
+        }
+    }
+    out
+}
+
+/// Splits the page's words into regions in reading order. Returns each region with
+/// its words (in their original relative order). A page without gutters is one
+/// full-width region. Words with non-finite geometry go to the last region, so
+/// nothing is lost.
+pub fn split(words: Vec<Word>) -> Vec<(Region, Vec<Word>)> {
+    let rs = rows(&words);
+    let gs = gutters(&rs, body_size(&words));
+
+    // Band boundaries: every gutter start and end. A band's gutters are those that
+    // cover all of its rows.
+    let mut cuts: Vec<usize> = vec![0, rs.len()];
+    for g in &gs {
+        cuts.push(g.first_row);
+        cuts.push(g.last_row + 1);
+    }
+    cuts.sort_unstable();
+    cuts.dedup();
+    let mut bands: Vec<(usize, usize, Vec<f32>)> = Vec::new();
+    for w in cuts.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        if a >= b {
+            continue;
+        }
+        let mut mids: Vec<f32> = gs
+            .iter()
+            .filter(|g| g.first_row <= a && g.last_row + 1 >= b)
+            .map(|g| (g.left + g.right) / 2.0)
+            .collect();
+        mids.sort_by(|x, y| cmp(*x, *y));
+        match bands.last_mut() {
+            Some(last) if last.1 == a && last.2 == mids => last.1 = b,
+            _ => bands.push((a, b, mids)),
+        }
+    }
+
+    // Region of each word: (band, column).
+    let mut slot: Vec<Option<(usize, usize)>> = vec![None; words.len()];
+    for (bi, (a, b, mids)) in bands.iter().enumerate() {
+        for row in &rs[*a..*b] {
+            for &wi in &row.words {
+                let cx = words[wi].bbox.center_x();
+                slot[wi] = Some((bi, mids.iter().filter(|m| **m < cx).count()));
+            }
+        }
+    }
+
+    let mut keys: Vec<(usize, usize)> = slot.iter().flatten().copied().collect();
+    keys.sort_unstable();
+    keys.dedup();
+    let mut out: Vec<(Region, Vec<Word>)> = keys
+        .iter()
+        .map(|&(band, column)| {
+            (
+                Region {
+                    rect: Rect::new(0.0, 0.0, 0.0, 0.0),
+                    band,
+                    column,
+                    columns: bands[band].2.len() + 1,
+                },
+                Vec::new(),
+            )
+        })
+        .collect();
+    let mut stray = Vec::new();
+    for (w, s) in words.into_iter().zip(slot) {
+        match s.and_then(|k| keys.binary_search(&k).ok()) {
+            Some(i) => out[i].1.push(w),
+            None => stray.push(w),
+        }
+    }
+    if !stray.is_empty() {
+        match out.last_mut() {
+            Some(last) => last.1.extend(stray),
+            None => out.push((
+                Region {
+                    rect: Rect::new(0.0, 0.0, 0.0, 0.0),
+                    band: 0,
+                    column: 0,
+                    columns: 1,
+                },
+                stray,
+            )),
+        }
+    }
+    for (r, ws) in &mut out {
+        let mut it = ws.iter().filter(|w| finite(w)).map(|w| w.bbox);
+        if let Some(first) = it.next() {
+            r.rect = it.fold(first, |acc, b| acc.union(&b));
+        }
+    }
+    out
+}
+
+fn cmp(a: f32, b: f32) -> Ordering {
+    a.total_cmp(&b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::layout::Style;
+
+    const SIZE: f32 = 10.0;
+
+    fn word(text: &str, left: f32, right: f32, base: f32) -> Word {
+        Word {
+            text: text.into(),
+            bbox: Rect::new(left, base - 0.9 * SIZE, right, base + 0.25 * SIZE),
+            baseline: base,
+            size: SIZE,
+            font: "Serif".into(),
+            style: Style::default(),
+            glued: false,
+            len: text.chars().count().max(1),
+        }
+    }
+
+    /// A justified row from `x0` to `x1`: `n` words of pseudo-random widths
+    /// (deterministic, from `seed`) separated by equal stretched gaps.
+    fn justified(x0: f32, x1: f32, base: f32, n: usize, seed: usize) -> Vec<Word> {
+        let widths: Vec<f32> = (0..n)
+            .map(|i| SIZE * (1.5 + ((seed * 7 + i * 13) % 9) as f32 * 0.4))
+            .collect();
+        let gap = (x1 - x0 - widths.iter().sum::<f32>()) / (n as f32 - 1.0);
+        let mut x = x0;
+        widths
+            .iter()
+            .enumerate()
+            .map(|(i, w)| {
+                let wd = word(&format!("w{seed}_{i}"), x, x + w, base);
+                x += w + gap;
+                wd
+            })
+            .collect()
+    }
+
+    /// Two justified columns `[x0, x0 + width]` and `[x0 + width + gutter, ...]` over
+    /// `rows` rows starting at baseline `top`, with a leading of 1.2 em.
+    fn two_columns(x0: f32, width: f32, gutter: f32, top: f32, rows: usize) -> Vec<Word> {
+        let mut out = Vec::new();
+        for r in 0..rows {
+            let base = top + r as f32 * 1.2 * SIZE;
+            out.extend(justified(x0, x0 + width, base, 5, r));
+            let x2 = x0 + width + gutter;
+            out.extend(justified(x2, x2 + width, base, 5, r + 100));
+        }
+        out
+    }
+
+    fn columns_per_band(parts: &[(Region, Vec<Word>)]) -> Vec<usize> {
+        let mut v: Vec<usize> = parts.iter().map(|(r, _)| r.columns).collect();
+        v.dedup();
+        v
+    }
+
+    #[test]
+    fn justified_single_column_with_wide_gaps_is_not_split() {
+        // A 16 em column, 3 words per row: gaps of 3-5 em (wider than any gutter),
+        // at a different x on every row.
+        let mut ws = Vec::new();
+        for r in 0..40 {
+            ws.extend(justified(50.0, 210.0, 100.0 + r as f32 * 12.0, 3, r));
+        }
+        let rs = rows(&ws);
+        assert!(gutters(&rs, SIZE).is_empty());
+        let parts = split(ws);
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].0.columns, 1);
+    }
+
+    #[test]
+    fn two_columns_with_a_narrow_gutter_are_split() {
+        // LaTeX A5: 16.5 em columns, 0.75 em gutter (below LINE_SPLIT_GAP = 0.9 em).
+        let ws = two_columns(42.0, 165.0, 7.5, 100.0, 40);
+        let parts = split(ws);
+        assert_eq!(parts.len(), 2);
+        let (left, right) = (&parts[0], &parts[1]);
+        assert_eq!((left.0.column, right.0.column), (0, 1));
+        assert!(left.0.rect.right <= 207.01, "{:?}", left.0.rect);
+        assert!(right.0.rect.left >= 214.49, "{:?}", right.0.rect);
+        assert_eq!(left.1.len(), 200);
+        assert_eq!(right.1.len(), 200);
+    }
+
+    #[test]
+    fn full_width_title_and_abstract_above_two_columns() {
+        let mut ws = vec![word("Titulo", 100.0, 300.0, 60.0)];
+        for r in 0..4 {
+            ws.extend(justified(42.0, 372.0, 90.0 + r as f32 * 12.0, 9, r + 50));
+        }
+        // Last line of the abstract: short, it stops before the gutter.
+        ws.push(word("fim.", 42.0, 80.0, 138.0));
+        ws.extend(two_columns(42.0, 160.0, 10.0, 170.0, 30));
+        let parts = split(ws);
+        assert_eq!(columns_per_band(&parts), [1, 2]);
+        // The abstract's last line stays in the full-width band, with its paragraph.
+        assert_eq!(parts[0].1.len(), 1 + 4 * 9 + 1);
+        assert_eq!((parts[1].0.band, parts[1].0.column), (1, 0));
+        assert_eq!((parts[2].0.band, parts[2].0.column), (1, 1));
+    }
+
+    #[test]
+    fn right_column_starting_higher_is_still_read_after_the_left_one() {
+        // LibreOffice page 1: a 28 pt title on top of column 1 puts its first baseline
+        // below the first line of column 2.
+        let mut ws = two_columns(42.0, 160.0, 14.0, 130.0, 30);
+        ws.extend(justified(216.0, 376.0, 106.0, 5, 7));
+        ws.extend(justified(216.0, 376.0, 118.0, 5, 8));
+        let mut title = word("Titulo", 42.0, 150.0, 125.0);
+        title.size = 28.0;
+        ws.push(title);
+        let parts = split(ws);
+        let regions: Vec<&Region> = parts.iter().map(|p| &p.0).collect();
+        assert_eq!(parts.len(), 2, "{regions:?}");
+        assert!(parts[1].1.iter().any(|w| w.baseline == 106.0));
+    }
+
+    #[test]
+    fn columns_with_independent_baselines() {
+        // Chrome and LibreOffice: the two columns do not share baselines.
+        let mut ws = Vec::new();
+        for r in 0..30 {
+            ws.extend(justified(42.0, 202.0, 100.0 + r as f32 * 12.7, 5, r));
+            ws.extend(justified(216.0, 376.0, 106.0 + r as f32 * 12.7, 5, r + 9));
+        }
+        assert_eq!(split(ws).len(), 2);
+    }
+
+    #[test]
+    fn table_is_not_split_into_page_columns() {
+        // Four columns, 8 rows, short ragged cells 1-3 em apart (the kitchen-sink
+        // table): every cell gap is empty in every row, and the first column is wide.
+        let mut ws = vec![word("Texto", 50.0, 500.0, 80.0)];
+        let widths = [[40.0, 25.0, 55.0, 30.0], [30.0, 45.0, 20.0, 50.0]];
+        for r in 0..8 {
+            let base = 100.0 + r as f32 * 12.0;
+            let w = widths[r % 2];
+            ws.push(word("a", 70.0, 70.0 + w[0] + 80.0, base));
+            ws.push(word("b", 230.0, 230.0 + w[1], base));
+            ws.push(word("c", 300.0, 300.0 + w[2], base));
+            ws.push(word("d", 380.0, 380.0 + w[3] + 60.0, base));
+        }
+        ws.push(word("Texto", 50.0, 500.0, 210.0));
+        let rs = rows(&ws);
+        assert!(gutters(&rs, SIZE).is_empty());
+        assert_eq!(split(ws).len(), 1);
+    }
+
+    #[test]
+    fn two_column_table_with_short_cells_is_not_split() {
+        // Term | definition: the left cells are short and ragged (low fill).
+        let mut ws = Vec::new();
+        let terms = [30.0, 45.0, 25.0, 140.0, 35.0, 50.0, 28.0, 40.0, 33.0, 60.0];
+        for (r, t) in terms.iter().enumerate() {
+            let base = 100.0 + r as f32 * 12.0;
+            ws.push(word("termo", 50.0, 50.0 + t, base));
+            ws.extend(justified(210.0, 500.0, base, 8, r));
+        }
+        assert!(gutters(&rows(&ws), SIZE).is_empty());
+    }
+
+    #[test]
+    fn list_with_hanging_indent_is_not_a_gutter() {
+        // Marker -> text gap of 0.5 em, empty in every row of the list.
+        let mut ws = Vec::new();
+        for r in 0..20 {
+            let base = 100.0 + r as f32 * 12.0;
+            if r % 2 == 0 {
+                ws.push(word("•", 50.0, 54.0, base));
+            }
+            ws.extend(justified(59.0, 300.0, base, 6, r));
+        }
+        assert!(gutters(&rows(&ws), SIZE).is_empty());
+    }
+
+    #[test]
+    fn three_columns() {
+        let mut ws = Vec::new();
+        for r in 0..30 {
+            let base = 100.0 + r as f32 * 12.0;
+            for (c, x0) in [40.0, 165.0, 290.0].into_iter().enumerate() {
+                ws.extend(justified(x0, x0 + 115.0, base, 4, r * 3 + c));
+            }
+        }
+        let parts = split(ws);
+        let cols: Vec<(usize, usize)> = parts.iter().map(|p| (p.0.column, p.0.columns)).collect();
+        assert_eq!(cols, [(0, 3), (1, 3), (2, 3)]);
+    }
+
+    #[test]
+    fn full_width_element_between_two_column_sections() {
+        // Columns, a full-width figure caption crossing the gutter, columns again:
+        // read top section left/right, the caption, then bottom section left/right.
+        let mut ws = two_columns(42.0, 160.0, 10.0, 100.0, 15);
+        ws.push(word("Figura", 42.0, 372.0, 290.0));
+        ws.extend(two_columns(42.0, 160.0, 10.0, 310.0, 15));
+        let parts = split(ws);
+        let order: Vec<(usize, usize)> = parts.iter().map(|p| (p.0.band, p.0.column)).collect();
+        assert_eq!(order, [(0, 0), (0, 1), (1, 0), (2, 0), (2, 1)]);
+        assert_eq!(parts[2].1[0].text, "Figura");
+    }
+
+    #[test]
+    fn garbage_does_not_panic_and_keeps_every_word() {
+        let mut ws = two_columns(42.0, 160.0, 10.0, 100.0, 20);
+        let mut bad = word("x", f32::NAN, 1.0, 50.0);
+        bad.size = f32::INFINITY;
+        ws.push(bad);
+        ws.push(word("y", 10.0, 5.0, f32::NAN));
+        let n = ws.len();
+        let parts = split(ws);
+        assert_eq!(parts.iter().map(|p| p.1.len()).sum::<usize>(), n);
+        assert!(split(Vec::new()).is_empty());
+        assert!(gutters(&[], SIZE).is_empty());
+    }
+
+    #[test]
+    fn deterministic() {
+        let ws = two_columns(42.0, 160.0, 10.0, 100.0, 20);
+        assert_eq!(split(ws.clone()), split(ws));
+    }
+}

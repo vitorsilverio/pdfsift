@@ -1,28 +1,41 @@
 ---
 name: layout-pipeline
-description: The pdfsift layout module (src/layout) — chars → words → lines → blocks — its types, tolerances, debug commands and how to build the next stages (reading order, header/footer removal, classification, Markdown emission) on top of it. Use whenever working on or after the grouping stages.
+description: The pdfsift layout module (src/layout) — chars → words → column regions → lines → blocks — its types, tolerances, debug commands and how to build the next stages (header/footer removal, classification, Markdown emission) on top of it. Use whenever working on or after the grouping stages.
 ---
 
 # pdfsift layout pipeline
 
-Implemented in `src/layout/` (finding: `docs/achados/004-agrupamento-linhas-blocos.md`). Read that finding before changing tolerances.
+Implemented in `src/layout/`. Findings: `docs/achados/004-agrupamento-linhas-blocos.md` (grouping) and `docs/achados/005-colunas-ordem-de-leitura.md` (columns, reading order). Read them before changing tolerances.
 
 ## Stages and where they live
 
 | Stage (docs/arquitetura.md) | Code | Status |
 |---|---|---|
 | 2. Primitives | `layout/extract.rs`: `page_chars()`, `page_path_marks()`, `style_from_font()`, `strip_subset()` | done |
-| 3. Group | `layout/group.rs`: `words()`, `lines()`, `attach_path_markers()`, `blocks()`, `blocks_from_chars()` | done |
-| 4. Reading order | (blocks are currently sorted by the top of their first line, so **two columns interleave**) | todo |
+| 3. Group | `layout/group.rs`: `words()`, `lines_in()`, `attach_path_markers()`, `blocks()`, `layout_from_chars()` | done |
+| 4. Reading order | `layout/columns.rs`: `rows()`, `gutters()`, `split()`. It runs on **words, before line formation**, and returns regions in reading order | done (finding 005) |
 | 5. Clean headers/footers | | todo |
 | 6. Classify | | todo |
 | 7–8. Hierarchy, emit | | todo |
 
-Entry point: `layout::analyze_page(&PdfPage, number) -> Page`. Types (`layout/mod.rs`): `Rect` (top-origin), `Style {bold, italic, mono}`, `Char`, `Word {glued, …}`, `Line`, `Block`, `Page`.
+Pipeline per page (`group::layout_from_chars`): `words(chars)` → `columns::split(words)` → for each region: `lines_in(words, Some((left, right)))` → `attach_path_markers` → `blocks`. Blocks come out region by region, top to bottom inside a region.
 
-**Design rule:** extraction is the only stage that touches PDFium. Every later stage is a pure function over these types and is unit-tested with synthetic data (see the tests in `group.rs`). New stages follow the same split.
+Entry point: `layout::analyze_page(&PdfPage, number) -> Page`. Types (`layout/mod.rs`): `Rect` (top-origin), `Style {bold, italic, mono}`, `Char`, `Word {glued, …}`, `Line`, `Block {region, …}`, `Region {rect, band, column, columns}`, `Page {regions, blocks}`. `Block::region` indexes `Page::regions`, and both vectors are in reading order.
 
-## Tolerances (all in em, i.e. × font size)
+**Design rule:** extraction is the only stage that touches PDFium. Every later stage is a pure function over these types and is unit-tested with synthetic data (see the tests in `group.rs` and `columns.rs`). New stages follow the same split.
+
+## Column detection (stage 4, finding 005)
+
+A gutter is an x-range that stays **empty in every page row** (words clustered by baseline across the whole page) over a run of rows, with text on both sides. A fixed gap threshold cannot work: justified word gaps (up to 3.7 em) exceed real gutters (0.75–1.42 em). The steps:
+
+1. Sweep the rows and keep the free x-intervals as stripes that narrow row by row. Every free interval starts a stripe unless an identical one is alive, so a live page margin does not hide a gutter.
+2. A stripe is consistent when it has `MIN_ROWS` rows with text on each side. Leading left-only rows more than `MAX_LEADING` above the first right-side row go to the band above (the short last line of a full-width abstract). Right-only leading rows **stay**: moving them up would read column 2 before column 1.
+3. A consistent stripe is a gutter when both of its columns are at least `MIN_COLUMN_WIDTH` wide with median fill of at least `MIN_FILL`. Columns are bounded by **any** other empty stripe covering `NEIGHBOR_OVERLAP` of its rows, which is what rejects tables. Overlapping gutters are merged.
+4. Rows covered by the same gutters form a band. Reading order is bands top to bottom, then columns left to right.
+
+Be conservative: when unsure, there are no columns (one region). A table must never become page columns: that is the table stage's job.
+
+## Tolerances (all in em, i.e. × font size; the column ones use the page's dominant size)
 
 | Constant | Value | Motivation |
 |---|---|---|
@@ -31,24 +44,32 @@ Entry point: `layout::analyze_page(&PdfPage, number) -> Page`. Types (`layout/mo
 | `BASELINE_TOL` | 0.15 | baseline clustering |
 | `SIZE_TOL` | 5% | same-size test |
 | `CORE` / `SCRIPT_OVERLAP` / `SCRIPT_MAX_RATIO` | 0.6 / 30% / 0.9 | superscripts merge into their line; loose boxes (1.41 em tall) cannot be used |
-| `LINE_SPLIT_GAP` | 0.9 (mono 3.0) | prose gaps ≤ 0.60, table columns ≥ 1.00. **Fails on two-column text**: the LaTeX A5 gutter is ≈ 0.8 em, so lines get merged across columns |
+| `LINE_SPLIT_GAP` | 0.9 (mono 3.0) | prose gaps ≤ 0.60, table columns ≥ 1.00. Column gutters are handled before this, by `columns` |
+| `JUSTIFIED_RATIO` / `SENTENCE_GAP_RATIO` | 1.5 / 3.0 | a row spanning its region, with a same-size neighbour row, and uniform gaps is a justified line and is not split at `LINE_SPLIT_GAP` (Chrome: gaps up to 3.7 em, ratio 1.00). TeX widens sentence spaces (2.32×) |
 | `MAX_LEADING` / `LEADING_GROWTH` | 1.45 / 1.3× | Chrome line with a superscript grows 1.12 → 1.40 |
 | `ALIGN_TOL` / `MAX_FIRST_INDENT` | 0.5 / 3.0 | block alignment, first-line indent |
 | `PATH_MARKER_MIN/MAX/GAP` | 0.15 / 0.6 / 1.5 | Chrome draws bullets as small vector paths, not glyphs |
+| `MIN_GUTTER` | 0.7 | gutters: LaTeX 0.75–0.80, Typst 1.12, LibreOffice 1.20, Chrome 1.42. The list marker gap is ≤ 0.59. **Thin margin on LaTeX** |
+| `MIN_ROWS` | 6 | Chrome rivers last ≤ 8 page rows (≈ 4 column lines); columns have 20–55 rows |
+| `MIN_COLUMN_WIDTH` | 10 | corpus columns 13.3–16.5 em; river halves ≤ 7.5 em |
+| `MIN_FILL` | 0.5 | prose 0.97–1.00; lowest 0.59 (LibreOffice p. 1, indented abstract) |
+| `NEIGHBOR_OVERLAP` | 0.5 | table cell stripes bound the columns, so tables are rejected |
 
-When you change a tolerance: rerun `cargo test` (the corpus integration test checks key structures for all 4 producers) and record the reason in a finding.
+When you change a tolerance: rerun `cargo test` (the corpus integration tests check key structures for every producer, two-column reading order against `source.md`, and the column invariant on every corpus document) and record the reason in a finding.
 
 ## Decisions already made
 
 - **One block per list item** (grouping into lists is done later, in classification).
 - PDFium-generated spaces are trusted as word breaks (LaTeX has no real spaces).
 - A font change without a gap creates a `glued` word, so text is rebuilt without an invented space.
-- Table detection must work on **lines and words**, not on blocks. LibreOffice's right-aligned number column sits only 0.35 em from the next column, and wrapped cells merge into neighbouring blocks. Use the shared-empty-x-range rule from finding 002.
+- Table detection must work on **lines and words**, not on blocks. LibreOffice's right-aligned number column sits only 0.35 em from the next column, and wrapped cells merge into neighbouring blocks. Use the empty-x-range rule (finding 002, refined by finding 006).
+- Columns are found before lines, never by tuning `LINE_SPLIT_GAP`.
 
-## Known gaps (as of finding 004)
+## Known gaps (as of finding 005)
 
-- **Columns are not detected yet.** Lines can cross a column gutter (see "Validação posterior" in finding 004). Fix: detect column gutters (vertical white stripes continuous over many lines) per page **before** `lines()`, and forbid lines from crossing them. Do not just tune `LINE_SPLIT_GAP`: justified word gaps (20–31 pt) exceed real gutters (8–15 pt). Validate on `tests/corpus/generated/two-columns/`.
-
+- Running headers and footers that do not cross the gutter land inside the column band (LaTeX: section title at the top of column 1, page number at the top of column 2). Stage 5 should remove them using position, including inside column bands.
+- Paragraphs that continue across a column or page boundary are two blocks. Join them after stage 5, together with de-hyphenation (finding 003).
+- Not validated: unequal column widths, sidebars narrower than 10 em (they are rejected, so text interleaves), real 3-column pages, real two-column papers (arXiv). A long list whose marker sits ≥ 0.7 em from its text, covering half a column, would cancel the page gutter.
 - Typst footnote markers have body size and baseline, so geometry cannot detect them (`frase.1`). Use the `Note` tag from the structure tree.
 - Bullet paths inside form XObjects are not scanned.
 - Rotation and CropBox offsets are not handled.
@@ -60,4 +81,4 @@ When you change a tolerance: rerun `cargo test` (the corpus integration test che
 cargo run -q -- blocks <file.pdf> [--pages N] [--words] [--chars] > out.txt
 ```
 
-Each block shows its bbox, line count, dominant size and style, and its text with ` ⏎ ` at line breaks. `--words` adds per-line words, x, the baseline step and the largest gap in em. Compare against `source.md` of the generated corpus document, for **every** producer.
+Before the blocks of each region, a line `-- region i: band b, column c/n  x= y= w= h=` is printed. Regions are listed in reading order. Each block shows its bbox, line count, dominant size and style, and its text with ` ⏎ ` at line breaks. `--words` adds per-line words, x, the baseline step (restarted at each region) and the largest gap in em. Compare against `source.md` of the generated corpus document, for **every** producer.

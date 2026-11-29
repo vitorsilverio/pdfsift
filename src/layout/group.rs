@@ -6,6 +6,7 @@
 
 use std::cmp::Ordering;
 
+use super::columns::{self, Region};
 use super::{Block, Char, Line, Rect, Style, Word};
 
 // ---------------------------------------------------------------- words
@@ -135,10 +136,39 @@ pub const LINE_SPLIT_GAP: f32 = 0.9;
 /// spaces, and one space is already 0.5–0.6 em (Typst, LibreOffice, Chrome).
 pub const LINE_SPLIT_GAP_MONO: f32 = 3.0;
 
+/// A row is a justified prose line, never split at wide gaps, when it spans its whole
+/// column (both ends within [`ALIGN_TOL`] of the column's edges), has a line of the
+/// same size within [`MAX_LEADING`] above or below (running headers and footers that
+/// span the page, `TABELAS … 2`, are isolated), and its largest word gap is at most
+/// this factor times its smallest one. Justification stretches every
+/// gap of a line by the same amount, so a very loose line keeps uniform gaps, while a
+/// table row mixes intra-cell spaces (~0.25 em) with cell gaps (≥ 1 em). Measured on
+/// the two-columns corpus (finding 005): the ~50 justified lines whose widest gap
+/// exceeds [`LINE_SPLIT_GAP`] (up to 3.7 em in Chrome, which justifies without
+/// hyphenating) have ratios of 1.00–1.01, except one LaTeX line with a sentence
+/// space (see [`SENTENCE_GAP_RATIO`]); rows that span their region and are not
+/// prose measure 4.5 (Typst run-in heading `Resumo`), 41 (Chrome running header) and
+/// 66 (a LibreOffice kitchen-sink table row).
+pub const JUSTIFIED_RATIO: f32 = 1.5;
+
+/// A gap after sentence punctuation (`.` `!` `?` `:`) may be up to this factor times
+/// the line's smallest other gap: TeX without French spacing stretches it more
+/// (LaTeX `ções.` → `Sejam`: 1.87 em against 0.81 em, ratio 2.32, finding 005).
+pub const SENTENCE_GAP_RATIO: f32 = 3.0;
+
 /// Groups words into lines: baseline clustering, then superscripts/subscripts merged
 /// into the line they decorate, then splitting at very wide horizontal gaps.
-/// Lines are returned top to bottom, then left to right.
+/// Lines are returned top to bottom, then left to right. Without a column extent, so
+/// justified lines are not recognised (see [`lines_in`]); kept for tests.
+#[cfg(test)]
 pub fn lines(words: Vec<Word>) -> Vec<Line> {
+    lines_in(words, None)
+}
+
+/// [`lines`] for the words of one region (a column or a full-width band) whose
+/// horizontal extent is `column` (left, right): rows that are justified across the
+/// whole column are not split at their wide gaps (see [`JUSTIFIED_RATIO`]).
+pub fn lines_in(words: Vec<Word>, column: Option<(f32, f32)>) -> Vec<Line> {
     // (stream index, word): the index tells whether two words were consecutive in the
     // content stream, which is what makes `glued` meaningful after sorting by x.
     let mut items: Vec<(usize, Word)> = words.into_iter().enumerate().collect();
@@ -191,11 +221,28 @@ pub fn lines(words: Vec<Word>) -> Vec<Line> {
         }
     }
 
+    // Baseline and size of every (merged) row, to tell a justified line inside a
+    // paragraph from an isolated running header or footer that also spans the column.
+    let rows: Vec<(f32, f32)> = clusters
+        .iter()
+        .filter(|c| !c.is_empty())
+        .map(|c| {
+            let (size, core, _) = cluster_metrics(c);
+            (core.1, size)
+        })
+        .collect();
+
     // 3. Sort each line left to right, split at wide gaps, build `Line`s.
     let mut out = Vec::new();
     for mut c in clusters.into_iter().filter(|c| !c.is_empty()) {
         c.sort_by(|a, b| cmp_f32(a.1.bbox.left, b.1.bbox.left).then(a.0.cmp(&b.0)));
         let size = dominant_size(c.iter().map(|(_, w)| (w.size, w.len)));
+        let base = cluster_metrics(&c).1.1;
+        let has_neighbour = rows.iter().any(|&(b, sz)| {
+            let step = (b - base).abs();
+            same_size(sz, size) && step > BASELINE_TOL * size && step <= MAX_LEADING * size
+        });
+        let justified = has_neighbour && column.is_some_and(|col| is_justified(&c, col, size));
         let mut part: Vec<Word> = Vec::new();
         let mut prev_seq: Option<usize> = None;
         let mut split_once = false;
@@ -212,7 +259,7 @@ pub fn lines(words: Vec<Word>) -> Vec<Line> {
                 // Only at the very start of the row: a number starting a later cell
                 // (`4 Tipografia`) must still be split from the cell before it.
                 let lone_marker = !split_once && part.len() == 1 && is_marker_or_number(&last.text);
-                if gap > limit * size && !lone_marker {
+                if gap > limit * size && !lone_marker && !justified {
                     out.push(make_line(std::mem::take(&mut part)));
                     prev_seq = None;
                     split_once = true;
@@ -237,6 +284,40 @@ pub fn lines(words: Vec<Word>) -> Vec<Line> {
     }
     out.sort_by(|a, b| cmp_f32(a.baseline, b.baseline).then(cmp_f32(a.bbox.left, b.bbox.left)));
     out
+}
+
+/// See [`JUSTIFIED_RATIO`]. `c` is sorted left to right.
+fn is_justified(c: &[(usize, Word)], (left, right): (f32, f32), size: f32) -> bool {
+    let (Some(first), Some(last)) = (c.first(), c.last()) else {
+        return false;
+    };
+    if c.iter().any(|(_, w)| w.style.mono) {
+        return false;
+    }
+    let tol = ALIGN_TOL * size;
+    if (first.1.bbox.left - left).abs() > tol || (right - last.1.bbox.right).abs() > tol {
+        return false;
+    }
+    // Word gaps only: kerning seams and style changes without a space are not gaps.
+    // (gap, follows sentence punctuation)
+    let gaps: Vec<(f32, bool)> = c
+        .windows(2)
+        .map(|p| {
+            let end = p[0].1.text.chars().last();
+            let sentence = matches!(end, Some('.' | '!' | '?' | ':'));
+            (p[1].1.bbox.left - p[0].1.bbox.right, sentence)
+        })
+        .filter(|(g, _)| *g > WORD_GAP * size)
+        .collect();
+    let plain = gaps.iter().filter(|g| !g.1).map(|g| g.0);
+    let min = plain.clone().fold(f32::INFINITY, f32::min);
+    let max = plain.fold(f32::NEG_INFINITY, f32::max);
+    let sentence_max = gaps
+        .iter()
+        .filter(|g| g.1)
+        .map(|g| g.0)
+        .fold(f32::NEG_INFINITY, f32::max);
+    min.is_finite() && max <= JUSTIFIED_RATIO * min && sentence_max <= SENTENCE_GAP_RATIO * min
 }
 
 fn is_marker_or_number(t: &str) -> bool {
@@ -496,18 +577,39 @@ fn make_block(lines: Vec<Line>) -> Block {
         bbox,
         size,
         style,
+        region: 0,
     }
 }
 
 // ---------------------------------------------------------------- pipeline
 
-/// Full layout grouping for one page: characters → words → lines → blocks.
-/// `path_marks` are bounding boxes of small vector paths that may be list bullets
-/// (see [`attach_path_markers`]).
+/// The blocks of [`layout_from_chars`] (for tests).
+#[cfg(test)]
 pub fn blocks_from_chars(chars: &[Char], path_marks: &[Rect]) -> Vec<Block> {
-    let mut ls = lines(words(chars));
-    attach_path_markers(&mut ls, path_marks);
-    blocks(ls)
+    layout_from_chars(chars, path_marks).1
+}
+
+/// Full layout grouping for one page: characters → words → regions (column
+/// detection, [`columns::split`]) → lines → blocks. Words are split into regions
+/// before lines are formed, so no line or block crosses a gutter. `path_marks` are
+/// bounding boxes of small vector paths that may be list bullets (see
+/// [`attach_path_markers`]). Returns the regions and the blocks, both in reading order; each block's
+/// `region` indexes the first vector.
+pub fn layout_from_chars(chars: &[Char], path_marks: &[Rect]) -> (Vec<Region>, Vec<Block>) {
+    let mut regions = Vec::new();
+    let mut out = Vec::new();
+    for (i, (region, ws)) in columns::split(words(chars)).into_iter().enumerate() {
+        let mut ls = lines_in(ws, Some((region.rect.left, region.rect.right)));
+        // A vector bullet only attaches to a line just right of it, so it cannot be
+        // claimed by a line of another column.
+        attach_path_markers(&mut ls, path_marks);
+        out.extend(blocks(ls).into_iter().map(|mut b| {
+            b.region = i;
+            b
+        }));
+        regions.push(region);
+    }
+    (regions, out)
 }
 
 // ---------------------------------------------------------------- helpers
@@ -826,6 +928,78 @@ mod tests {
         // The LaTeX line with bold, italic and bold-italic spans (finding 004).
         let s = majority_style([(REGULAR, 33), (BOLD, 16), (bold_italic, 22)].into_iter());
         assert!(s.bold && !s.italic);
+    }
+
+    #[test]
+    fn loose_justified_line_in_a_column_is_not_split() {
+        // Chrome justifies without hyphenating: "hifenização é um recurso de" with
+        // equal gaps of 1.0 em in a 16 em column, between two normal lines.
+        // Words end at 155 (0.5 em per glyph); the column is [0, 155].
+        let mut c = run("linha anterior", 0.0, 100.0, 10.0, REGULAR);
+        for (i, w) in ["hifenização", "é", "um", "recurso", "de"]
+            .iter()
+            .enumerate()
+        {
+            let x = [0.0, 65.0, 80.0, 100.0, 145.0][i];
+            c.extend(run(w, x, 112.0, 10.0, REGULAR));
+        }
+        c.extend(run("linha seguinte", 0.0, 124.0, 10.0, REGULAR));
+        let ws = words(&c);
+        let ls = lines_in(ws.clone(), Some((0.0, 155.0)));
+        assert_eq!(
+            ls.len(),
+            3,
+            "{:?}",
+            ls.iter().map(Line::text).collect::<Vec<_>>()
+        );
+        assert_eq!(ls[1].text(), "hifenização é um recurso de");
+        // Without the column extent the old behaviour stays: split at > 0.9 em.
+        assert_eq!(lines(ws).len(), 7);
+    }
+
+    #[test]
+    fn running_header_spanning_the_column_is_still_split() {
+        // LaTeX: `TABELAS` left and the page number right, 40 em apart, isolated.
+        let mut c = run("TABELAS", 0.0, 20.0, 10.0, REGULAR);
+        c.extend(run("2", 395.0, 20.0, 10.0, REGULAR));
+        c.extend(run("corpo do texto", 0.0, 60.0, 10.0, REGULAR));
+        let ls = lines_in(words(&c), Some((0.0, 400.0)));
+        assert_eq!(ls.len(), 3);
+    }
+
+    #[test]
+    fn table_row_with_uneven_gaps_is_still_split() {
+        // Cells `LaTeX LuaTeX` | `4` | `Tipografia clássica`, spanning the column,
+        // between other rows: gaps of 0.25 em inside cells, ≥ 1 em between them.
+        let mut c = Vec::new();
+        for base in [100.0, 112.0, 124.0] {
+            c.extend(run("LaTeX LuaTeX", 0.0, base, 10.0, REGULAR));
+            c.extend(run("4", 80.0, base, 10.0, REGULAR));
+            c.extend(run("Tipografia clássica", 100.0, base, 10.0, REGULAR));
+        }
+        let ls = lines_in(words(&c), Some((0.0, 197.5)));
+        assert_eq!(ls.len(), 9);
+    }
+
+    #[test]
+    fn two_columns_from_chars_never_share_a_line_or_block() {
+        // Two 15 em columns (the left run is 152.5 pt wide), 0.8 em gutter (LaTeX
+        // A5), 8 rows on shared baselines: every line stops at the gutter, and
+        // column 1 is read before column 2.
+        let left = "alfa beta gama delta épsilon zeta";
+        let right = "um dois três quatro cinco seis";
+        let mut c = Vec::new();
+        for r in 0..8 {
+            let base = 100.0 + r as f32 * 12.0;
+            c.extend(run(left, 0.0, base, 10.0, REGULAR));
+            c.extend(run(right, 160.5, base, 10.0, REGULAR));
+        }
+        let (regions, bs) = layout_from_chars(&c, &[]);
+        assert_eq!(regions.len(), 2);
+        assert_eq!(bs.len(), 2);
+        assert_eq!((bs[0].region, bs[1].region), (0, 1));
+        assert!(bs[0].bbox.right <= 152.5 && bs[1].bbox.left >= 160.5);
+        assert!(bs[0].lines.iter().all(|l| l.text() == left));
     }
 
     #[test]

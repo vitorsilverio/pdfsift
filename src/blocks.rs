@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 use pdfium_render::prelude::*;
 
 use crate::engine;
-use crate::layout::{self, Block, Char, extract};
+use crate::layout::{self, Block, Char, Region, extract};
 
 pub struct Options {
     /// 0-based page indices; None = all.
@@ -40,7 +40,16 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         }
         let analyzed = layout::analyze_page(&page, usize::try_from(idx).map_or(0, |i| i + 1));
         let mut prev_base = None;
+        let mut region = None;
         for (i, b) in analyzed.blocks.iter().enumerate() {
+            // Blocks are in reading order, region by region: announce each region.
+            if region != Some(b.region) {
+                region = Some(b.region);
+                if let Some(r) = analyzed.regions.get(b.region) {
+                    print_region(b.region, r);
+                }
+                prev_base = None;
+            }
             print_block(i, b, opts.words, &mut prev_base);
         }
     }
@@ -63,6 +72,21 @@ fn print_chars(chars: &[Char]) {
             c.font
         );
     }
+}
+
+/// `-- region 2: band 1, column 1/2  x=… y=… w=… h=…` (reading order is the order of
+/// the regions: bands top to bottom, columns left to right).
+fn print_region(i: usize, r: &Region) {
+    println!(
+        "-- region {i}: band {}, column {}/{}  x={:.1} y={:.1} w={:.1} h={:.1}",
+        r.band,
+        r.column + 1,
+        r.columns,
+        r.rect.left,
+        r.rect.top,
+        r.rect.width(),
+        r.rect.height()
+    );
 }
 
 fn print_block(i: usize, b: &Block, words: bool, prev_base: &mut Option<f32>) {
@@ -100,7 +124,8 @@ fn print_block(i: usize, b: &Block, words: bool, prev_base: &mut Option<f32>) {
                 })
                 .collect();
             // Step from the previous printed line (blocks are in top-to-bottom order of
-            // their first line, so across blocks this is only indicative) and the widest
+            // their first line inside a region, so across blocks this is only
+            // indicative; it restarts at each region) and the widest
             // gap between two words of the line, both in em.
             let step = prev_base.map_or(String::from("-"), |p: f32| {
                 format!("{:.2}", (l.baseline - p) / l.size.max(0.1))
