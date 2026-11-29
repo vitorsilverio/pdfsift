@@ -10,7 +10,7 @@ use anyhow::{Context, Result};
 use pdfium_render::prelude::*;
 
 use crate::markdown::{self, HeadingSource, OutlineEntry};
-use crate::{engine, layout, tags};
+use crate::{engine, layout, scanned, tags};
 
 pub struct Options {
     /// 0-based page indices; None = all.
@@ -67,6 +67,20 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
     })?;
     let raw_doc = tags::RawDoc::open(doc.bindings(), &file.to_string_lossy());
     let pages = layout::analyze_document(&doc, raw_doc.as_ref());
+    for (page, p) in doc.pages().iter().zip(&pages) {
+        let f = scanned::PageFacts::new(p.width, p.height, scanned::page_images(&page), &p.chars);
+        if std::env::var_os("PDFSIFT_SCAN_DEBUG").is_some() {
+            eprintln!(
+                "SCAN p{} cov={:.3} n_img={} vis={} inv={} kind={:?}",
+                p.number,
+                f.coverage(),
+                f.images.len(),
+                f.visible_chars,
+                f.invisible_chars,
+                scanned::classify(&f)
+            );
+        }
+    }
     let selected: Option<BTreeSet<usize>> = opts.pages.as_ref().map(|p| {
         p.iter()
             .filter_map(|&i| usize::try_from(i).ok())

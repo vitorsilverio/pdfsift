@@ -90,6 +90,11 @@ pub fn page_chars(page: &PdfPage, raw: Option<&RawPage>) -> Vec<Char> {
             let rect = figures.get(t as usize).copied().flatten()?;
             Some(Figure { object: t, rect })
         });
+        // Generated chars have no text object (the call fails): visible by default.
+        source.invisible = matches!(
+            c.render_mode(),
+            Ok(PdfPageTextRenderMode::Invisible | PdfPageTextRenderMode::InvisibleClipping)
+        );
         out.extend(split_ligature(Char {
             ch,
             bbox,
@@ -275,6 +280,7 @@ impl PageSignals {
             artifact: obj.artifact.clone(),
             hidden_text_before,
             figure: None,
+            invisible: false,
         }
     }
 }
