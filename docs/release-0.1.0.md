@@ -38,6 +38,15 @@ Preparação da primeira release **sem publicar nada**. Atualizado a cada commit
 - O workflow `release.yml` e o `pypi.yml` **nunca rodaram**. Em particular: macOS (carregar `libpdfium.dylib` de `pdfium/`, assinatura ad hoc no arm64; o Homebrew mexe em dylibs dentro do keg), Linux aarch64, o Windows arm64 compilado em cruz no container `messense/cargo-xwin` (o passo de bundle precisa de `curl` e `sha256sum` lá dentro), e os containers manylinux do maturin.
 - `install.sh` no macOS (testado só no Linux), o fluxo do npm (`postinstall`), `uvx` (testado só `pip install` do wheel num venv no Windows).
 
+## Contas configuradas (2026-11-29)
+
+- [x] Nomes livres em crates.io, npm e PyPI (conferidos pelo usuário e pela API)
+- [x] Tap `vitorsilverio/homebrew-tap` criado (público)
+- [x] Segredos `HOMEBREW_TAP_TOKEN` (fine-grained, só o tap) e `NPM_TOKEN` (granular, 90 dias)
+- [x] PyPI: pending trusted publisher (`pypi.yml`, environment `pypi`); environment `pypi` criado, só a branch `main`
+- [x] crates.io: token de 30 dias (publish-new/update, só `pdfsift`) no `cargo login` local
+- [ ] Verificar os 6 builds na CI sem publicar (PR com `pr-run-mode = "upload"`; `pypi.yml` com `publish` desmarcado)
+
 ## O que o usuário precisa fazer para publicar
 
 1. **Nomes** (não reservei nada): conferir se `pdfsift` está livre no crates.io (`cargo search pdfsift`), no npm (`npm view pdfsift`) e no PyPI (`pip index versions pdfsift` ou a página do projeto). Se algum estiver tomado, trocar `name` no `Cargo.toml`/`pyproject.toml` (o npm usa o nome da crate) e rodar `dist generate`.
