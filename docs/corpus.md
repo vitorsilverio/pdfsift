@@ -44,6 +44,17 @@ Em `two-columns`, o Chrome e o LibreOffice usam a fonte **Carlito** (OFL; no Lin
 | Documentos do governo federal dos EUA (ex.: publicações NIST) | Domínio público | Documentos reais longos, com sumário, tabelas e figuras |
 | Artigos do arXiv com licença CC-BY ou CC0 | Por artigo | Duas colunas, notas de rodapé, legendas. A licença é conferida artigo por artigo |
 
+Arquivos atuais (detalhes, sha256 e gabarito conferido à mão em `tests/corpus/MANIFEST.toml`; atribuições em `THIRD_PARTY_LICENSES`):
+
+| Arquivo | Licença | Produtor | O que exercita |
+|---|---|---|---|
+| `arxiv/2509.23299v2.pdf` (5 p., 378 KB) | CC BY 4.0 | LaTeX (modelo ICASSP), sem tags | duas colunas; figura e tabela de largura total (`table*` com réguas); equações; notas de rodapé; carimbo do arXiv girado na margem ([achado 010](achados/010-colunas-pdfs-reais.md)) |
+| `arxiv/2502.12447v3.pdf` (6 p., 606 KB) | CC BY 4.0 | LaTeX (ACM `acmart` sigconf, Linux Libertine), sem tags | duas colunas; grade de autores 2 × 2; cabeçalhos correntes dos dois lados da medianiz; títulos em linha; listas; referências em 7 pt |
+| `arxiv/2509.09931v1.pdf` (3 p., 289 KB) | CC BY 4.0 | Microsoft Word 365, com tags | duas colunas; diagrama com ~60 rótulos de texto dentro de uma coluna; tabelas de largura total; última página com uma coluna só |
+| `usgs/fs20243057.pdf` (2 p., 439 KB) | domínio público (USGS) | Adobe InDesign 19.5, com tags | **três colunas**; parágrafo de abertura sobre as colunas 1–2 ao lado da coluna 3; texto contornando figura; caixas laterais sombreadas; mapa de largura total |
+
+Como escolher: a licença de cada artigo do arXiv é conferida no link da página do resumo (só CC BY 4.0 ou CC0; nunca a licença padrão do arXiv nem variantes NC/ND) e a versão fica fixa no nome do arquivo. Artigos com aviso de copyright de editora no PDF (ex.: "© IEEE", mesmo com CC0 no arXiv) foram evitados. Em documentos do governo dos EUA, conferir os créditos das figuras: imagens "courtesy of" terceiros não são domínio público (por isso as fact sheets 3DEP do USGS ficaram de fora). Os PDFs baixados não têm `source.md`; o gabarito (colunas por página, ordem de leitura da 1ª página) está no campo `expected` do manifesto.
+
 ### Camada 3: conjuntos grandes baixados sob demanda (não versionados)
 Um script baixa os arquivos para `corpus-cache/` (no `.gitignore`). São usados em benchmarks e avaliações, não em testes de unidade.
 

@@ -1,0 +1,51 @@
+Third-party material distributed with pdfsift
+=============================================
+
+This file lists third-party works included in this repository and their
+licenses. Machine-readable details (source URL, sha256, features) are in
+tests/corpus/MANIFEST.toml.
+
+Attributions for the runtime dependencies (PDFium and its libraries) will be
+added here when binaries are distributed (see docs/decisoes/0003-licenca.md).
+
+
+Test corpus (tests/corpus/third-party/)
+---------------------------------------
+
+All files are redistributed unmodified, only as test input.
+
+tests/corpus/third-party/arxiv/2509.23299v2.pdf
+  "MeanFlowSE: One-Step Generative Speech Enhancement via MeanFlow"
+  Yike Zhu, Boyi Kang, Ziqian Wang, Xingchen Li, Zihan Zhang, Wenjie Li,
+  Longshuai Xiao, Wei Xue, Lei Xie. arXiv:2509.23299v2 (2025).
+  Source:  https://arxiv.org/abs/2509.23299v2
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+           http://creativecommons.org/licenses/by/4.0/
+
+tests/corpus/third-party/arxiv/2502.12447v3.pdf
+  "Protecting Human Cognition in the Age of AI"
+  Anjali Singh, Karan Taneja, Zhitong Guan, Avijit Ghosh.
+  arXiv:2502.12447v3 (2025).
+  Source:  https://arxiv.org/abs/2502.12447v3
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+           http://creativecommons.org/licenses/by/4.0/
+
+tests/corpus/third-party/arxiv/2509.09931v1.pdf
+  "Acoustic Scene Classification Using CNN-GRU Model Without Knowledge
+  Distillation"
+  Ee-Leng Tan, Jun Wei Yeow, Santi Peksi, Haowen Li, Ziyi Yang,
+  Woon-Seng Gan. arXiv:2509.09931v1 (2025).
+  Source:  https://arxiv.org/abs/2509.09931v1
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+           http://creativecommons.org/licenses/by/4.0/
+
+tests/corpus/third-party/usgs/fs20243057.pdf
+  "U.S. Geological Survey National Groundwater Climate Response Network"
+  Rodney R. Caldwell and Jason M. Fine. U.S. Geological Survey Fact Sheet
+  2024-3057 (January 2025), https://doi.org/10.3133/fs20243057
+  Photograph (figure 2) by Samuel Banas, USGS.
+  License: U.S. public domain. "USGS-authored or produced data and
+           information are considered to be in the U.S. Public Domain."
+           https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
+           The USGS visual identifier on the first page is included only as
+           part of the unmodified document.
