@@ -9,6 +9,10 @@ repository = "https://github.com/vitorsilverio/pdfsift"
 readme = "README.md"
 keywords = ["pdf", "markdown", "llm", "cli", "converter"]
 categories = ["command-line-utilities", "text-processing"]
+homepage = "https://github.com/vitorsilverio/pdfsift"
+# Ship only what builds the binary: the test corpus (PDFs) and the design docs stay in
+# the repository.
+include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE-*", "/THIRD_PARTY_LICENSES"]
 
 [dependencies]
 anyhow = "1.0.105"
