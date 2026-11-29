@@ -29,7 +29,7 @@ Objetivo: **onde houver um agente, o pdfsift deve estar a um comando de distânc
 
 Agentes quase sempre têm Node ou Python disponíveis.
 
-- **npm:** permite `npx pdfsift arquivo.pdf`. Segue o padrão usado por esbuild e biome: um pacote principal com `optionalDependencies` por plataforma (`@pdfsift/linux-x64`, `@pdfsift/darwin-arm64`…), cada uma contendo só o binário. Sem `postinstall`, sem download em tempo de instalação.
+- **npm:** permite `npx @vitorsilverio/pdfsift arquivo.pdf`. Segue o padrão usado por esbuild e biome: um pacote principal com `optionalDependencies` por plataforma (`@pdfsift/linux-x64`, `@pdfsift/darwin-arm64`…), cada uma contendo só o binário. Sem `postinstall`, sem download em tempo de instalação.
 - **PyPI:** permite `uvx pdfsift` e `pipx run pdfsift`. Com `maturin` em `bindings = "bin"`, o binário é publicado em wheels por plataforma.
 
 O escopo `@pdfsift` no npm precisa ser reservado (é uma organização gratuita).

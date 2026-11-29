@@ -23,11 +23,11 @@ A extração de texto de um arquivo PDF parece simples até o primeiro documento
 
 ## Install
 
-Coming with 0.1.0. Every channel ships the [PDFium](https://pdfium.googlesource.com/pdfium/) library (the PDF engine of Chrome) next to the executable; nothing is downloaded at run time.
+Available since 0.1.0 (alpha). Every channel ships the [PDFium](https://pdfium.googlesource.com/pdfium/) library (the PDF engine of Chrome) next to the executable; nothing is downloaded at run time.
 
 | Channel | Command |
 |---|---|
-| npm (no install) | `npx pdfsift file.pdf` |
+| npm (no install) | `npx @vitorsilverio/pdfsift file.pdf` |
 | PyPI (no install) | `uvx pdfsift file.pdf` or `pipx run pdfsift file.pdf` |
 | Homebrew | `brew install vitorsilverio/tap/pdfsift` |
 | Shell (Linux, macOS) | `curl -LsSf https://github.com/vitorsilverio/pdfsift/releases/latest/download/install.sh \| sh` |

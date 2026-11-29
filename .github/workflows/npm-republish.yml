@@ -1,0 +1,39 @@
+# One-off: publish the npm package of an existing release under the scoped name.
+# Used for v0.1.0, whose release-time npm publish was rejected because the unscoped
+# name "pdfsift" is too similar to "pdfkit". Later releases publish
+# @vitorsilverio/pdfsift directly (npm-scope in dist-workspace.toml).
+name: npm republish
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag whose npm package to publish (e.g. v0.1.0)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - name: Download, rename and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p pdfsift-npm-package.tar.gz
+          tar xzf pdfsift-npm-package.tar.gz
+          cd package
+          for f in package.json npm-shrinkwrap.json; do
+            jq '.name = "@vitorsilverio/pdfsift" | if .packages[""]? then .packages[""].name = "@vitorsilverio/pdfsift" else . end' "$f" > "$f.tmp"
+            mv "$f.tmp" "$f"
+          done
+          npm publish --access public

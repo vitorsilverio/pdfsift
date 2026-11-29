@@ -12,6 +12,8 @@ ci = "github"
 # powershell installers copy just the executable (not pdfium/), so pdfsift ships its
 # own scripts/install.sh and scripts/install.ps1 as extra release files instead.
 installers = ["homebrew", "npm"]
+# npm rejected the unscoped name "pdfsift" (too similar to "pdfkit")
+npm-scope = "@vitorsilverio"
 # Tap repository (created 2026-11-29)
 tap = "vitorsilverio/homebrew-tap"
 # Publish jobs to run in CI (need the HOMEBREW_TAP_TOKEN and NPM_TOKEN secrets)
