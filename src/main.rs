@@ -1,3 +1,15 @@
+/// `println!` for the streaming debug commands (`dump`, `blocks`): a closed pipe
+/// (`pdfsift dump x.pdf | head`) ends the process quietly instead of panicking.
+/// Defined before the modules so they can use it (textual macro scope).
+macro_rules! outln {
+    () => {
+        $crate::convert::print_line(format_args!(""))
+    };
+    ($($arg:tt)*) => {
+        $crate::convert::print_line(format_args!($($arg)*))
+    };
+}
+
 mod blocks;
 mod convert;
 mod dump;

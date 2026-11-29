@@ -25,7 +25,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         .with_context(|| format!("cannot open {}", file.display()))?;
     // Second, raw handle for marked content (tags.rs); without it chars carry no marks.
     let raw_doc = tags::RawDoc::open(doc.bindings(), &file.to_string_lossy());
-    println!("== document: {}", file.display());
+    outln!("== document: {}", file.display());
     let indices: Vec<PdfPageIndex> = match &opts.pages {
         Some(p) => p.clone(),
         None => (0..doc.pages().len()).collect(),
@@ -39,7 +39,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
     };
     for idx in indices {
         let Ok(page) = doc.pages().get(idx) else {
-            println!(
+            outln!(
                 "
 == page {} does not exist",
                 idx + 1
@@ -47,7 +47,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
             continue;
         };
         let (w, h) = (page.width().value, page.height().value);
-        println!(
+        outln!(
             "
 == page {} ({w:.0} x {h:.0} pt)",
             idx + 1
@@ -76,7 +76,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
             n += 1;
         }
         if !p.furniture.is_empty() {
-            println!("-- furniture (out of the reading order)");
+            outln!("-- furniture (out of the reading order)");
             prev_base = None;
             for f in &p.furniture {
                 print_block(n, &f.block, opts.words, &mut prev_base, Some(f.reason));
@@ -89,7 +89,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
 
 fn print_chars(chars: &[Char]) {
     for c in chars {
-        println!(
+        outln!(
             "{:?}{} x={:.1}..{:.1} y={:.1}..{:.1} base={:.1} {:.1}pt {} {}{}",
             c.ch,
             if c.generated { " (gen)" } else { "" },
@@ -147,7 +147,7 @@ fn char_signals(c: &Char) -> String {
 /// `-- region 2: band 1, column 1/2  x=… y=… w=… h=…` (reading order is the order of
 /// the regions: bands top to bottom, columns left to right).
 fn print_region(i: usize, r: &Region) {
-    println!(
+    outln!(
         "-- region {i}: band {}, column {}/{}  x={:.1} y={:.1} w={:.1} h={:.1}",
         r.band,
         r.column + 1,
@@ -167,7 +167,7 @@ fn print_block(
     furniture: Option<Reason>,
 ) {
     let r = &b.bbox;
-    println!(
+    outln!(
         "[{i:>3}] x={:>5.1} y={:>5.1} w={:>5.1} h={:>5.1}  {} line{}  {:.1}pt {}{}",
         r.left,
         r.top,
@@ -180,7 +180,7 @@ fn print_block(
         furniture.map_or(String::new(), |r| format!("  [furniture: {}]", r.label()))
     );
     let text: Vec<String> = b.lines.iter().map(|l| l.text()).collect();
-    println!("      {}", text.join(" ⏎ "));
+    outln!("      {}", text.join(" ⏎ "));
     if words {
         for l in &b.lines {
             let parts: Vec<String> = l
@@ -214,7 +214,7 @@ fn print_block(
                 .map(|w| w[1].bbox.left - w[0].bbox.right)
                 .fold(0.0f32, f32::max)
                 / l.size.max(0.1);
-            println!(
+            outln!(
                 "        | x={:.1} base={:.1} {:.1}pt step={step}em gap={max_gap:.2}em: {}",
                 l.bbox.left,
                 l.baseline,

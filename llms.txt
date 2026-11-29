@@ -1,0 +1,14 @@
+# pdfsift
+
+> CLI that converts a PDF into structured Markdown for LLM agents: headings, paragraphs, lists and tables in reading order, without running headers/footers or line-end hyphens. Heuristics only (no AI model, no OCR, no network). Alpha (0.1.0): simple tables become GFM tables, merged or uncertain ones a laid-out code block; images are not exported.
+
+## Use
+
+- `pdfsift file.pdf` prints Markdown on stdout; `-o out.md` writes a file; `--pages 2-4` (or `3`, `1,5-7`) converts a slice; `--no-page-markers` drops the `<!-- page: N -->` comments; `-q` silences warnings (stderr).
+- Exit codes: 0 success (maybe with warnings), 1 error, 2 invalid usage. Output is deterministic.
+- Without installing: `npx pdfsift file.pdf` or `uvx pdfsift file.pdf`.
+
+## Docs
+
+- [README](https://github.com/vitorsilverio/pdfsift/blob/main/README.md): install channels, usage, comparison with pdftotext, limitations
+- [Usage and output format](https://github.com/vitorsilverio/pdfsift/blob/main/docs/uso.md) (Portuguese)

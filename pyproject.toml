@@ -1,0 +1,36 @@
+# PyPI package: the pdfsift executable in a wheel per platform (maturin `bindings =
+# "bin"`), so that `uvx pdfsift` and `pipx run pdfsift` work without a Rust toolchain.
+#
+# PDFium is not linked in: before `maturin build`, run
+#   scripts/bundle-pdfium.sh <rust-target> pypi/pdfsift.data/data/share/pdfsift/pdfium
+# The wheel's .data/data/ files install into the environment prefix, so the library
+# lands in <prefix>/share/pdfsift/pdfium/, which src/engine.rs finds from the
+# executable in <prefix>/bin (or Scripts\ on Windows). See .github/workflows/pypi.yml.
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "pdfsift"
+description = "PDF to structured Markdown for LLM agents. Heuristics only: no AI model, no network."
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-MIT", "LICENSE-APACHE", "THIRD_PARTY_LICENSES"]
+requires-python = ">=3.8"
+keywords = ["pdf", "markdown", "llm", "cli", "converter"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Rust",
+    "Topic :: Text Processing :: Markup :: Markdown",
+]
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/vitorsilverio/pdfsift"
+
+[tool.maturin]
+bindings = "bin"
+data = "pypi/pdfsift.data"
+strip = true

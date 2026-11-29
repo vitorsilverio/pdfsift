@@ -13,6 +13,8 @@ Objetivo: **onde houver um agente, o pdfsift deve estar a um comando de distânc
 
 **Ponto crítico:** o PDFium precisa estar linkado estaticamente para gerar um binário único. A disponibilidade de builds estáticos do PDFium para cada alvo (sobretudo musl e Windows arm64) precisa ser **verificada no spike** (ver [decisão 0002](decisoes/0002-motor-pdfium.md)). O plano B é distribuir o binário junto com `libpdfium` ao lado, carregada dinamicamente.
 
+**Estado na 0.1.0 (alfa):** plano B. Cada pacote leva `pdfium/` (biblioteca `chromium/8179`, sha256 fixado em `scripts/bundle-pdfium.sh`, e suas licenças) ao lado do executável. Linux só glibc: um executável musl estático não faz `dlopen()`, então musl espera um PDFium estático. Os instaladores shell/powershell do dist copiam só o executável, por isso o projeto tem `scripts/install.sh` e `scripts/install.ps1` próprios; Homebrew e npm (do dist) e os wheels do PyPI (maturin, `.data/data/share/pdfsift/pdfium`) mantêm a biblioteca. Detalhes e passos de publicação: [release-0.1.0.md](release-0.1.0.md).
+
 ## Canais
 
 ### Fase 1: base (automatizada com `dist`)

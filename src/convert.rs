@@ -95,6 +95,26 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
     }
 }
 
+/// One line to stdout for the streaming debug commands (see the `outln!` macro). These
+/// write as they go (a `--chars` dump can be large), so instead of threading a `Result`
+/// through every printer, a closed pipe exits with status 0 (the reader is gone, which is
+/// what `| head` means) and any other write error exits with status 1.
+pub fn print_line(args: std::fmt::Arguments) {
+    let mut so = io::stdout().lock();
+    if let Err(e) = so.write_fmt(args).and_then(|()| {
+        so.write_all(
+            b"
+",
+        )
+    }) {
+        if e.kind() == io::ErrorKind::BrokenPipe {
+            std::process::exit(0);
+        }
+        eprintln!("error: cannot write to stdout: {e}");
+        std::process::exit(1);
+    }
+}
+
 /// Writes to stdout; a closed pipe (`pdfsift x.pdf | head`) is not an error.
 pub fn write_stdout(bytes: &[u8]) -> Result<()> {
     let mut so = io::stdout().lock();
