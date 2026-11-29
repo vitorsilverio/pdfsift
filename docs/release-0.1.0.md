@@ -45,7 +45,7 @@ Preparação da primeira release **sem publicar nada**. Atualizado a cada commit
 - [x] Segredos `HOMEBREW_TAP_TOKEN` (fine-grained, só o tap) e `NPM_TOKEN` (granular, 90 dias)
 - [x] PyPI: pending trusted publisher (`pypi.yml`, environment `pypi`); environment `pypi` criado, só a branch `main`
 - [x] crates.io: token de 30 dias (publish-new/update, só `pdfsift`) no `cargo login` local
-- [ ] Verificar os 6 builds na CI sem publicar (PR com `pr-run-mode = "upload"`; `pypi.yml` com `publish` desmarcado)
+- [x] Ensaio na CI sem publicar (PR #1, fechado sem merge; `pypi.yml` com `publish` desmarcado): os 6 arquivos do dist e os 6 wheels compilaram, todos com o PDFium dentro (3,3–5,0 MB). Testados: zip Windows x64 (aqui, sem `PDFSIFT_PDFIUM`), `.tar.xz` Linux x64 e wheel manylinux x64 em Docker (`python:3.12-slim-bookworm`), inclusive `dump | head` com saída 0. Não testados em máquina real: macOS, Linux arm64, Windows arm64, `npx` e `uvx`.
 
 ## O que o usuário precisa fazer para publicar
 
