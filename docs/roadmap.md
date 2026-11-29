@@ -15,7 +15,8 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [x] Projeto Cargo com `pdfium-render`
 - [x] Comando de depuração `pdfsift dump`: objetos de texto com fonte, tamanho, peso, bbox e render mode; imagens com bbox e filtro; caminhos; links; outline; árvore de tags com MCIDs
 - [x] Primeira análise: [achado 001](achados/001-kitchen-sink.md) (o mesmo documento em 4 produtores)
-- [ ] `dump --chars`: nível de caractere de uma região
+- [x] `dump --chars --region`: nível de caractere de uma região ([achado 002](achados/002-caracteres-e-tabela.md))
+- [ ] Abrir issue/PR no `pdfium-render`: `has_unicode_map_error()` invertido, iterador de chars que para no primeiro erro, `structure_tree()` sem travessia
 - [ ] Verificar o link estático do PDFium nos alvos principais
 - [ ] Corpus inicial: ~10 PDFs gerados por nós a partir de fontes conhecidas, mais ~10 de terceiros com licença clara, com o manifesto ([corpus.md](corpus.md))
 - [ ] Analisar os dumps juntos e **revisar as heurísticas da arquitetura com base no que aparecer**
@@ -43,7 +44,9 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 
 ## Fase 5: tabelas
 - [ ] Tabelas com bordas (grade vetorial)
-- [ ] Tabelas sem bordas (alinhamento), de forma conservadora
+- [ ] Tabelas sem bordas: colunas por "faixas x vazias em todas as linhas do bloco" (regra proposta no [achado 002](achados/002-caracteres-e-tabela.md)), de forma conservadora
+- [ ] Medir falsos positivos da detecção de colunas no corpus inteiro (parágrafos justificados, páginas sem tabela)
+- [ ] Corpus: tabela difícil (células vazias, mescladas, centralizadas; só 2 colunas)
 - [ ] Fallback em HTML para células mescladas
 
 ## Fase 6: interface para agentes

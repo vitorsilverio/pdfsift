@@ -21,7 +21,7 @@
 
 ### 1. Estrutura "de graça" é comum em produtores modernos
 - **Typst** gera uma árvore de tags completa: `H1/H2/H3`, `P`, `L > LI > Lbl + LBody`, `Table > THead > TR > TH/TD`, `Code`, `Link`, `Note`, `Span`, todos ligados aos objetos de texto por MCID.
-- **Chrome** também gera tags (`H1`, `P`, `Strong`, `Em`, `Code`, `Link`, envoltos em `NonStruct`), mas **não gera outline**. Não apareceram tags de tabela.
+- **Chrome** também gera tags (`H1`, `P`, `Strong`, `Em`, `Code`, `Link`, envoltos em `NonStruct`), mas **não gera outline**. ~~Não apareceram tags de tabela.~~ **Correção ([achado 002](002-caracteres-e-tabela.md)):** o Chrome gera, sim, `Table > TR > TH/TD`. A busca usada aqui estava errada.
 - LaTeX e LibreOffice, nas configurações padrão, não geram tags. O LibreOffice tem opção para isso na exportação.
 - **Consequência:** a estratégia "tags > outline > tipografia" se justifica. Mas as tags variam de produtor para produtor (o `NonStruct` do Chrome, a lista aninhada do Typst aparece como irmã do `LI` e não dentro dele), e por isso precisam de normalização.
 

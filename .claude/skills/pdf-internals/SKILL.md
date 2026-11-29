@@ -25,6 +25,13 @@ Use the most reliable signal available and fall back:
 - **H3 can have the same size as the body text** (LaTeX, Typst). Only bold plus a short isolated line plus space above distinguish it. The document title and H1 can share a size (Chrome).
 - **List markers are separate text objects** to the left. Marker glyphs vary by producer and level: `• – ∗ ‣ ◦ ▪`, digits plus `.` or `)`. A marker can be in a Bold font (LaTeX `–`), so never treat a marker as emphasis.
 - **Running headers can change per page** (the LaTeX section name in the header). Detect them by position band plus style consistency, not only by repeated text.
+- **Spaces are mostly synthesized** (finding 002). LaTeX emits no space glyphs at all; every space is PDFium-generated (`is_generated()`), zero-width, at the next char's origin. Other producers emit real spaces inside runs and generated ones at object boundaries. So "generated vs real" is not a word or column signal: **use geometric gaps**.
+- **Word split**: across all 4 producers, intra-word gaps are ≤ 0.05·size and inter-word gaps ≥ 0.17·size. Split at `gap > 0.1·size`.
+- **Column gaps cannot be found from a single line** (justified word gaps reach 0.6–0.9·size, while LibreOffice's numeric→text column gap is only 0.35·size). Find columns as **x-ranges empty in every line of a block** (see the rule in finding 002). Edges align within ~0.05pt across rows. Table rules (vector paths) are optional confirmation only; LibreOffice draws none.
+- **Ligatures**: no producer emitted U+FB01/FB02. LaTeX and Typst draw one ligature glyph that PDFium splits into **two chars with identical boxes** (the second has gap = −width). Never drop or merge "overlapping duplicate" chars blindly.
+- **Group lines by baseline**, not by box overlap: LaTeX loose boxes are taller (14.1pt for 10pt text) than the line pitch (11.95pt).
+- Chrome's mid-word object splits are kerning seams (no generated space). They vanish at char level.
+- Chrome **does** emit table tags (`Table > TR > TH/TD`).
 - **Content-stream order happened to match reading order** in the 4 generated PDFs. Do not rely on it in general.
 - Images seen so far are `FlateDecode` raw pixels (they need re-encoding to PNG). JPEG (`DCTDecode`) can be copied as is.
 
@@ -37,13 +44,19 @@ PDF user space has its origin at the **bottom-left**, in points (1/72 in). `pdfs
 - Bind: `src/engine.rs` (`engine::load()`). The library is located through `PDFSIFT_PDFIUM`, the executable's directory, or `.pdfium/<platform>/bin`.
 - `PdfBookmark::iter_siblings()` **excludes the node itself**.
 - `PdfPage::structure_tree()` is an opaque stub, and object MCIDs are not exposed. Use `src/tags.rs` (raw C API through `doc.bindings()` on a second raw document handle). Keep all `unsafe` code there.
+- `PdfPageTextChars` iterator **stops at the first unreadable char**. Iterate by index (`chars().get(i)`) and skip failures.
+- `PdfPageTextChar::has_unicode_map_error()` is **inverted** in 0.9.6 (it reports true for every good char). Negate it, with a comment.
+- Char boxes: `loose_bounds()` (advance box, touches neighbours, includes line ascent/descent) for gaps and adjacency; `tight_bounds()` for ink extent.
 - Prefer reading the crate source under `~/.cargo/registry/src/*/pdfium-render-0.9.6/src` over guessing the API.
 
 ## Investigating a PDF
 
 ```sh
 cargo run -q -- dump <file.pdf> [--pages 2-3] [--paths] [--no-tags]
+cargo run -q -- dump <file.pdf> --pages 2 --chars [--region x,y,w,h]   # character level, top-origin region
 ```
+
+The `--chars` columns are: `g` = PDFium-generated char; loose box; tight x-extent; origin and baseline; `gapL`/`gapT` = gap to the previous visible char on the same baseline (loose/tight); `gapL/size`.
 
 Redirect the output to a file in the scratchpad and read it. Do not pipe into `head` (broken pipe currently panics).
 

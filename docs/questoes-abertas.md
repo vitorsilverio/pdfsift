@@ -15,6 +15,8 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 8. **Hifenização:** como tratar palavras com hífen legítimo que quebram no fim da linha? Usar um dicionário? Qual idioma?
 9. **Idiomas da direita para a esquerda** (árabe, hebraico) e escrita vertical (CJK): quanto suportar no início?
 
+9b. **Tabela ou layout de duas colunas?** As duas formam uma faixa vazia, persistente e alinhada. Que sinais as distinguem? Candidatos: o número de linhas por célula, o comprimento dos trechos, o fato de o texto continuar de uma coluna para a outra, tags e linhas vetoriais. (Levantada no achado 002.)
+
 ## Técnico
 10. **PDFium estático:** existe build estático confiável para todos os alvos (especialmente musl e Windows arm64)? Se não, qual é o plano B? (A ser respondido no spike.)
 11. **Tamanho do binário:** qual é o limite aceitável? (Estimativa: 10 a 20 MB.)
