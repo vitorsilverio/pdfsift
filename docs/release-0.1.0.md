@@ -14,7 +14,8 @@
 
 - **Nome no npm:** o registro recusou `pdfsift` ("too similar to existing package pdfkit"). As próximas releases já publicam com escopo (`npm-scope = "@vitorsilverio"` no `dist-workspace.toml`); a 0.1.0 foi publicada pelo workflow avulso `npm-republish.yml`, que baixa o pacote npm da release e troca o nome. O npm mostrou `0.0.0-stage` por alguns minutos antes de liberar a `0.1.0`.
 - **Não testados em máquina real:** macOS (arquivos, Homebrew, wheels), Linux arm64, Windows arm64, `uvx`.
-- **Pendências:** trocar o `NPM_TOKEN` (vence ~2027-02-27) e o token do crates.io (30 dias) por trusted publishing; `CHANGELOG.md`; `cargo binstall`; atribuições das crates Rust.
+- **Trusted publishing** (2026-11-29): npm pelo job `publish-npm` do `release.yml` (edição manual, `allow-dirty = ["ci"]`), crates.io pelo `crates.yml` (environment `crates-io`, só `main`). O `NPM_TOKEN` fica como reserva até a 0.1.1 publicar sem ele; depois, apagar o segredo e o token no npm, e revogar o token local do crates.io (`cargo logout`).
+- **Pendências:** `cargo binstall`; atribuições das crates Rust. `CHANGELOG.md` criado.
 
 ## Como publicar a próxima versão
 
@@ -22,7 +23,7 @@
 2. Ensaio opcional: PR com `pr-run-mode = "upload"` (+ `dist generate`), fechado sem merge.
 3. `git tag vX.Y.Z && git push origin vX.Y.Z`: GitHub Release, Homebrew e npm.
 4. Workflow "PyPI" manual na `main`, com `publish` marcado.
-5. `cargo publish`.
+5. Workflow "crates.io" manual na `main`, com `publish` marcado (trusted publishing).
 6. Conferir cada canal.
 
 ## Registro da preparação

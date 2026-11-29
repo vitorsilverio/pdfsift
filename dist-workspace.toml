@@ -29,6 +29,9 @@ include = ["pdfium/", "THIRD_PARTY_LICENSES"]
 github-attestations = true
 # No self-updater: updates go through the channel that installed pdfsift
 install-updater = false
+# release.yml has a hand edit (npm trusted publishing in publish-npm); after
+# `dist generate`, re-apply it (see the comment in the job)
+allow-dirty = ["ci"]
 # Install scripts that keep PDFium next to the executable
 [[dist.extra-artifacts]]
 artifacts = ["scripts/install.sh", "scripts/install.ps1"]
