@@ -66,6 +66,9 @@ const HEADING_SIZE_RATIO: f32 = 1.15;
 /// Headings have at most this many lines (the longest corpus heading, "Tabela sem bordas
 /// junto de texto justificado", wraps to 1 line; real papers wrap titles to 2–3).
 const MAX_HEADING_LINES: usize = 3;
+/// The title may wrap more: LibreOffice two-columns puts the 28 pt title in the first
+/// column, 4 lines.
+const MAX_TITLE_LINES: usize = 5;
 /// And at most this many characters.
 const MAX_HEADING_CHARS: usize = 200;
 /// The title must be at least this fraction of the largest heading's size (Chrome's
@@ -171,11 +174,11 @@ fn tag_level(page: &Page, b: &Block) -> Option<u8> {
 }
 
 /// Short, not a sentence, not a list item or code.
-fn heading_shaped(b: &Block) -> bool {
+fn heading_shaped(b: &Block, max_lines: usize) -> bool {
     let text = block_text(b);
     let ends_like_sentence = text.trim_end().ends_with(['.', ',', ';', ':']);
     !b.style.mono
-        && b.lines.len() <= MAX_HEADING_LINES
+        && b.lines.len() <= max_lines
         && text.chars().count() <= MAX_HEADING_CHARS
         && text.chars().any(char::is_alphabetic)
         && !ends_like_sentence
@@ -196,7 +199,7 @@ fn typo_candidates(pages: &[Page], body: f32) -> Vec<(BlockId, Option<f32>)> {
     let mut out = Vec::new();
     for (pi, p) in pages.iter().enumerate() {
         for (bi, b) in p.blocks.iter().enumerate() {
-            if !heading_shaped(b) || !isolated(p, bi) {
+            if !heading_shaped(b, MAX_HEADING_LINES) || !isolated(p, bi) {
                 continue;
             }
             if b.size >= HEADING_SIZE_RATIO * body {
@@ -284,7 +287,7 @@ fn title(pages: &[Page], body: f32, headings: &[(BlockId, u8)]) -> Option<BlockI
     p.blocks[..first_heading]
         .iter()
         .enumerate()
-        .filter(|(_, b)| b.size >= min && heading_shaped(b))
+        .filter(|(_, b)| b.size >= min && heading_shaped(b, MAX_TITLE_LINES))
         .max_by(|a, b| a.1.size.total_cmp(&b.1.size).then(b.0.cmp(&a.0)))
         .map(|(bi, _)| (0, bi))
 }
@@ -388,6 +391,11 @@ fn line_join(prev: &Seg, next: &Seg, ev: &DocEvidence) -> Join {
         return Join::Space;
     };
     let before_hyphen = w.text.strip_suffix('-').unwrap_or("");
+    // A lone `-` ending the line prefixes the next word (LibreOffice two-columns:
+    // `e -` / `chuva`, the source's `-chuva`).
+    if w.text == "-" {
+        return Join::Glue;
+    }
     if last.kind != CharKind::LineEndHyphen || w.text.chars().count() < 2 {
         // `10-` + `20`: PDFium flags no hyphen after a digit; it is never a typesetter
         // hyphen (achado 003), so keep it and glue.
@@ -514,6 +522,8 @@ enum Item<'a> {
     Paragraph {
         segs: Vec<Seg<'a>>,
         size: f32,
+        /// The last line reaches the block's right edge (see [`full_last_line`]).
+        full_last: bool,
     },
     /// Marker text, marker left x and size (for nesting), the item's lines.
     List {
@@ -533,7 +543,25 @@ fn open_ended(segs: &[Seg]) -> bool {
     let t = w
         .text
         .trim_end_matches(['"', '\'', '”', '’', '»', ')', ']', '*']);
-    !t.ends_with(['.', '!', '?', ':', ';', '…'])
+    !t.ends_with(['.', '!', '?', ';', '…'])
+}
+
+fn ends_with_colon(segs: &[Seg]) -> bool {
+    segs.last()
+        .and_then(|s| s.words.last())
+        .is_some_and(|w| w.text.ends_with(':'))
+}
+
+/// A justified line ends at the block's right edge within 0.05 pt (finding 002);
+/// a ragged one can fall short by several em, so 1 em only accepts lines that are
+/// visibly full. One-line blocks give no reference edge.
+const FULL_LINE_TOL: f32 = 1.0;
+
+fn full_last_line(b: &Block) -> bool {
+    b.lines.len() >= 2
+        && b.lines
+            .last()
+            .is_some_and(|l| l.bbox.right >= b.bbox.right - FULL_LINE_TOL * b.size)
 }
 
 fn starts_lowercase(b: &Block) -> bool {
@@ -672,17 +700,20 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                     // First block of a column or page: maybe the continuation of the
                     // last paragraph (achado 005: paragraphs cross column and page breaks).
                     let new_region = bi == 0 || p.blocks[bi - 1].region != b.region;
-                    if new_region && starts_lowercase(b) && continue_paragraph(&mut items, b) {
-                        if let Some(Item::Paragraph { segs: s, .. }) =
-                            items.iter_mut().rev().find(|it| is_target(it, b.size))
+                    if continue_paragraph(&items, b, new_region) {
+                        if let Some(Item::Paragraph {
+                            segs: s, full_last, ..
+                        }) = items.iter_mut().rev().find(|it| is_target(it, b.size))
                         {
                             s.extend(segs(false));
+                            *full_last = full_last_line(b);
                         }
                         continue;
                     }
                     items.push(Item::Paragraph {
                         segs: segs(false),
                         size: b.size,
+                        full_last: full_last_line(b),
                     });
                 }
             }
@@ -793,15 +824,28 @@ fn is_target(it: &Item, size: f32) -> bool {
     matches!(it, Item::Paragraph { size: s, .. } if (s - size).abs() <= SIZE_TOL * s.max(size))
 }
 
-fn continue_paragraph(items: &mut [Item], b: &Block) -> bool {
+/// Whether block `b` continues the last paragraph, which must not end a sentence:
+/// - `b` starts in lowercase (a colon does not end the sentence then: LibreOffice
+///   two-columns p. 3 → 4, `…de parágrafo:` / `um extrator…`). Inside one region too:
+///   Typst's run-in `Resumo` label cuts the abstract's first line into its own block;
+/// - or `b` opens a column or page and the paragraph's last line is full (a paragraph's
+///   last line is short; Chrome two-columns p. 2 → 3 continues with `Markdown final…`).
+fn continue_paragraph(items: &[Item], b: &Block, new_region: bool) -> bool {
     for it in items.iter().rev() {
         match it {
             Item::PageMarker(_) => {}
-            Item::Paragraph { segs, size } => {
+            Item::Paragraph {
+                segs,
+                size,
+                full_last,
+            } => {
                 if is_target(it, b.size) {
-                    return open_ended(segs);
+                    return open_ended(segs)
+                        && (starts_lowercase(b)
+                            || new_region && *full_last && !ends_with_colon(segs));
                 }
-                if *size >= FOOTNOTE_RATIO * b.size {
+                // Footnotes are skipped only at a column or page break.
+                if !new_region || *size >= FOOTNOTE_RATIO * b.size {
                     return false;
                 }
             }
