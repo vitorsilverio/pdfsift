@@ -12,5 +12,6 @@
 
 # Generated output
 *_assets/
-/pdfium/
+/pdfium/*
+!/pdfium/README.txt
 /pypi/

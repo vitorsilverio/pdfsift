@@ -1,78 +1,114 @@
 # pdfsift
 
-**PDF → structured Markdown, built for LLM agents.** Headings, paragraphs, lists, tables and images — extracted with plain heuristics, no AI model, no network, one static binary.
+**PDF → structured Markdown, built for LLM agents.** Headings, paragraphs and lists in reading order, with running headers, footers and line-end hyphens removed. Plain heuristics over what the PDF already contains: no AI model, no OCR, no network.
 
-> **Status: design phase.** Nothing to install yet. The design lives in [`docs/`](docs/).
-
-## Why
-
-When an agent is asked to "read this PDF", it usually reaches for `pdftotext`. That gives a flat stream of text: headings, lists and tables blur together, and images vanish. The alternatives are sending pages to a vision model (slow, expensive, can hallucinate) or installing a heavy Python/ML stack.
-
-`pdfsift` sits in between: it reads the information already inside the PDF (font sizes and weights, positions, the outline, structure tags, embedded images) and turns it into the Markdown structures an LLM works well with.
+> **Status: alpha (0.1.0, not released yet).** Text, headings and lists work well on the test corpus. Tables and images are not handled yet (see [Limitations](#limitations)).
 
 ```console
-$ pdfsift report.pdf
+$ pdfsift chrome.pdf          # two-column test document (in Portuguese)
+<!-- pdfsift: source=chrome.pdf pages=1-3/3 -->
 <!-- page: 1 -->
-# Annual Report 2025
+# Colunas Estreitas, Hifenização e Ligaduras
 
-## 1. Summary
+Projeto pdfsift
 
-Revenue grew 12% year over year, driven by…
+Resumo
 
-- Expansion into three new markets
-- Launch of the subscription tier
+Este documento é composto em duas colunas estreitas para forçar a hifenização no fim das linhas, …
 
-| Quarter | Revenue | Growth |
-|---------|---------|--------|
-| Q1      | 1.2M    | 8%     |
+# Introdução
 
-![Figure 1](report_assets/p001-img01.png)
+A extração de texto de um arquivo PDF parece simples até o primeiro documento em duas colunas. …
 ```
 
-## Planned usage
+## Install
+
+Coming with 0.1.0. Every channel ships the [PDFium](https://pdfium.googlesource.com/pdfium/) library (the PDF engine of Chrome) next to the executable; nothing is downloaded at run time.
+
+| Channel | Command |
+|---|---|
+| npm (no install) | `npx pdfsift file.pdf` |
+| PyPI (no install) | `uvx pdfsift file.pdf` or `pipx run pdfsift file.pdf` |
+| Homebrew | `brew install vitorsilverio/tap/pdfsift` |
+| Shell (Linux, macOS) | `curl -LsSf https://github.com/vitorsilverio/pdfsift/releases/latest/download/install.sh \| sh` |
+| PowerShell (Windows) | `irm https://github.com/vitorsilverio/pdfsift/releases/latest/download/install.ps1 \| iex` |
+| Archives | `.tar.xz`/`.zip` with SHA-256 and build attestations on [GitHub Releases](https://github.com/vitorsilverio/pdfsift/releases) |
+| Cargo | `cargo install pdfsift`, then get PDFium (below) |
+
+Prebuilt for Linux (x86_64, aarch64; glibc 2.34+ for the archives, 2.17+ for the PyPI wheels), macOS (x86_64, arm64) and Windows (x86_64, arm64). No musl/Alpine build yet.
+
+**PDFium with `cargo install`:** crates.io carries only the source, so download `pdfium-<platform>.tgz` from [bblanchon/pdfium-binaries `chromium/8179`](https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8179) and put the library (`libpdfium.so`, `libpdfium.dylib` or `pdfium.dll`) next to the `pdfsift` executable, or point `PDFSIFT_PDFIUM` at it. If it is missing, pdfsift says where it looked.
+
+## Usage
 
 ```sh
-npx pdfsift file.pdf            # no install, via npm
-uvx pdfsift file.pdf            # no install, via PyPI
-pdfsift file.pdf -o out.md      # images go to out_assets/
-pdfsift toc file.pdf            # just the outline, to navigate big files
-pdfsift file.pdf --pages 10-20  # a slice, to fit a context window
-pdfsift mcp                     # run as an MCP server
+pdfsift file.pdf                  # Markdown on stdout
+pdfsift file.pdf -o file.md       # to a file
+pdfsift file.pdf --pages 10-12    # a slice ("3", "2-4", "1,5-7"), to fit a context window
+pdfsift file.pdf --no-page-markers
 ```
 
-## What it is not
+- `<!-- page: N -->` marks where each page starts, so an agent can cite pages. A header comment names the source file and the pages converted.
+- Warnings (for example, a page without a text layer) go to stderr; `-q` silences them.
+- Exit codes: 0 success (maybe with warnings), 1 error, 2 invalid usage.
+- Output is deterministic: the same PDF always gives the same Markdown.
 
-- Not OCR. Pages without a text layer are exported as images and flagged, so the agent can decide what to do.
-- Not a layout-faithful renderer. Columns and positioning are dropped on purpose; the content and its structure are what matter.
+## What it does
 
-## Documentation
+- **Reading order**: columns are read one after the other; a paragraph that continues in the next column or page is joined back.
+- **Hyphenation**: words split at line ends are rejoined (`interopera-` / `bility` → `interoperability`), while real hyphens stay.
+- **Page furniture**: running headers, footers and page numbers are dropped.
+- **Headings**: from the PDF outline, the structure tags, or the typography (size and weight), with the right level.
+- **Lists**: bullets, numbers and letters, nested.
 
-| Doc | Content |
-|---|---|
-| [Vision & audience](docs/visao.md) | Problem, target audience, principles, non-goals |
-| [Usage](docs/uso.md) | CLI interface, output format, exit codes, MCP |
-| [Architecture](docs/arquitetura.md) | How PDFs work inside, the pipeline, the heuristics |
-| [Distribution](docs/distribuicao.md) | Build targets, packaging channels, release process |
-| [Adoption](docs/adocao.md) | How agents discover and choose a tool |
-| [Test corpus](docs/corpus.md) | Where test PDFs come from, and their licenses |
-| [Roadmap](docs/roadmap.md) | Phases and milestones |
-| [Open questions](docs/questoes-abertas.md) | Undecided points |
-| [Decisions](docs/decisoes/) | Architecture decision records |
+## Compared with `pdftotext`
 
-Design docs are in Portuguese for now; user-facing docs will be in English.
+The two-column test document above (15 paragraphs), typeset from the same source by Chrome, LibreOffice, LaTeX and Typst; `pdftotext` is Xpdf 4.00. "Whole paragraphs" counts source paragraphs that come out as one intact paragraph; "split words" counts line-end hyphens left in the text.
+
+| Producer | `pdftotext` | `pdftotext -layout` | `pdfsift` |
+|---|---|---|---|
+| Chrome | 9/15 whole, 2 split words | 0/15, 2 | **15/15, 0** |
+| LibreOffice | 6/15, 3 | 0/15, 56 | **15/15, 0** |
+| LaTeX | 0/15, 29 | 0/15, 35 | **13/15, 0** |
+| Typst | 0/15, 1 (+ soft hyphens left as spaces) | 0/15, 23 | **15/15, 0** |
+
+Beyond the counts:
+- On LaTeX, plain `pdftotext` interleaves the two columns line by line; `-layout` puts them side by side on the same line. pdfsift reads column 1, then column 2.
+- `pdftotext` keeps Chrome's header and footer (date, title, `file:///…`, `1/3`) on every page; pdfsift removes them.
+- `pdftotext` has no headings (they are plain lines) and drops Chrome's list markers, gluing items together. pdfsift emits `#`/`##`/`###` at the right level and nested lists.
+- Size is similar: on a 6-page arXiv paper, 40.2k characters for pdfsift and 40.8k for `pdftotext` (53.1k with `-layout`). Markdown syntax costs about what removing the furniture saves.
+- **Where pdfsift loses today: tables.** `pdftotext -layout` keeps the column alignment; pdfsift currently outputs one paragraph per cell. Table support is the next milestone.
+
+Methodology and per-document results: [`docs/achados/011-primeira-saida-markdown.md`](docs/achados/011-primeira-saida-markdown.md) (in Portuguese).
+
+## Limitations
+
+- **Tables** come out as one paragraph per cell (being improved).
+- **Images** are not exported yet, and there is no OCR: scanned pages without a text layer are reported on stderr.
+- No emphasis, links or footnote handling yet; footnotes appear as paragraphs at the end of the page.
+- Encrypted PDFs are not supported.
+- The output format may still change before 1.0.
+
+## Safety
+
+- No network access, ever. pdfsift reads the input PDF and writes only to stdout or the `-o` path.
+- Parsing is done by PDFium, the engine Chrome uses on untrusted web content; pdfsift's own code is written to skip or reject malformed data rather than crash (fuzzing is planned).
+- Release binaries come with SHA-256 checksums and GitHub build attestations (`gh attestation verify <file> --repo vitorsilverio/pdfsift`).
 
 ## Development
 
 ```sh
 scripts/fetch-pdfium.sh            # downloads PDFium into .pdfium/ (needs gh)
+cargo run -- file.pdf              # convert
 cargo run -- dump file.pdf         # inspect what the PDF engine sees
+cargo run -- blocks file.pdf       # inspect the layout blocks
 scripts/gen-corpus.sh              # regenerate test PDFs (pandoc, lualatex, typst, LibreOffice, Chrome)
 ```
 
-PDFium is loaded at runtime from `PDFSIFT_PDFIUM`, next to the executable, from `.pdfium/<platform>/`, or from the system library path.
+PDFium is loaded at run time from `PDFSIFT_PDFIUM`, next to the executable (or in `pdfium/` beside it), from `.pdfium/<platform>/` (debug builds only), or from the system library path (not on Windows). The design docs are in [`docs/`](docs/) (Portuguese): [vision](docs/visao.md), [usage](docs/uso.md), [architecture](docs/arquitetura.md), [distribution](docs/distribuicao.md), [roadmap](docs/roadmap.md), [decisions](docs/decisoes/).
 
 ## License
 
-Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option.
+Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option. The binaries also contain PDFium and its dependencies under their own permissive licenses; see [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
