@@ -1,0 +1,47 @@
+---
+name: markdown-output
+description: The Markdown output contract of pdfsift. Use when writing or reviewing code that emits Markdown (or the JSON mirror), deciding how a PDF element maps to Markdown, or comparing extracted output against a source document.
+---
+
+# pdfsift Markdown output
+
+The authoritative spec is `docs/uso.md`, and open points are in `docs/questoes-abertas.md`. This skill summarizes the rules code must follow.
+
+## Target dialect
+
+CommonMark plus GFM pipe tables. It is consumed by LLMs first and humans second.
+
+| PDF element | Markdown |
+|---|---|
+| Heading level n | `#`×n plus space plus text (ATX only, never setext). Max level 6. |
+| Paragraph | Text lines joined with single spaces; blank line between blocks |
+| Bold / italic / both | `**x**` / `*x*` / `***x***`, applied to the span only, never to a whole line out of laziness |
+| Inline code (mono span) | `` `x` `` (use longer backtick fences if `x` contains backticks) |
+| Code block (mono lines) | fenced ```` ``` ````, indentation preserved, no language guessing |
+| Unordered list | `- ` items, nested by 2 spaces per level |
+| Ordered list | `1. ` items using the source's numbers when they are sequential |
+| Table | GFM pipe table with a header row; `\|` escaped in cells; complex merged cells: open question (HTML `<table>` is a candidate) |
+| Image | `![alt](assets/p001-img01.png)`: alt from the caption, then the tag `/Alt`, then empty |
+| Link | `[text](uri)` from `/Link` annotations overlapping the text |
+| Block quote | `> ` |
+| Footnote | open question (`[^n]` is a candidate) |
+
+## Metadata and markers (HTML comments: invisible when rendered, visible to LLMs)
+
+```markdown
+<!-- pdfsift: source=file.pdf pages=1-12/12 -->
+<!-- page: 3 -->
+<!-- pdfsift: page 7 has no text layer; rendered to file_assets/p007-page.png -->
+```
+
+## Hard rules
+
+- **Deterministic**: the same input and version give byte-identical output. Sort with stable keys, never iterate hash maps for output order, and keep timestamps and absolute paths out of the output.
+- **Escape** Markdown-significant characters that appear in plain text (`*`, `_`, `` ` ``, `[`, `]`, `<`, and a leading `#`, `>`, `-`, `+`, or `1.` at line start) so source text is never reinterpreted as structure.
+- **No invented content.** When unsure about structure, emit a plain paragraph. Report the uncertainty as a warning, not as made-up structure.
+- **Token economy**: drop running headers/footers and page numbers, undo end-of-line hyphenation, collapse whitespace, use a single blank line between blocks, and end the file with one trailing newline.
+- Normalize ligatures (`ﬁ` → `fi`, `ﬂ` → `fl`, …) and use NFC Unicode.
+
+## Comparing against ground truth
+
+Generated corpus documents have `source.md`. Compare structurally (the heading list with levels, list items with depth, table cells, code blocks, image count), not by raw diff: line wrapping and producer-added text (Chrome header and footer, LaTeX running heads) legitimately differ.

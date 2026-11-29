@@ -31,13 +31,18 @@ fn candidates() -> Vec<PathBuf> {
         }
         dirs.push(p);
     }
-    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf))
+    {
         dirs.push(dir);
     }
     let dev = Path::new(".pdfium").join(platform_dir());
     dirs.push(dev.join("bin"));
     dirs.push(dev.join("lib"));
-    dirs.into_iter().map(|d| Pdfium::pdfium_platform_library_name_at_path(&d)).collect()
+    dirs.into_iter()
+        .map(|d| Pdfium::pdfium_platform_library_name_at_path(&d))
+        .collect()
 }
 
 pub fn load() -> Result<Pdfium> {

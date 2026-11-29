@@ -1,0 +1,55 @@
+---
+name: pdf-internals
+description: PDF internals and PDFium/pdfium-render knowledge for pdfsift. Use whenever investigating what is inside a PDF, writing or changing extraction heuristics (text grouping, headings, lists, tables, images, headers/footers, reading order), using `pdfsift dump`, or interpreting PDFium output.
+---
+
+# PDF internals for pdfsift
+
+pdfsift rebuilds document structure (headings, paragraphs, lists, tables, images) from a PDF **without ML**. A PDF has no paragraphs: it is drawing instructions that place glyphs at positions. Structure must be reconstructed from geometry and typography, or read from optional structure (tags, outline) when present.
+
+Background reading in the repo: `docs/arquitetura.md` (part 1: PDF internals; part 2: pipeline) and `docs/achados/` (findings from real PDFs). Read the relevant findings before designing a heuristic.
+
+## Signal priority
+
+Use the most reliable signal available and fall back:
+
+1. **Tagged PDF structure tree** (`H1..H6`, `P`, `L/LI/Lbl/LBody`, `Table/TR/TH/TD`, `Figure`, `Code`, `Link`, `Note`), linked to content by MCID.
+2. **Outline** (bookmarks): headings plus hierarchy plus page. It never contains the document title.
+3. **Typography and geometry**: font size relative to the body text, font name, position, spacing, alignment.
+
+## Facts established from real PDFs (see docs/achados/001-kitchen-sink.md)
+
+- **Font weight from PDFium is unreliable.** LaTeX mono reports weight 840, and LibreOffice reports 400 for everything, Arial-Bold included. Detect bold and italic from the **font name** (strip the `ABCDEF+` subset prefix; look for `Bold`, `Italic`, `Oblique`, `BoldItalic`) and the descriptor flags. Use weight only as a weak, relative signal.
+- **Monospace**: `is_fixed_pitch()` and/or the name (`Mono`, `Courier`, `Consolas`, `Code`).
+- **Text objects are not words or lines.** One object can be a whole table row (LaTeX: `"LaTeX LuaTeX 4 Tipografia clássica"`), a word fragment (Chrome: `"Intr"` + `"odução"`), a single char (Chrome code spans and headers), or empty. **Work at the character level** (`PdfPageText::chars()`, per-char bounds) and group by geometry.
+- **H3 can have the same size as the body text** (LaTeX, Typst). Only bold plus a short isolated line plus space above distinguish it. The document title and H1 can share a size (Chrome).
+- **List markers are separate text objects** to the left. Marker glyphs vary by producer and level: `• – ∗ ‣ ◦ ▪`, digits plus `.` or `)`. A marker can be in a Bold font (LaTeX `–`), so never treat a marker as emphasis.
+- **Running headers can change per page** (the LaTeX section name in the header). Detect them by position band plus style consistency, not only by repeated text.
+- **Content-stream order happened to match reading order** in the 4 generated PDFs. Do not rely on it in general.
+- Images seen so far are `FlateDecode` raw pixels (they need re-encoding to PNG). JPEG (`DCTDecode`) can be copied as is.
+
+## Coordinates
+
+PDF user space has its origin at the **bottom-left**, in points (1/72 in). `pdfsift dump` prints `y` measured **from the top** (`page_height - top`). Keep this convention in anything you print. Account for page rotation and the CropBox.
+
+## pdfium-render 0.9.6 notes
+
+- Bind: `src/engine.rs` (`engine::load()`). The library is located through `PDFSIFT_PDFIUM`, the executable's directory, or `.pdfium/<platform>/bin`.
+- `PdfBookmark::iter_siblings()` **excludes the node itself**.
+- `PdfPage::structure_tree()` is an opaque stub, and object MCIDs are not exposed. Use `src/tags.rs` (raw C API through `doc.bindings()` on a second raw document handle). Keep all `unsafe` code there.
+- Prefer reading the crate source under `~/.cargo/registry/src/*/pdfium-render-0.9.6/src` over guessing the API.
+
+## Investigating a PDF
+
+```sh
+cargo run -q -- dump <file.pdf> [--pages 2-3] [--paths] [--no-tags]
+```
+
+Redirect the output to a file in the scratchpad and read it. Do not pipe into `head` (broken pipe currently panics).
+
+## Validating a heuristic
+
+- Run it on **every** PDF in `tests/corpus/generated/*/out/` (all producers). Report the results as a per-producer table.
+- Compare against the known source (`source.md`). Count misses and false positives.
+- If a rule is needed only for one producer, say so explicitly and record it. Never hide a producer-specific hack.
+- When unsure, be conservative: emit a paragraph instead of inventing a table or heading.

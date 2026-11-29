@@ -59,7 +59,11 @@ impl RawPage<'_> {
         (0..n)
             .map(|i| unsafe {
                 let obj = self.b.FPDFPage_GetObject(self.page, i);
-                if obj.is_null() { -1 } else { self.b.FPDFPageObj_GetMarkedContentID(obj) }
+                if obj.is_null() {
+                    -1
+                } else {
+                    self.b.FPDFPageObj_GetMarkedContentID(obj)
+                }
             })
             .collect()
     }
@@ -110,7 +114,13 @@ unsafe fn read_elem(b: &dyn PdfiumLibraryBindings, e: FPDF_STRUCTELEMENT, depth:
                 })
                 .collect()
         };
-        Elem { kind, alt, actual_text, mcids, children }
+        Elem {
+            kind,
+            alt,
+            actual_text,
+            mcids,
+            children,
+        }
     }
 }
 

@@ -36,8 +36,17 @@ enum Command {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
-        Command::Dump { file, pages, paths, no_tags } => {
-            let opts = dump::Options { pages: dump::parse_pages(pages.as_deref())?, paths, tags: !no_tags };
+        Command::Dump {
+            file,
+            pages,
+            paths,
+            no_tags,
+        } => {
+            let opts = dump::Options {
+                pages: dump::parse_pages(pages.as_deref())?,
+                paths,
+                tags: !no_tags,
+            };
             dump::run(&file, &opts)
         }
     }

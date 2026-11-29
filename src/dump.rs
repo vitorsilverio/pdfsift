@@ -23,7 +23,10 @@ pub fn parse_pages(spec: Option<&str>) -> Result<Option<Vec<PdfPageIndex>>> {
     let mut out = Vec::new();
     for part in spec.split(',') {
         let (a, b) = match part.split_once('-') {
-            Some((a, b)) => (a.trim().parse::<PdfPageIndex>()?, b.trim().parse::<PdfPageIndex>()?),
+            Some((a, b)) => (
+                a.trim().parse::<PdfPageIndex>()?,
+                b.trim().parse::<PdfPageIndex>()?,
+            ),
             None => {
                 let n = part.trim().parse::<PdfPageIndex>()?;
                 (n, n)
@@ -59,7 +62,10 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         }
     }
     let tagged = raw.as_ref().map(|r| r.is_tagged());
-    println!("tagged:   {}", tagged.map_or("unknown".into(), |t| t.to_string()));
+    println!(
+        "tagged:   {}",
+        tagged.map_or("unknown".into(), |t| t.to_string())
+    );
 
     println!("outline:");
     match doc.bookmarks().root() {
@@ -93,7 +99,11 @@ fn print_bookmarks(first: &PdfBookmark, depth: usize) {
             .destination()
             .and_then(|d| d.page_index().ok())
             .map_or("?".to_string(), |i| (i + 1).to_string());
-        println!("{}- {:?} (p{page})", "  ".repeat(depth), bm.title().unwrap_or_default());
+        println!(
+            "{}- {:?} (p{page})",
+            "  ".repeat(depth),
+            bm.title().unwrap_or_default()
+        );
         if let Some(child) = bm.first_child() {
             print_bookmarks(&child, depth + 1);
         }
@@ -109,11 +119,19 @@ struct Ctx<'a> {
 
 fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opts: &Options) {
     let (w, h) = (page.width().value, page.height().value);
-    let rot = page.rotation().map(|r| format!("{r:?}")).unwrap_or_default();
+    let rot = page
+        .rotation()
+        .map(|r| format!("{r:?}"))
+        .unwrap_or_default();
     println!("\n== page {} ({w:.0} x {h:.0} pt, rotation {rot})", idx + 1);
 
     let mcids = raw.map(|r| r.object_mcids()).unwrap_or_default();
-    let mut ctx = Ctx { page_h: h, opts, path_count: 0, path_area: BTreeMap::new() };
+    let mut ctx = Ctx {
+        page_h: h,
+        opts,
+        path_count: 0,
+        path_area: BTreeMap::new(),
+    };
 
     println!("-- objects (content-stream order; y measured from top)");
     for (i, obj) in page.objects().iter().enumerate() {
@@ -121,8 +139,16 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
         dump_object(&obj, &format!("{i:>4}"), 0, mcid, &mut ctx);
     }
     if !opts.paths && ctx.path_count > 0 {
-        let sizes: Vec<String> = ctx.path_area.iter().map(|(k, v)| format!("{v} {k}")).collect();
-        println!("     paths: {} total ({})  [use --paths to list]", ctx.path_count, sizes.join(", "));
+        let sizes: Vec<String> = ctx
+            .path_area
+            .iter()
+            .map(|(k, v)| format!("{v} {k}"))
+            .collect();
+        println!(
+            "     paths: {} total ({})  [use --paths to list]",
+            ctx.path_count,
+            sizes.join(", ")
+        );
     }
 
     let links: Vec<_> = page.links().iter().collect();
@@ -158,7 +184,10 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
 
 fn dump_object(obj: &PdfPageObject, id: &str, depth: usize, mcid: Option<i32>, ctx: &mut Ctx) {
     let indent = "  ".repeat(depth);
-    let bbox = obj.bounds().map(|q| fmt_rect(&q.to_rect(), ctx.page_h)).unwrap_or_default();
+    let bbox = obj
+        .bounds()
+        .map(|q| fmt_rect(&q.to_rect(), ctx.page_h))
+        .unwrap_or_default();
     let mc = mcid.map(|m| format!(" mcid={m}")).unwrap_or_default();
 
     match obj.object_type() {
@@ -188,7 +217,11 @@ fn dump_object(obj: &PdfPageObject, id: &str, depth: usize, mcid: Option<i32>, c
                 t.scaled_font_size().value,
                 weight.map_or("?".into(), |w| w.to_string()),
                 name,
-                if flags.is_empty() { String::new() } else { format!(" [{}]", flags.join(",")) },
+                if flags.is_empty() {
+                    String::new()
+                } else {
+                    format!(" [{}]", flags.join(","))
+                },
                 truncate(&t.text(), 240),
             );
         }
@@ -199,8 +232,14 @@ fn dump_object(obj: &PdfPageObject, id: &str, depth: usize, mcid: Option<i32>, c
                 _ => "?px".into(),
             };
             let filters: Vec<String> = img.filters().iter().map(|f| f.name().to_string()).collect();
-            let cs = img.color_space().map(|c| format!("{c:?}")).unwrap_or_default();
-            let bpp = img.bits_per_pixel().map(|b| b.to_string()).unwrap_or_default();
+            let cs = img
+                .color_space()
+                .map(|c| format!("{c:?}"))
+                .unwrap_or_default();
+            let bpp = img
+                .bits_per_pixel()
+                .map(|b| b.to_string())
+                .unwrap_or_default();
             println!(
                 "{id} {indent}I {bbox}  {px} filters=[{}] colorspace={cs} bpp={bpp}{mc}",
                 filters.join(",")
@@ -225,7 +264,10 @@ fn dump_object(obj: &PdfPageObject, id: &str, depth: usize, mcid: Option<i32>, c
         }
         PdfPageObjectType::XObjectForm => {
             let form = obj.as_x_object_form_object().unwrap();
-            println!("{id} {indent}F {bbox}  form xobject, {} objects{mc}", form.len());
+            println!(
+                "{id} {indent}F {bbox}  form xobject, {} objects{mc}",
+                form.len()
+            );
             for (j, child) in form.iter().enumerate() {
                 dump_object(&child, &format!("{id}.{j}"), depth + 1, None, ctx);
             }
@@ -237,7 +279,12 @@ fn dump_object(obj: &PdfPageObject, id: &str, depth: usize, mcid: Option<i32>, c
 fn print_elem(e: &tags::Elem, depth: usize) {
     let mut line = format!("{}{}", "  ".repeat(depth), e.kind);
     // -1 entries are kids that are structure elements, not marked content.
-    let ids: Vec<String> = e.mcids.iter().filter(|m| **m >= 0).map(|m| m.to_string()).collect();
+    let ids: Vec<String> = e
+        .mcids
+        .iter()
+        .filter(|m| **m >= 0)
+        .map(|m| m.to_string())
+        .collect();
     if !ids.is_empty() {
         line.push_str(&format!(" mcid={}", ids.join(",")));
     }
