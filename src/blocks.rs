@@ -5,6 +5,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use pdfium_render::prelude::*;
 
+use crate::layout::furniture::Reason;
 use crate::layout::{self, Block, Char, CharKind, Region, extract};
 use crate::{engine, tags};
 
@@ -29,32 +30,58 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         Some(p) => p.clone(),
         None => (0..doc.pages().len()).collect(),
     };
+    // Furniture detection compares pages, so the whole document is analysed even when
+    // only some pages are printed.
+    let analyzed = if opts.chars {
+        Vec::new()
+    } else {
+        layout::analyze_document(&doc, raw_doc.as_ref())
+    };
     for idx in indices {
         let Ok(page) = doc.pages().get(idx) else {
-            println!("\n== page {} does not exist", idx + 1);
+            println!(
+                "
+== page {} does not exist",
+                idx + 1
+            );
             continue;
         };
-        let raw = raw_doc.as_ref().and_then(|d| d.page(idx));
         let (w, h) = (page.width().value, page.height().value);
-        println!("\n== page {} ({w:.0} x {h:.0} pt)", idx + 1);
+        println!(
+            "
+== page {} ({w:.0} x {h:.0} pt)",
+            idx + 1
+        );
         if opts.chars {
+            let raw = raw_doc.as_ref().and_then(|d| d.page(idx));
             print_chars(&extract::page_chars(&page, raw.as_ref()));
             continue;
         }
-        let number = usize::try_from(idx).map_or(0, |i| i + 1);
-        let analyzed = layout::analyze_page(&page, raw.as_ref(), number);
+        let Some(p) = usize::try_from(idx).ok().and_then(|i| analyzed.get(i)) else {
+            continue;
+        };
+        let mut n = 0;
         let mut prev_base = None;
         let mut region = None;
-        for (i, b) in analyzed.blocks.iter().enumerate() {
+        for b in &p.blocks {
             // Blocks are in reading order, region by region: announce each region.
             if region != Some(b.region) {
                 region = Some(b.region);
-                if let Some(r) = analyzed.regions.get(b.region) {
+                if let Some(r) = p.regions.get(b.region) {
                     print_region(b.region, r);
                 }
                 prev_base = None;
             }
-            print_block(i, b, opts.words, &mut prev_base);
+            print_block(n, b, opts.words, &mut prev_base, None);
+            n += 1;
+        }
+        if !p.furniture.is_empty() {
+            println!("-- furniture (out of the reading order)");
+            prev_base = None;
+            for f in &p.furniture {
+                print_block(n, &f.block, opts.words, &mut prev_base, Some(f.reason));
+                n += 1;
+            }
         }
     }
     Ok(())
@@ -104,7 +131,8 @@ fn char_signals(c: &Char) -> String {
     if let Some(a) = &s.artifact {
         let sub = a.subtype.as_deref().unwrap_or("?");
         let params = if a.has_params { "+params" } else { "" };
-        parts.push(format!("artifact={sub}{params}"));
+        let pagination = if a.pagination { "+pagination" } else { "" };
+        parts.push(format!("artifact={sub}{params}{pagination}"));
     }
     if let Some(t) = &s.hidden_text_before {
         parts.push(format!("hidden_before={t:?}"));
@@ -131,10 +159,16 @@ fn print_region(i: usize, r: &Region) {
     );
 }
 
-fn print_block(i: usize, b: &Block, words: bool, prev_base: &mut Option<f32>) {
+fn print_block(
+    i: usize,
+    b: &Block,
+    words: bool,
+    prev_base: &mut Option<f32>,
+    furniture: Option<Reason>,
+) {
     let r = &b.bbox;
     println!(
-        "[{i:>3}] x={:>5.1} y={:>5.1} w={:>5.1} h={:>5.1}  {} line{}  {:.1}pt {}",
+        "[{i:>3}] x={:>5.1} y={:>5.1} w={:>5.1} h={:>5.1}  {} line{}  {:.1}pt {}{}",
         r.left,
         r.top,
         r.width(),
@@ -142,7 +176,8 @@ fn print_block(i: usize, b: &Block, words: bool, prev_base: &mut Option<f32>) {
         b.lines.len(),
         if b.lines.len() == 1 { "" } else { "s" },
         b.size,
-        b.style.label()
+        b.style.label(),
+        furniture.map_or(String::new(), |r| format!("  [furniture: {}]", r.label()))
     );
     let text: Vec<String> = b.lines.iter().map(|l| l.text()).collect();
     println!("      {}", text.join(" ⏎ "));

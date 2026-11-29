@@ -7,34 +7,46 @@
 //!   they can be unit-tested with synthetic characters.
 //! - [`columns`] finds column gutters on the words (before lines are formed) and
 //!   splits the page into regions in reading order.
+//! - [`furniture`] finds running headers, footers and page numbers across pages and
+//!   takes them out before column detection.
 //!
 //! All coordinates are PDF points with the origin at the TOP-left of the page
 //! (y grows downwards), the same convention as `pdfsift dump`.
 
 pub mod columns;
 pub mod extract;
+pub mod furniture;
 pub mod group;
 pub mod hyphen;
 
 pub use columns::Region;
 
-use pdfium_render::prelude::PdfPage;
+use pdfium_render::prelude::{PdfDocument, PdfPageIndex};
 
-use crate::tags::RawPage;
+use crate::tags::RawDoc;
 
-/// Runs extraction and grouping for one page. `number` is 1-based. `raw` is the same page
-/// on a raw PDFium handle ([`crate::tags`]); without it the chars carry no marks.
-pub fn analyze_page(page: &PdfPage, raw: Option<&RawPage>, number: usize) -> Page {
-    let chars = extract::page_chars(page, raw);
-    let marks = extract::page_path_marks(page);
-    let (regions, blocks) = group::layout_from_chars(&chars, &marks);
-    Page {
-        number,
-        width: page.width().value,
-        height: page.height().value,
-        regions,
-        blocks,
-    }
+/// Runs extraction and grouping for every page of the document, with page
+/// furniture (running headers, footers, page numbers) detected across pages and
+/// kept apart in [`Page::furniture`]. `raw` is the same document on a raw PDFium handle
+/// ([`crate::tags`]); without it the chars carry no marked-content signals.
+pub fn analyze_document(doc: &PdfDocument, raw: Option<&RawDoc>) -> Vec<Page> {
+    let pages = doc
+        .pages()
+        .iter()
+        .enumerate()
+        .map(|(i, page)| {
+            let rp = PdfPageIndex::try_from(i)
+                .ok()
+                .and_then(|i| raw.and_then(|r| r.page(i)));
+            group::PagePrimitives {
+                width: page.width().value,
+                height: page.height().value,
+                chars: extract::page_chars(&page, rp.as_ref()),
+                path_marks: extract::page_path_marks(&page),
+            }
+        })
+        .collect();
+    group::layout_document(pages)
 }
 
 /// Axis-aligned rectangle, top-origin coordinates (`top <= bottom`, `left <= right`).
@@ -186,6 +198,11 @@ pub struct Artifact {
     /// The mark has a property list (`/Artifact <<…>> BDC`), as opposed to `/Artifact BMC`.
     /// Chrome and Typst write `/Type /Pagination` this way; LibreOffice uses plain BMC.
     pub has_params: bool,
+    /// A pagination artifact (running header, footer, page number). The `/Type` value is
+    /// unreadable, so this is inferred from the `/Subtype` key: ISO 32000-1 (Table 330)
+    /// says Subtype should appear only when Type is Pagination. Chrome and Typst write
+    /// it; a bare `/Artifact BMC` (LibreOffice tagged) is not pagination.
+    pub pagination: bool,
 }
 
 /// A run of characters with no gap and one font/size. Words split at a style change
@@ -254,4 +271,7 @@ pub struct Page {
     pub regions: Vec<Region>,
     /// Blocks in reading order: region by region, top to bottom inside a region.
     pub blocks: Vec<Block>,
+    /// Running headers, footers and page numbers, taken out of `blocks` (stage 5,
+    /// [`furniture`]), top to bottom.
+    pub furniture: Vec<furniture::Furniture>,
 }

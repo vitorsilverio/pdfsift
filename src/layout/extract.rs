@@ -283,6 +283,8 @@ fn obj_signals(chain: &[&Mark]) -> ObjSignals {
                 _ => None,
             },
             has_params: !m.params.is_empty(),
+            pagination: m.get("Subtype").is_some()
+                || matches!(m.get("Type"), Some(MarkValue::Name(t)) if t == "Pagination"),
         });
     ObjSignals {
         mcid,
@@ -562,7 +564,7 @@ mod tests {
         assert_eq!(s.source(5).hidden_text_before, None);
 
         let a = s.source(6).artifact.expect("artifact");
-        assert_eq!((a.subtype, a.has_params), (None, true));
+        assert_eq!((a.subtype, a.has_params, a.pagination), (None, true, true));
 
         let child = s.source(7);
         // Flat index: objects 0..=5 are 0..=5, the form's child is 6.

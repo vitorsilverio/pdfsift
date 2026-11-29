@@ -7,7 +7,8 @@
 use std::cmp::Ordering;
 
 use super::columns::{self, Region};
-use super::{Block, Char, Line, Rect, Style, Word};
+use super::furniture;
+use super::{Block, Char, Line, Page, Rect, Style, Word};
 
 // ---------------------------------------------------------------- words
 
@@ -46,7 +47,24 @@ pub const SIZE_TOL: f32 = 0.05;
 /// PDFium-generated spaces are trusted as word breaks: PDFium inserts them from the
 /// same kind of gap analysis, and LaTeX output has no other spaces. Generated
 /// `\r\n` are just separators; lines are rebuilt geometrically afterwards.
+#[cfg(test)]
 pub fn words(chars: &[Char]) -> Vec<Word> {
+    words_with_hints(chars).0
+}
+
+/// [`words`], plus one [`furniture::Hint`] per word: [`furniture::Hint::Pagination`]
+/// when every char of the word is inside a pagination artifact (achado 009).
+pub fn words_with_hints(chars: &[Char]) -> (Vec<Word>, Vec<furniture::Hint>) {
+    let hint = |all_pagination: bool| {
+        if all_pagination {
+            furniture::Hint::Pagination
+        } else {
+            furniture::Hint::None
+        }
+    };
+    let is_pagination = |c: &Char| c.source.artifact.as_ref().is_some_and(|a| a.pagination);
+    let mut hints = Vec::new();
+    let mut pagination = false;
     let mut out: Vec<Word> = Vec::new();
     let mut cur: Option<Word> = None;
     let mut space_pending = true;
@@ -55,6 +73,7 @@ pub fn words(chars: &[Char]) -> Vec<Word> {
         if c.ch.is_whitespace() || c.ch.is_control() || c.ch == '\u{FFFE}' {
             if let Some(w) = cur.take() {
                 out.push(w);
+                hints.push(hint(pagination));
             }
             space_pending = true;
             continue;
@@ -73,13 +92,16 @@ pub fn words(chars: &[Char]) -> Vec<Word> {
                 w.text.push(c.ch);
                 w.bbox = w.bbox.union(&c.bbox);
                 w.len += 1;
+                pagination &= is_pagination(c);
                 cur = Some(w);
                 continue;
             }
             // Different font right next to the previous word: no space between them.
             space_pending = !(same_base && adjacent);
             out.push(w);
+            hints.push(hint(pagination));
         }
+        pagination = is_pagination(c);
         cur = Some(Word {
             text: c.ch.to_string(),
             bbox: c.bbox,
@@ -95,8 +117,9 @@ pub fn words(chars: &[Char]) -> Vec<Word> {
     }
     if let Some(w) = cur {
         out.push(w);
+        hints.push(hint(pagination));
     }
-    out
+    (out, hints)
 }
 
 fn same_size(a: f32, b: f32) -> bool {
@@ -589,16 +612,22 @@ pub fn blocks_from_chars(chars: &[Char], path_marks: &[Rect]) -> Vec<Block> {
     layout_from_chars(chars, path_marks).1
 }
 
-/// Full layout grouping for one page: characters → words → regions (column
-/// detection, [`columns::split`]) → lines → blocks. Words are split into regions
-/// before lines are formed, so no line or block crosses a gutter. `path_marks` are
-/// bounding boxes of small vector paths that may be list bullets (see
-/// [`attach_path_markers`]). Returns the regions and the blocks, both in reading order; each block's
-/// `region` indexes the first vector.
+/// Full layout grouping for one page taken alone (for tests): no furniture removal.
+#[cfg(test)]
 pub fn layout_from_chars(chars: &[Char], path_marks: &[Rect]) -> (Vec<Region>, Vec<Block>) {
+    layout_from_words(words(chars), path_marks)
+}
+
+/// Layout grouping of one page's (body) words: regions (column detection,
+/// [`columns::split`]) → lines → blocks. Words are split into regions before lines
+/// are formed, so no line or block crosses a gutter. `path_marks` are bounding boxes
+/// of small vector paths that may be list bullets (see [`attach_path_markers`]).
+/// Returns the regions and the blocks, both in reading order; each block's `region`
+/// indexes the first vector.
+pub fn layout_from_words(ws: Vec<Word>, path_marks: &[Rect]) -> (Vec<Region>, Vec<Block>) {
     let mut regions = Vec::new();
     let mut out = Vec::new();
-    for (i, (region, ws)) in columns::split(words(chars)).into_iter().enumerate() {
+    for (i, (region, ws)) in columns::split(ws).into_iter().enumerate() {
         let mut ls = lines_in(ws, Some((region.rect.left, region.rect.right)));
         // A vector bullet only attaches to a line just right of it, so it cannot be
         // claimed by a line of another column.
@@ -610,6 +639,80 @@ pub fn layout_from_chars(chars: &[Char], path_marks: &[Rect]) -> (Vec<Region>, V
         regions.push(region);
     }
     (regions, out)
+}
+
+/// What extraction produces for one page.
+#[derive(Clone, Debug, Default)]
+pub struct PagePrimitives {
+    pub width: f32,
+    pub height: f32,
+    pub chars: Vec<Char>,
+    pub path_marks: Vec<Rect>,
+}
+
+/// Layout of a whole document: characters → words per page; page furniture
+/// (running headers, footers, page numbers) is detected across pages
+/// ([`furniture::detect`]) and taken out **before** column detection, so it cannot
+/// shape the columns (finding 005, finding 7; finding 008); the remaining words go
+/// through [`layout_from_words`]. Furniture is kept in [`Page::furniture`] as blocks
+/// for inspection. Page numbers are the 1-based positions in `pages`.
+pub fn layout_document(pages: Vec<PagePrimitives>) -> Vec<Page> {
+    let (page_words, page_hints): (Vec<Vec<Word>>, Vec<Vec<furniture::Hint>>) =
+        pages.iter().map(|p| words_with_hints(&p.chars)).unzip();
+    let inputs: Vec<furniture::PageWords> = pages
+        .iter()
+        .zip(page_words.iter().zip(&page_hints))
+        .enumerate()
+        .map(|(i, (p, (ws, hs)))| furniture::PageWords {
+            number: i + 1,
+            width: p.width,
+            words: ws,
+            hints: hs,
+        })
+        .collect();
+    let flags = furniture::detect(&inputs);
+    pages
+        .into_iter()
+        .zip(page_words)
+        .zip(flags)
+        .enumerate()
+        .map(|(i, ((p, ws), fl))| {
+            let mut body = Vec::new();
+            // Furniture words grouped by reason, so each block carries one reason.
+            let mut furn: Vec<(furniture::Reason, Vec<Word>)> = Vec::new();
+            for (w, r) in ws.into_iter().zip(fl) {
+                match r {
+                    None => body.push(w),
+                    Some(r) => match furn.iter_mut().find(|(k, _)| *k == r) {
+                        Some((_, v)) => v.push(w),
+                        None => furn.push((r, vec![w])),
+                    },
+                }
+            }
+            furn.sort_by_key(|(r, _)| *r);
+            let (regions, blocks_) = layout_from_words(body, &p.path_marks);
+            let mut furniture: Vec<furniture::Furniture> = furn
+                .into_iter()
+                .flat_map(|(reason, ws)| {
+                    blocks(lines_in(ws, None))
+                        .into_iter()
+                        .map(move |block| furniture::Furniture { block, reason })
+                })
+                .collect();
+            furniture.sort_by(|a, b| {
+                cmp_f32(a.block.bbox.top, b.block.bbox.top)
+                    .then(cmp_f32(a.block.bbox.left, b.block.bbox.left))
+            });
+            Page {
+                number: i + 1,
+                width: p.width,
+                height: p.height,
+                regions,
+                blocks: blocks_,
+                furniture,
+            }
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------- helpers
@@ -1005,6 +1108,52 @@ mod tests {
         assert_eq!((bs[0].region, bs[1].region), (0, 1));
         assert!(bs[0].bbox.right <= 152.5 && bs[1].bbox.left >= 160.5);
         assert!(bs[0].lines.iter().all(|l| l.text() == left));
+    }
+
+    #[test]
+    fn running_head_is_removed_before_the_column_split() {
+        // LaTeX pages 2-3 of two-columns (finding 005, finding 7): a running title
+        // over column 1 and the page number over column 2, 3.5 em above the text.
+        // Without stage 5 they would open the two column regions.
+        let left = "alfa beta gama delta épsilon zeta";
+        let right = "um dois três quatro cinco seis";
+        let pages: Vec<PagePrimitives> = ["PALAVRAS COMPOSTAS", "CONCLUSÃO"]
+            .iter()
+            .enumerate()
+            .map(|(i, head)| {
+                let mut c = run(head, 0.0, 65.0, 10.0, REGULAR);
+                c.extend(run(&format!("{}", i + 2), 300.0, 65.0, 10.0, REGULAR));
+                for r in 0..8 {
+                    let base = 100.0 + r as f32 * 12.0;
+                    c.extend(run(left, 0.0, base, 10.0, REGULAR));
+                    c.extend(run(right, 160.5, base, 10.0, REGULAR));
+                }
+                PagePrimitives {
+                    width: 320.0,
+                    height: 400.0,
+                    chars: c,
+                    path_marks: Vec::new(),
+                }
+            })
+            .collect();
+        for p in layout_document(pages) {
+            assert_eq!(p.regions.len(), 2);
+            assert_eq!(p.blocks.len(), 2);
+            assert!(
+                p.blocks
+                    .iter()
+                    .all(|b| b.lines[0].text() != "PALAVRAS COMPOSTAS")
+            );
+            assert!(p.regions.iter().all(|r| r.rect.top > 90.0));
+            let f: Vec<(String, furniture::Reason)> = p
+                .furniture
+                .iter()
+                .map(|f| (f.block.lines[0].text(), f.reason))
+                .collect();
+            assert_eq!(f.len(), 2, "{f:?}");
+            assert_eq!(f[1].1, furniture::Reason::Repeated);
+            assert_eq!(f[0].1, furniture::Reason::SharedRow);
+        }
     }
 
     #[test]

@@ -1,26 +1,36 @@
 ---
 name: layout-pipeline
-description: The pdfsift layout module (src/layout) — chars → words → column regions → lines → blocks — its types, tolerances, debug commands and how to build the next stages (header/footer removal, classification, Markdown emission) on top of it. Use whenever working on or after the grouping stages.
+description: The pdfsift layout module (src/layout) — chars → words → page furniture removal → column regions → lines → blocks — its types, tolerances, debug commands and how to build the next stages (classification, Markdown emission) on top of it. Use whenever working on or after the grouping stages.
 ---
 
 # pdfsift layout pipeline
 
-Implemented in `src/layout/`. Findings: `docs/achados/004-agrupamento-linhas-blocos.md` (grouping) and `docs/achados/005-colunas-ordem-de-leitura.md` (columns, reading order). Read them before changing tolerances.
+Implemented in `src/layout/`. Findings: `docs/achados/004-agrupamento-linhas-blocos.md` (grouping) `docs/achados/005-colunas-ordem-de-leitura.md` (columns, reading order) and `docs/achados/008-cabecalhos-rodapes.md` (headers, footers, page numbers). Read them before changing tolerances.
 
 ## Stages and where they live
 
 | Stage (docs/arquitetura.md) | Code | Status |
 |---|---|---|
-| 2. Primitives | `layout/extract.rs`: `page_chars()`, `page_path_marks()`, `style_from_font()`, `strip_subset()` | done |
+| 2. Primitives | `layout/extract.rs`: `page_chars(page, raw)`, `PageSignals`, `classify()`, `split_ligature()`, `page_path_marks()`, `style_from_font()`, `strip_subset()` | done (signals: finding 009) |
 | 3. Group | `layout/group.rs`: `words()`, `lines_in()`, `attach_path_markers()`, `blocks()`, `layout_from_chars()` | done |
 | 4. Reading order | `layout/columns.rs`: `rows()`, `gutters()`, `split()`. It runs on **words, before line formation**, and returns regions in reading order | done (finding 005) |
-| 5. Clean headers/footers | | todo |
+| 5. Clean headers/footers | `layout/furniture.rs`: `detect()`. It runs on the **words of all pages, before column detection** | done (finding 008) |
 | 6. Classify | | todo |
 | 7–8. Hierarchy, emit | | todo |
 
-Pipeline per page (`group::layout_from_chars`): `words(chars)` → `columns::split(words)` → for each region: `lines_in(words, Some((left, right)))` → `attach_path_markers` → `blocks`. Blocks come out region by region, top to bottom inside a region.
+Pipeline (`group::layout_document`): `words_with_hints(chars)` per page → `furniture::detect` over all pages (furniture words go to `Page::furniture`) → per page, on the body words (`group::layout_from_words`): `columns::split(words)` → for each region: `lines_in(words, Some((left, right)))` → `attach_path_markers` → `blocks`. Blocks come out region by region, top to bottom inside a region.
 
-Entry point: `layout::analyze_page(&PdfPage, number) -> Page`. Types (`layout/mod.rs`): `Rect` (top-origin), `Style {bold, italic, mono}`, `Char`, `Word {glued, …}`, `Line`, `Block {region, …}`, `Region {rect, band, column, columns}`, `Page {regions, blocks}`. `Block::region` indexes `Page::regions`, and both vectors are in reading order.
+Entry point: `layout::analyze_document(&PdfDocument, Option<&tags::RawDoc>) -> Vec<Page>` (the raw handle, opened on the same file, gives the marked-content signals; without it chars carry none) (furniture needs every page, so `blocks --pages N` still analyses the whole document). Types (`layout/mod.rs`): `Rect` (top-origin), `Style {bold, italic, mono}`, `Char`, `Word {glued, …}`, `Line`, `Block {region, …}`, `Region {rect, band, column, columns}`, `Page {regions, blocks, furniture}`, `furniture::Furniture {block, reason}`. `Block::region` indexes `Page::regions`, and both vectors are in reading order.
+
+## Extraction signals (stage 2, finding 009)
+
+Each `Char` has `kind: CharKind` and `source: CharSource`:
+
+- `CharKind::LineEndHyphen`: PDFium's U+0002 (`FPDFText_IsHyphen`), stored as `-`, **never deleted** (it is a real compound hyphen in 3–7 cases per hyphenating producer and 4/5 in Chrome). `SoftHyphen`: U+00AD left in the text (Typst). Before finding 009 the U+0002 was silently dropped by `words()` as a control char.
+- U+FB00–FB06 are split into their letters with the box divided equally (same baseline): `ch` stays one char and the letters stay in one word.
+- `CharSource { object, mcid, actual_text, struct_actual_text, artifact, hidden_text_before }`: flat depth-first object index (None for generated line breaks and for spaces generated between objects; a space PDFium generates inside one object, as in LaTeX, has that object), innermost MCID and ActualText, ActualText of the structure element owning the MCID, `/Artifact` (subtype unreadable with PDFium chromium/8179), and the ActualText of an empty object right before the char's object (Chrome's invisible U+00AD, Typst's repeated `-`).
+- Signals are dropped (all None) if the raw text page has a different char count. Never re-apply ActualText: PDFium already did where it could.
+- `layout::hyphen::decide` (pure, not wired) decides join/keep for a candidate: structure U+00AD > hidden U+00AD > repeated `-` > ActualText `-` > document conventions > object granularity > lexical (finding 003). 0 errors on two-columns for Typst, LibreOffice (both) and Chrome; LaTeX 5/64.
 
 **Design rule:** extraction is the only stage that touches PDFium. Every later stage is a pure function over these types and is unit-tested with synthetic data (see the tests in `group.rs` and `columns.rs`). New stages follow the same split.
 
@@ -34,6 +44,17 @@ A gutter is an x-range that stays **empty in every page row** (words clustered b
 4. Rows covered by the same gutters form a band. Reading order is bands top to bottom, then columns left to right.
 
 Be conservative: when unsure, there are no columns (one region). A table must never become page columns: that is the table stage's job.
+
+## Page furniture (stage 5, finding 008)
+
+Candidates are only the **edge rows** of a page (topmost and bottommost page-wide row, `columns::rows`), cut into segments at gaps > `SEGMENT_GAP`. Every rule needs the edge row to be vertically isolated (`ISOLATION`). A segment is furniture when:
+
+1. **repeated**: same text with digit runs masked (`1/3` = `2/3`, dates), same size, baseline within `POS_TOL`, left/right/centre (or mirrored) within `X_TOL`, on at least half of the pages and on at least 2;
+2. **page-number**: a lone number (arabic, roman, `n/N`) whose value − page index equals that of a lone number on another page's edge row (LaTeX: footer on page 1, header later). Single-page document: only an arabic `1` alone in its edge row, `SINGLE_PAGE_ISOLATION` away from the text;
+3. **shared-row**: the rest of an isolated edge row that has furniture (LaTeX's changing running title, next to its page number);
+4. **artifact**: `furniture::Hint::Pagination` from extraction (`words_with_hints`: every char of the word has `Artifact::pagination`). PDFium cannot read the `/Type` name, so pagination is inferred from the presence of the `/Subtype` key (ISO 32000-1: Subtype only for Pagination). Chrome and Typst set it; LibreOffice's bare `/Artifact BMC` does not (finding 009).
+
+Furniture is removed **before** column detection, so it never opens a column region and never widens a region (which used to block the justified-line rule: hard-tables Chrome p. 3 went from 7 fragments to 1 paragraph). Tolerances: `SEGMENT_GAP` 2.0, `POS_TOL` 0.5, `X_TOL` 0.5, `ISOLATION` 1.8 (edge row's own em; furniture measured 1.96–58), `SINGLE_PAGE_ISOLATION` 2.2 (em of the larger row; lone numbers 2.32–10.2, body block steps ≤ 2.02).
 
 ## Tolerances (all in em, i.e. × font size; the column ones use the page's dominant size)
 
@@ -65,9 +86,9 @@ When you change a tolerance: rerun `cargo test` (the corpus integration tests ch
 - Table detection must work on **lines and words**, not on blocks. LibreOffice's right-aligned number column sits only 0.35 em from the next column, and wrapped cells merge into neighbouring blocks. Use the empty-x-range rule (finding 002, refined by finding 006).
 - Columns are found before lines, never by tuning `LINE_SPLIT_GAP`.
 
-## Known gaps (as of finding 005)
+## Known gaps (as of finding 008)
 
-- Running headers and footers that do not cross the gutter land inside the column band (LaTeX: section title at the top of column 1, page number at the top of column 2). Stage 5 should remove them using position, including inside column bands.
+- Furniture: only one row per edge is examined (a two-line header keeps its inner line); running heads that change per page without a page number in the same row are kept; furniture on a minority of pages is kept; marks (`/Artifact /Pagination`) are not read yet (finding 008).
 - Paragraphs that continue across a column or page boundary are two blocks. Join them after stage 5, together with de-hyphenation (finding 003).
 - Not validated: unequal column widths, sidebars narrower than 10 em (they are rejected, so text interleaves), real 3-column pages, real two-column papers (arXiv). A long list whose marker sits ≥ 0.7 em from its text, covering half a column, would cancel the page gutter.
 - Typst footnote markers have body size and baseline, so geometry cannot detect them (`frase.1`). Use the `Note` tag from the structure tree.
@@ -81,4 +102,4 @@ When you change a tolerance: rerun `cargo test` (the corpus integration tests ch
 cargo run -q -- blocks <file.pdf> [--pages N] [--words] [--chars] > out.txt
 ```
 
-Before the blocks of each region, a line `-- region i: band b, column c/n  x= y= w= h=` is printed. Regions are listed in reading order. Each block shows its bbox, line count, dominant size and style, and its text with ` ⏎ ` at line breaks. `--words` adds per-line words, x, the baseline step (restarted at each region) and the largest gap in em. Compare against `source.md` of the generated corpus document, for **every** producer.
+Before the blocks of each region, a line `-- region i: band b, column c/n  x= y= w= h=` is printed. Regions are listed in reading order. After the body blocks of a page, `-- furniture (out of the reading order)` lists the furniture blocks, each with `[furniture: repeated|page-number|shared-row|artifact]`. Each block shows its bbox, line count, dominant size and style, and its text with ` ⏎ ` at line breaks. `--words` adds per-line words, x, the baseline step (restarted at each region) and the largest gap in em. Compare against `source.md` of the generated corpus document, for **every** producer.

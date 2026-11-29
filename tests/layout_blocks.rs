@@ -13,6 +13,8 @@ struct Block {
     lines: usize,
     style: String,
     text: String,
+    /// `Some(reason)` for page furniture (`[furniture: reason]`, finding 008).
+    furniture: Option<String>,
 }
 
 /// Runs `pdfsift blocks`; `None` when PDFium is not available.
@@ -33,7 +35,7 @@ fn run_blocks(pdf: &Path) -> Option<String> {
 }
 
 /// Parses the debug output: a header line `[  n] … N line(s)  12.0pt style`
-/// followed by the text line.
+/// (plus `  [furniture: reason]` for page furniture) followed by the text line.
 fn parse(out: &str) -> Vec<Block> {
     let mut blocks = Vec::new();
     let mut lines = out.lines();
@@ -47,12 +49,22 @@ fn parse(out: &str) -> Vec<Block> {
             .position(|f| f.starts_with("line"))
             .and_then(|i| fields[i - 1].parse().ok())
             .expect("line count");
-        let style = fields.last().expect("style").to_string();
+        let style = fields
+            .iter()
+            .position(|f| f.ends_with("pt"))
+            .and_then(|i| fields.get(i + 1))
+            .expect("style")
+            .to_string();
+        let furniture = l
+            .split("[furniture: ")
+            .nth(1)
+            .map(|r| r.trim_end_matches(']').to_string());
         let text = lines.next().unwrap_or_default().trim().to_string();
         blocks.push(Block {
             lines: n,
             style,
             text,
+            furniture,
         });
     }
     blocks
@@ -82,10 +94,17 @@ fn kitchen_sink_blocks() {
             "{producer}: kitchen-sink has no multi-column page"
         );
 
-        let blocks = parse(&out);
+        let all = parse(&out);
+        // Every page has a page number (finding 008), kept out of the body blocks.
+        assert!(
+            all.iter().filter(|b| b.furniture.is_some()).count() >= 3,
+            "{producer}: page furniture"
+        );
+        let blocks: Vec<&Block> = all.iter().filter(|b| b.furniture.is_none()).collect();
         let find = |prefix: &str| {
             blocks
                 .iter()
+                .copied()
                 .find(|b| b.text.starts_with(prefix))
                 .unwrap_or_else(|| panic!("{producer}: no block starting with {prefix:?}"))
         };
@@ -157,7 +176,10 @@ struct PageBlock {
 
 struct Page {
     regions: Vec<Region>,
+    /// Blocks in reading order (furniture excluded).
     blocks: Vec<PageBlock>,
+    /// Texts of the furniture blocks (after `-- furniture`).
+    furniture: Vec<String>,
 }
 
 /// The number after `key` (`w= 42.5` -> 42.5).
@@ -170,16 +192,26 @@ fn num_after(line: &str, key: &str) -> f32 {
 }
 
 /// Pages with their regions (`-- region i: band b, column c/n ...`) and blocks; each
-/// block belongs to the last region announced before it.
+/// block belongs to the last region announced before it, except the blocks after
+/// `-- furniture`, which are the page's furniture.
 fn pages(out: &str) -> Vec<Page> {
     let mut pages: Vec<Page> = Vec::new();
     let mut lines = out.lines();
+    let mut in_furniture = false;
     while let Some(l) = lines.next() {
         if l.starts_with("== page") {
+            in_furniture = false;
             pages.push(Page {
                 regions: Vec::new(),
                 blocks: Vec::new(),
+                furniture: Vec::new(),
             });
+        } else if l.starts_with("-- furniture") {
+            in_furniture = true;
+        } else if in_furniture && l.starts_with('[') {
+            let page = pages.last_mut().expect("furniture before page");
+            page.furniture
+                .push(lines.next().unwrap_or_default().trim().to_string());
         } else if let Some(rest) = l.strip_prefix("-- region") {
             let page = pages.last_mut().expect("region before page");
             let cols = rest.split("column ").nth(1).expect("column");
@@ -349,6 +381,110 @@ fn every_corpus_pdf_keeps_blocks_inside_their_columns() {
                     pdf.display(),
                     b.text
                 );
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- furniture
+
+/// `title:` of the YAML front matter.
+fn source_title(md: &str) -> String {
+    md.lines()
+        .find_map(|l| l.strip_prefix("title:"))
+        .map(|t| t.trim().to_string())
+        .unwrap_or_default()
+}
+
+/// Whether `t` is something a producer prints as page furniture in this corpus
+/// (finding 008): a page number (`3`, `2/3`), Chrome's date, URL and document title,
+/// or a LaTeX running head (a `# ` heading of the source in capitals).
+fn is_expected_furniture(t: &str, title: &str, headings: &[String]) -> bool {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let number = digits(t)
+        || t.split_once('/')
+            .is_some_and(|(a, b)| digits(a) && digits(b));
+    let date = t.len() == 17 && t.chars().filter(char::is_ascii_digit).count() == 12;
+    number
+        || date
+        || t.starts_with("file:///")
+        || t == title
+        || headings.iter().any(|h| h.to_uppercase() == t)
+}
+
+#[test]
+fn corpus_furniture() {
+    // (document, producer, furniture blocks counted by hand on the PDFs). Chrome: date
+    // + title header and URL + `n/N` footer on every page; LibreOffice and Typst: a
+    // centred page number; LaTeX: the number in the footer of page 1, then running
+    // title + number in the header.
+    const EXPECTED: &[(&str, &str, usize)] = &[
+        ("hard-tables", "chrome", 12),
+        ("hard-tables", "libreoffice", 3),
+        ("hard-tables", "libreoffice-tagged", 3),
+        ("hard-tables", "pandoc-lualatex", 5),
+        ("hard-tables", "pandoc-typst", 3),
+        ("kitchen-sink", "chrome", 12),
+        ("kitchen-sink", "libreoffice", 3),
+        ("kitchen-sink", "pandoc-lualatex", 3),
+        ("kitchen-sink", "pandoc-typst", 3),
+        ("two-columns", "chrome", 12),
+        ("two-columns", "libreoffice", 5),
+        ("two-columns", "libreoffice-tagged", 5),
+        ("two-columns", "pandoc-lualatex", 5),
+        ("two-columns", "pandoc-typst", 3),
+    ];
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/generated");
+    for (doc, producer, expected) in EXPECTED {
+        let Some(out) = run_blocks(&root.join(format!("{doc}/out/{producer}.pdf"))) else {
+            eprintln!("SKIPPED: PDFium not found (set PDFSIFT_PDFIUM to run this test)");
+            return;
+        };
+        let md = std::fs::read_to_string(root.join(format!("{doc}/source.md"))).expect("md");
+        let title = source_title(&md);
+        let headings: Vec<String> = md
+            .lines()
+            .filter_map(|l| l.strip_prefix("# "))
+            .map(str::to_string)
+            .collect();
+        let ps = pages(&out);
+        let furniture: Vec<&String> = ps.iter().flat_map(|p| &p.furniture).collect();
+        assert_eq!(
+            furniture.len(),
+            *expected,
+            "{doc}/{producer}: {furniture:?}"
+        );
+        for f in &furniture {
+            assert!(
+                is_expected_furniture(f, &title, &headings),
+                "{doc}/{producer}: body text removed as furniture: {f:?}"
+            );
+        }
+        // The document title on page 1 is body text, even where Chrome repeats it in
+        // its header.
+        let first = ps.first().expect("page 1");
+        assert!(
+            first.blocks.iter().any(|b| unwrap_lines(&b.text)
+                .split_whitespace()
+                .collect::<String>()
+                == title.split_whitespace().collect::<String>()),
+            "{doc}/{producer}: title missing from page 1"
+        );
+        // No page number or running head is left in the reading order (finding 005,
+        // finding 7: LaTeX's running head and number at the top of the two columns).
+        if *doc == "two-columns" {
+            for p in &ps {
+                for b in &p.blocks {
+                    let t = unwrap_lines(&b.text);
+                    assert!(
+                        !t.bytes().all(|c| c.is_ascii_digit() || c == b'/'),
+                        "{doc}/{producer}: page number left in the text: {t:?}"
+                    );
+                    assert!(
+                        t.chars().any(char::is_lowercase),
+                        "{doc}/{producer}: running head left in the text: {t:?}"
+                    );
+                }
             }
         }
     }
