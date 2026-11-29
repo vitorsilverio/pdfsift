@@ -37,6 +37,8 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 
 9k. **Alfa nas imagens:** imagem RGBA com cor preta sob a transparência deve ser exportada com alfa (hoje o `GetBitmap` ignora a SMask)? A moldura de alfa das fotos JPX do USGS é reamostragem ou opacidade real? (Achado 015.)
 
+9l. **`--no-images`:** hoje emite `\[image: alt\]` (escolha da 0.2.0-c). Manter, ou só o alt como texto, ou nada quando não houver alt? (Achado 016.)
+
 ## Técnico
 10. **PDFium estático:** existe build estático confiável para todos os alvos (especialmente musl e Windows arm64)? Se não, qual é o plano B? (A ser respondido no spike.)
 11. **Tamanho do binário:** qual é o limite aceitável? (Estimativa: 10 a 20 MB.)
