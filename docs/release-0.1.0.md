@@ -19,11 +19,31 @@ Preparação da primeira release **sem publicar nada**. Atualizado a cada commit
 
 - [x] **PyPI** (`pyproject.toml`, maturin `bindings = "bin"`): o PDFium vai em `pdfsift-0.1.0.data/data/share/pdfsift/pdfium/`, que o instalador do wheel põe em `<prefix>/share/pdfsift/pdfium/` (o executável fica em `<prefix>/bin` ou `Scripts\`; o `engine.rs` procura `../share/pdfsift/pdfium`). Funciona igual em venv, `--user` e instalação de sistema, sem pôr uma `.so` no `bin/`. Workflow `.github/workflows/pypi.yml`, **só manual** (`workflow_dispatch`, com `publish` desmarcado por padrão), wheels para os 6 alvos, manylinux 2_17, publicação por trusted publishing. Sem sdist (não teria o PDFium). Verificado: `maturin build --release` no Windows gera `pdfsift-0.1.0-py3-none-win_amd64.whl` (4,9 MB); instalado num venv, o `pdfsift.exe` converte um PDF sem `PDFSIFT_PDFIUM`.
 
-## Pendente (agente)
+- [x] **README** em inglês (canais marcados "coming with 0.1.0", uso, comparação com o `pdftotext` dos achados 011 e 013, limitações, segurança) e **`llms.txt`**.
+- [x] **`THIRD_PARTY_LICENSES`** com a seção do PDFium: lista de componentes e os textos de `LICENSE` e `licenses/` do arquivo do pdfium-binaries (freetype.txt convertido de Latin-1). O mesmo `licenses/` vai em `pdfium/` dentro de cada pacote.
+- [x] **`pdfium/README.txt` versionado**: o pacote npm do dist é um artefato *global* (feito sem o passo de bundle) e também copia o `include`; sem a pasta, o `dist build --artifacts=global` falha. `dist build --artifacts=global` verificado: `install.sh`, `install.ps1`, `pdfsift.rb`, `pdfsift-npm-package.tar.gz`, `sha256.sum`.
+- [x] `cargo publish --dry-run` passa. Merge do `main` (tabelas, achado 013) feito; README atualizado.
 
-- [ ] README em inglês; `llms.txt`
-- [ ] `THIRD_PARTY_LICENSES` com o PDFium
+## Pendente (opcional, antes ou depois da 0.1.0)
+
+- [ ] `CHANGELOG.md` (o `docs/distribuicao.md` pede Keep a Changelog).
+- [ ] Atribuições das crates Rust (`cargo-about`) no `THIRD_PARTY_LICENSES`; hoje há só a frase remetendo ao `Cargo.lock`.
+- [ ] `cargo binstall pdfsift` acharia o arquivo do dist mas instalaria só o executável (sem `pdfium/`), e o usuário veria o erro "PDFium library not found". Dá para configurar `[package.metadata.binstall]` depois, ou embutir o PDFium no executável (decisão de projeto: exigiria extrair a biblioteca para um cache no disco).
+- [ ] npm: o pacote do dist baixa o arquivo do GitHub no `postinstall` (rede na instalação, quebra com `--ignore-scripts`). O padrão esbuild (pacotes `@pdfsift/<plataforma>` em `optionalDependencies`) não é suportado pelo dist; fica para a fase 2.
+
+## Não verificado (só a CI vai dizer)
+
+- O workflow `release.yml` e o `pypi.yml` **nunca rodaram**. Em particular: macOS (carregar `libpdfium.dylib` de `pdfium/`, assinatura ad hoc no arm64; o Homebrew mexe em dylibs dentro do keg), Linux aarch64, o Windows arm64 compilado em cruz no container `messense/cargo-xwin` (o passo de bundle precisa de `curl` e `sha256sum` lá dentro), e os containers manylinux do maturin.
+- `install.sh` no macOS (testado só no Linux), o fluxo do npm (`postinstall`), `uvx` (testado só `pip install` do wheel num venv no Windows).
 
 ## O que o usuário precisa fazer para publicar
 
-(preenchido ao longo do trabalho)
+1. **Nomes** (não reservei nada): conferir se `pdfsift` está livre no crates.io (`cargo search pdfsift`), no npm (`npm view pdfsift`) e no PyPI (`pip index versions pdfsift` ou a página do projeto). Se algum estiver tomado, trocar `name` no `Cargo.toml`/`pyproject.toml` (o npm usa o nome da crate) e rodar `dist generate`.
+2. **Tap do Homebrew**: confirmar o nome (placeholder `vitorsilverio/homebrew-tap`, em `dist-workspace.toml` e no README como `vitorsilverio/tap/pdfsift`), criar o repositório, e rodar `dist generate` se mudar.
+3. **Segredos no repositório `vitorsilverio/pdfsift`**: `HOMEBREW_TAP_TOKEN` (token com escrita no tap) e `NPM_TOKEN` (token de automação do npm).
+4. **PyPI**: criar o environment `pypi` no GitHub e cadastrar no pypi.org um *pending trusted publisher* (projeto `pdfsift`, workflow `pypi.yml`, environment `pypi`).
+5. **Revisar e fazer merge** de `agent/empacotamento` no `main`, e dar push. Num PR, o `release.yml` roda só o `dist plan`. Para ver os 6 builds sem publicar, dá para pôr temporariamente `pr-run-mode = "upload"` no `dist-workspace.toml` (+ `dist generate`) e baixar os artefatos do PR; e rodar o `pypi.yml` manualmente com `publish` desmarcado.
+6. **Release**: `git tag v0.1.0 && git push origin v0.1.0`. O dist compila, cria a GitHub Release (arquivos, `.sha256`, attestations, `install.sh`, `install.ps1`) e publica o Homebrew e o npm.
+7. **PyPI**: rodar o workflow "PyPI" manualmente com `publish` marcado.
+8. **crates.io**: `cargo publish` (a crate não inclui PDFium; o README explica como obtê-lo).
+9. Testar cada canal: `npx pdfsift x.pdf`, `uvx pdfsift x.pdf`, `brew install vitorsilverio/tap/pdfsift`, o `curl … install.sh | sh` e o `irm … install.ps1 | iex`.

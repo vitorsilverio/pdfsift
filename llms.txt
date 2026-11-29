@@ -1,6 +1,6 @@
 # pdfsift
 
-> CLI that converts a PDF into structured Markdown for LLM agents: headings, paragraphs and lists in reading order, without running headers/footers or line-end hyphens. Heuristics only (no AI model, no OCR, no network). Alpha (0.1.0): tables come out one paragraph per cell, images are not exported.
+> CLI that converts a PDF into structured Markdown for LLM agents: headings, paragraphs, lists and tables in reading order, without running headers/footers or line-end hyphens. Heuristics only (no AI model, no OCR, no network). Alpha (0.1.0): simple tables become GFM tables, merged or uncertain ones a laid-out code block; images are not exported.
 
 ## Use
 

@@ -1,8 +1,8 @@
 # pdfsift
 
-**PDF → structured Markdown, built for LLM agents.** Headings, paragraphs and lists in reading order, with running headers, footers and line-end hyphens removed. Plain heuristics over what the PDF already contains: no AI model, no OCR, no network.
+**PDF → structured Markdown, built for LLM agents.** Headings, paragraphs, lists and tables in reading order, with running headers, footers and line-end hyphens removed. Plain heuristics over what the PDF already contains: no AI model, no OCR, no network.
 
-> **Status: alpha (0.1.0, not released yet).** Text, headings and lists work well on the test corpus. Tables and images are not handled yet (see [Limitations](#limitations)).
+> **Status: alpha (0.1.0, not released yet).** Text, headings, lists and simple tables work well on the test corpus. Images are not exported yet (see [Limitations](#limitations)).
 
 ```console
 $ pdfsift chrome.pdf          # two-column test document (in Portuguese)
@@ -60,6 +60,7 @@ pdfsift file.pdf --no-page-markers
 - **Page furniture**: running headers, footers and page numbers are dropped.
 - **Headings**: from the PDF outline, the structure tags, or the typography (size and weight), with the right level.
 - **Lists**: bullets, numbers and letters, nested.
+- **Tables**: a table whose grid is certain becomes a GFM pipe table, with column alignment; merged cells or an uncertain grid give a fenced code block with the text laid out by position, so nothing is invented. On the test corpus (five producers): every cell right in the simple tables, except one table split across a page break, and no prose mistaken for a table.
 
 ## Compared with `pdftotext`
 
@@ -77,13 +78,13 @@ Beyond the counts:
 - `pdftotext` keeps Chrome's header and footer (date, title, `file:///…`, `1/3`) on every page; pdfsift removes them.
 - `pdftotext` has no headings (they are plain lines) and drops Chrome's list markers, gluing items together. pdfsift emits `#`/`##`/`###` at the right level and nested lists.
 - Size is similar: on a 6-page arXiv paper, 40.2k characters for pdfsift and 40.8k for `pdftotext` (53.1k with `-layout`). Markdown syntax costs about what removing the furniture saves.
-- **Where pdfsift loses today: tables.** `pdftotext -layout` keeps the column alignment; pdfsift currently outputs one paragraph per cell. Table support is the next milestone.
+- Tables: `pdftotext` flattens them into lines; `-layout` keeps the alignment but, in two of the test tables (LibreOffice, and a Word-made arXiv paper), shifts values into the wrong row. pdfsift gets both right as GFM tables.
 
-Methodology and per-document results: [`docs/achados/011-primeira-saida-markdown.md`](docs/achados/011-primeira-saida-markdown.md) (in Portuguese).
+Methodology and per-document results (in Portuguese): [text](docs/achados/011-primeira-saida-markdown.md), [tables](docs/achados/013-tabelas-minimas.md).
 
 ## Limitations
 
-- **Tables** come out as one paragraph per cell (being improved).
+- **Tables** with merged cells come out as a laid-out code block, not a grid; a table split across pages comes out in two parts.
 - **Images** are not exported yet, and there is no OCR: scanned pages without a text layer are reported on stderr.
 - No emphasis, links or footnote handling yet; footnotes appear as paragraphs at the end of the page.
 - Encrypted PDFs are not supported.
