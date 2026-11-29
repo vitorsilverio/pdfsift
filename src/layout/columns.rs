@@ -21,9 +21,13 @@
 //!    ([`MIN_FILL`]). Columns are bounded by neighbouring consistent stripes, so a
 //!    table (several narrow, ragged columns) is never split into page-level columns:
 //!    being conservative here only leaves a borderless table to the table stage.
-//! 5. Bands and regions: rows covered by the same set of gutters form a band; a band
-//!    with `n` gutters has `n + 1` column regions. Reading order is bands top to
-//!    bottom and, inside a band, columns left to right.
+//!    Figure text counts as one block per figure, list-marker slices do not bound a
+//!    column, and rows passing the column's justified edge or crossed by a horizontal
+//!    rule cut the gutter (achado 012).
+//! 5. Regions: a recursive XY-cut along the longest gutter first (rows above, left
+//!    side, right side, rows below). With gutters over the same rows this is "bands
+//!    top to bottom, columns left to right" (achado 005); on nested layouts a column
+//!    that runs past a full-width part of its neighbours is read whole (achado 012).
 //!
 //! Pure functions over our own types, unit-tested with synthetic words.
 
@@ -630,72 +634,176 @@ fn merge(mut gs: Vec<Gutter>) -> Vec<Gutter> {
     out
 }
 
+/// A box of the recursive decomposition: rows `first..end`, x in `[left, right)`.
+#[derive(Clone, Copy, Debug)]
+struct Leaf {
+    first: usize,
+    end: usize,
+    left: f32,
+    right: f32,
+}
+
+/// Maximum recursion depth of [`xy_cut`] (each level consumes one gutter; pages have a
+/// handful).
+const MAX_CUT_DEPTH: usize = 64;
+
+/// Recursive XY-cut over the detected gutters (achado 012, item 5): inside the box,
+/// cut along the gutter that covers the most rows; the rows above it, its left side,
+/// its right side and the rows below it are then decomposed the same way, in that
+/// order. A box without a gutter is a leaf (one region).
+///
+/// On pages whose gutters all cover the same rows this is the band model of achado 005
+/// (full-width parts top to bottom, columns left to right). It differs on nested
+/// layouts: USGS fs20243057 p. 1 has column 3 running from below the title to the
+/// foot, next to a lead paragraph that sits above columns 1 and 2. The 2|3 gutter is
+/// the longest, so column 3 is read whole after the lead paragraph and columns 1 and
+/// 2, instead of being cut in two bands (achado 010, finding 4).
+fn xy_cut(b: Leaf, gs: &[Gutter], out: &mut Vec<Leaf>, depth: usize) {
+    if b.first >= b.end {
+        return;
+    }
+    let rows_in = |g: &Gutter| {
+        (g.last_row + 1)
+            .min(b.end)
+            .saturating_sub(g.first_row.max(b.first))
+    };
+    let best = gs
+        .iter()
+        .filter(|g| {
+            let mid = (g.left + g.right) / 2.0;
+            mid > b.left && mid < b.right && rows_in(g) > 0
+        })
+        .max_by(|x, y| rows_in(x).cmp(&rows_in(y)).then(cmp(y.left, x.left)));
+    let Some(g) = best.filter(|_| depth < MAX_CUT_DEPTH) else {
+        out.push(b);
+        return;
+    };
+    let mid = (g.left + g.right) / 2.0;
+    let (f, e) = (g.first_row.max(b.first), (g.last_row + 1).min(b.end));
+    xy_cut(Leaf { end: f, ..b }, gs, out, depth + 1);
+    xy_cut(
+        Leaf {
+            first: f,
+            end: e,
+            right: mid,
+            ..b
+        },
+        gs,
+        out,
+        depth + 1,
+    );
+    xy_cut(
+        Leaf {
+            first: f,
+            end: e,
+            left: mid,
+            ..b
+        },
+        gs,
+        out,
+        depth + 1,
+    );
+    xy_cut(Leaf { first: e, ..b }, gs, out, depth + 1);
+}
+
 /// Splits the page's words into regions in reading order. Returns each region with
 /// its words (in their original relative order). A page without gutters is one
 /// full-width region. Words with non-finite geometry go to the last region, so
 /// nothing is lost.
+///
+/// Regions come from [`xy_cut`]. A region's `columns` is the number of columns at its
+/// middle row (1 + the gutters covering that row) and `column` its index among them;
+/// `band` numbers the runs of consecutive regions whose rows overlap.
 pub fn split(words: Vec<Word>, rules: &[Rect]) -> Vec<(Region, Vec<Word>)> {
     let rs = rows(&words);
     let gs = gutters(&rs, rules, body_size(&words));
+    let mut leaves = Vec::new();
+    xy_cut(
+        Leaf {
+            first: 0,
+            end: rs.len(),
+            left: f32::NEG_INFINITY,
+            right: f32::INFINITY,
+        },
+        &gs,
+        &mut leaves,
+        0,
+    );
 
-    // Band boundaries: every gutter start and end. A band's gutters are those that
-    // cover all of its rows.
-    let mut cuts: Vec<usize> = vec![0, rs.len()];
-    for g in &gs {
-        cuts.push(g.first_row);
-        cuts.push(g.last_row + 1);
-    }
-    cuts.sort_unstable();
-    cuts.dedup();
-    let mut bands: Vec<(usize, usize, Vec<f32>)> = Vec::new();
-    for w in cuts.windows(2) {
-        let (a, b) = (w[0], w[1]);
-        if a >= b {
-            continue;
-        }
-        let mut mids: Vec<f32> = gs
-            .iter()
-            .filter(|g| g.first_row <= a && g.last_row + 1 >= b)
-            .map(|g| (g.left + g.right) / 2.0)
-            .collect();
-        mids.sort_by(|x, y| cmp(*x, *y));
-        match bands.last_mut() {
-            Some(last) if last.1 == a && last.2 == mids => last.1 = b,
-            _ => bands.push((a, b, mids)),
-        }
-    }
-
-    // Region of each word: (band, column).
-    let mut slot: Vec<Option<(usize, usize)>> = vec![None; words.len()];
-    for (bi, (a, b, mids)) in bands.iter().enumerate() {
-        for row in &rs[*a..*b] {
+    // Leaf of each word.
+    let mut slot: Vec<Option<usize>> = vec![None; words.len()];
+    for (li, l) in leaves.iter().enumerate() {
+        for row in &rs[l.first..l.end] {
             for &wi in &row.words {
                 let cx = words[wi].bbox.center_x();
-                slot[wi] = Some((bi, mids.iter().filter(|m| **m < cx).count()));
+                if cx >= l.left && cx < l.right {
+                    slot[wi] = Some(li);
+                }
             }
         }
     }
+    let mut used: Vec<usize> = slot.iter().flatten().copied().collect();
+    used.sort_unstable();
+    used.dedup();
 
-    let mut keys: Vec<(usize, usize)> = slot.iter().flatten().copied().collect();
-    keys.sort_unstable();
-    keys.dedup();
-    let mut out: Vec<(Region, Vec<Word>)> = keys
-        .iter()
-        .map(|&(band, column)| {
-            (
-                Region {
-                    rect: Rect::new(0.0, 0.0, 0.0, 0.0),
-                    band,
-                    column,
-                    columns: bands[band].2.len() + 1,
-                },
-                Vec::new(),
-            )
-        })
-        .collect();
+    // Bands: regions linked by overlapping rows (union-find; a page has few regions).
+    let mut root: Vec<usize> = (0..used.len()).collect();
+    fn find(root: &mut [usize], mut i: usize) -> usize {
+        while root[i] != i {
+            root[i] = root[root[i]];
+            i = root[i];
+        }
+        i
+    }
+    for i in 0..used.len() {
+        for j in i + 1..used.len() {
+            let (x, y) = (leaves[used[i]], leaves[used[j]]);
+            if x.first < y.end && y.first < x.end {
+                let (ri, rj) = (find(&mut root, i), find(&mut root, j));
+                root[ri.max(rj)] = ri.min(rj);
+            }
+        }
+    }
+    let mut band_ids: Vec<usize> = Vec::new();
+    let mut out: Vec<(Region, Vec<Word>)> = Vec::new();
+    for (k, &li) in used.iter().enumerate() {
+        let l = leaves[li];
+        let r = find(&mut root, k);
+        let band = match band_ids.iter().position(|&b| b == r) {
+            Some(p) => p,
+            None => {
+                band_ids.push(r);
+                band_ids.len() - 1
+            }
+        };
+        let midrow = (l.first + l.end - 1) / 2;
+        let cuts: Vec<f32> = gs
+            .iter()
+            .filter(|g| g.first_row <= midrow && g.last_row >= midrow)
+            .map(|g| (g.left + g.right) / 2.0)
+            .collect();
+        let cx = if l.left.is_finite() && l.right.is_finite() {
+            (l.left + l.right) / 2.0
+        } else if l.left.is_finite() {
+            l.left + 1.0
+        } else if l.right.is_finite() {
+            l.right - 1.0
+        } else {
+            0.0
+        };
+        out.push((
+            Region {
+                rect: Rect::new(0.0, 0.0, 0.0, 0.0),
+                band,
+                column: cuts.iter().filter(|m| **m < cx).count(),
+                columns: cuts.len() + 1,
+            },
+            Vec::new(),
+        ));
+    }
     let mut stray = Vec::new();
     for (w, s) in words.into_iter().zip(slot) {
-        match s.and_then(|k| keys.binary_search(&k).ok()) {
+        match s.and_then(|li| used.binary_search(&li).ok()) {
             Some(i) => out[i].1.push(w),
             None => stray.push(w),
         }
@@ -1084,6 +1192,34 @@ mod tests {
         }
         let parts = split(ws, &[]);
         assert_eq!(bands(&parts), [(0, 0, 2), (0, 1, 2)]);
+    }
+
+    #[test]
+    fn nested_layout_reads_the_long_column_whole() {
+        // USGS p. 1: a lead paragraph over columns 1-2, column 3 from the top to the
+        // foot. Reading order: lead, column 1, column 2, column 3 (not lead, top of
+        // column 3, columns 1-2, rest of column 3).
+        let mut ws = Vec::new();
+        for r in 0..40 {
+            let base = 100.0 + r as f32 * 12.0;
+            if r < 8 {
+                ws.extend(justified(40.0, 280.0, base, 8, r));
+            } else {
+                ws.extend(justified(40.0, 155.0, base, 4, r));
+                ws.extend(justified(165.0, 280.0, base, 4, r + 50));
+            }
+            ws.extend(justified(290.0, 405.0, base, 4, r + 100));
+        }
+        let parts = split(ws, &[]);
+        let firsts: Vec<(usize, &str)> = parts
+            .iter()
+            .map(|p| (p.0.columns, p.1[0].text.as_str()))
+            .collect();
+        assert_eq!(
+            firsts,
+            [(2, "w0_0"), (3, "w8_0"), (3, "w58_0"), (3, "w100_0")]
+        );
+        assert_eq!(parts[3].1.len(), 40 * 4);
     }
 
     #[test]
