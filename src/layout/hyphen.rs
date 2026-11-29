@@ -401,6 +401,7 @@ mod tests {
         Char {
             ch: c,
             bbox: Rect::new(x, base - 9.0, x + 5.0, base + 2.0),
+            ink: None,
             baseline: base,
             size: 10.0,
             font: "Serif".into(),

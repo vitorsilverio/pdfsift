@@ -52,6 +52,22 @@ pub fn page_chars(page: &PdfPage, raw: Option<&RawPage>) -> Vec<Char> {
         if !finite {
             continue;
         }
+        let ink = c
+            .tight_bounds()
+            .ok()
+            .map(|t| {
+                Rect::new(
+                    t.left().value,
+                    page_h - t.top().value,
+                    t.right().value,
+                    page_h - t.bottom().value,
+                )
+            })
+            .filter(|t| {
+                [t.left, t.top, t.right, t.bottom]
+                    .iter()
+                    .all(|v| v.is_finite())
+            });
         // Generated characters (PDFium's inferred spaces and "\r\n") often have a
         // degenerate box; they only matter as separators, so keep them regardless.
         let baseline = match c.origin_y() {
@@ -77,6 +93,7 @@ pub fn page_chars(page: &PdfPage, raw: Option<&RawPage>) -> Vec<Char> {
         out.extend(split_ligature(Char {
             ch,
             bbox,
+            ink,
             baseline,
             size,
             font,
@@ -552,6 +569,7 @@ mod tests {
         Char {
             ch,
             bbox: Rect::new(left, 90.0, right, 102.0),
+            ink: None,
             baseline: 100.0,
             size: 10.0,
             font: "Serif".into(),

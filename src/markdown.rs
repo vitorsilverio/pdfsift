@@ -12,10 +12,12 @@
 
 use std::collections::BTreeSet;
 
-use crate::layout::group::{ALIGN_TOL, BASELINE_TOL, LINE_SPLIT_GAP, SIZE_TOL, is_marker};
+use crate::layout::group::{
+    ALIGN_TOL, BASELINE_TOL, LINE_SPLIT_GAP, SCRIPT_MAX_RATIO, SIZE_TOL, WORD_GAP, is_marker,
+};
 use crate::layout::hyphen::{self, Candidate, Decision, DocEvidence, HyphenSignals};
 use crate::layout::table::{self, Align, Body};
-use crate::layout::{Block, CharKind, Page, Word};
+use crate::layout::{Block, Char, CharKind, Line, Page, Word};
 
 /// One outline (bookmark) entry, flattened in document order.
 #[derive(Clone, Debug, PartialEq)]
@@ -537,6 +539,210 @@ fn join_lines(segs: &[Seg], ev: &DocEvidence) -> String {
     out
 }
 
+// ---------------------------------------------------------------- superscripts
+
+/// A smaller glyph is a superscript when its baseline is at least this many em (of the
+/// line's size) above the line's baseline. Footnote marks on kitchen-sink: LaTeX 0.36
+/// (call, 7/10 pt) and 0.36 (footnote, 6/8 pt), LibreOffice 0.39 (7/12 pt), Chrome 0.42
+/// (10/12 pt). [`BASELINE_TOL`] (0.15) is what the same baseline tolerates; subscripts
+/// sit below the baseline and never qualify.
+const SCRIPT_RAISE: f32 = 0.2;
+/// A digit at body size and on the body baseline is still a superscript when its ink
+/// starts at least this many em above the baseline: Typst draws footnote marks as the
+/// font's superscript glyphs (`frase.1`, `1Notas`, achado 011), ink bottom 0.36 em above
+/// the baseline in both places. Ordinary digits sit on the baseline, old-style ones go
+/// below it.
+const INK_RAISE: f32 = 0.25;
+/// …and its ink is at most this many em tall (Typst superscript `1`: 0.34 em; lining
+/// digits 0.62–0.70 em), so a digit with an odd ink box alone never qualifies.
+const INK_MAX_HEIGHT: f32 = 0.5;
+
+/// Unicode superscript form of a char that has one. `,` stays as it is, so affiliation
+/// lists read `²,¹`. Letters are left out on purpose: a raised run with a letter
+/// (`−(1−γ)`, an exponent) is not converted at all, rather than half-converted.
+fn superscript_char(c: char) -> Option<char> {
+    Some(match c {
+        '0' => '⁰',
+        '1' => '¹',
+        '2' => '²',
+        '3' => '³',
+        '4' => '⁴',
+        '5' => '⁵',
+        '6' => '⁶',
+        '7' => '⁷',
+        '8' => '⁸',
+        '9' => '⁹',
+        '+' => '⁺',
+        '-' | '−' => '⁻',
+        '=' => '⁼',
+        '(' => '⁽',
+        ')' => '⁾',
+        ',' => ',',
+        _ => return None,
+    })
+}
+
+/// A smaller, raised glyph: the script rule of line grouping ([`SCRIPT_MAX_RATIO`]) plus
+/// [`SCRIPT_RAISE`]. Code (mono) is never touched.
+fn is_raised(c: &Char, base: f32, size: f32) -> bool {
+    !c.style.mono
+        && size > 0.0
+        && c.size <= SCRIPT_MAX_RATIO * size
+        && base - c.baseline >= SCRIPT_RAISE * size
+}
+
+/// A digit at the line's size and baseline drawn as a superscript glyph, seen only in
+/// its ink (Typst, [`INK_RAISE`]).
+fn has_raised_ink(c: &Char, base: f32, size: f32) -> bool {
+    c.ch.is_ascii_digit()
+        && !c.style.mono
+        && size > 0.0
+        && (c.baseline - base).abs() <= BASELINE_TOL * size
+        && c.ink.is_some_and(|ink| {
+            let h = ink.bottom - ink.top;
+            h > 0.0 && h <= INK_MAX_HEIGHT * c.size && base - ink.bottom >= INK_RAISE * c.size
+        })
+}
+
+/// Indices into `chars` of the word's text chars, one per char of `w.text` (the chars
+/// `group::words` did not skip). None when they do not line up (a vector bullet).
+fn word_char_indices(w: &Word, chars: &[Char]) -> Option<Vec<usize>> {
+    let idx: Vec<usize> = w
+        .chars
+        .clone()
+        .filter(|&i| {
+            chars.get(i).is_some_and(|c| {
+                !(c.ch.is_whitespace() || c.ch.is_control() || c.ch == '\u{FFFE}')
+                    && c.size > 0.0
+                    && c.bbox.width() >= 0.0
+            })
+        })
+        .collect();
+    let same = idx.len() == w.text.chars().count()
+        && idx
+            .iter()
+            .zip(w.text.chars())
+            .all(|(&i, t)| chars.get(i).is_some_and(|c| c.ch == t));
+    (same && !idx.is_empty()).then_some(idx)
+}
+
+/// Writes superscript footnote marks and exponents as Unicode superscripts, so the text
+/// never reads `frase.1`, `frase. 1` or `1Notas` (achado 011). Only on the pages' blocks;
+/// the chars, and so de-hyphenation, are untouched.
+fn mark_superscripts(page: &mut Page) {
+    let Page { blocks, chars, .. } = page;
+    for line in blocks.iter_mut().flat_map(|b| b.lines.iter_mut()) {
+        superscript_line(line, chars);
+    }
+}
+
+/// - A run of adjacent raised words ([`is_raised`]) is converted when every char has a
+///   superscript form and one is a digit (`1`, `2,1`, `−3`); otherwise it is left as is.
+/// - Digits with raised ink ([`has_raised_ink`]) are converted inside their word
+///   (Typst: `frase.1` is one word).
+/// - A converted mark touching the previous word (gap ≤ [`WORD_GAP`]) is glued to it
+///   (`frase.¹`), and so is punctuation right after it (`Tan¹,`).
+/// - A line that starts with a mark glued to a letter gets a space (`¹ Notas`).
+///
+/// Baseline digits, non-digit scripts (`º`, `ª`, `*`, `†`) and subscripts stay.
+fn superscript_line(line: &mut Line, chars: &[Char]) {
+    let (base, size) = (line.baseline, line.size);
+    let words = std::mem::take(&mut line.words);
+    let n = words.len();
+    let idx: Vec<Option<Vec<usize>>> = words.iter().map(|w| word_char_indices(w, chars)).collect();
+    let flags = |k: usize, f: &dyn Fn(&Char) -> bool| -> Vec<bool> {
+        idx[k].as_ref().map_or_else(Vec::new, |v| {
+            v.iter().map(|&i| chars.get(i).is_some_and(f)).collect()
+        })
+    };
+    let raised: Vec<bool> = (0..n)
+        .map(|k| {
+            let f = flags(k, &|c| is_raised(c, base, size));
+            !f.is_empty() && f.iter().all(|&x| x)
+        })
+        .collect();
+    let adjacent: Vec<bool> = (0..n)
+        .map(|k| k > 0 && words[k].bbox.left - words[k - 1].bbox.right <= WORD_GAP * size)
+        .collect();
+
+    // Per word, which of its chars become superscripts.
+    let mut convert: Vec<Vec<bool>> = (0..n)
+        .map(|k| flags(k, &|c| has_raised_ink(c, base, size)))
+        .collect();
+    let mut k = 0;
+    while k < n {
+        if !raised[k] {
+            k += 1;
+            continue;
+        }
+        let mut end = k + 1;
+        while end < n && raised[end] && adjacent[end] {
+            end += 1;
+        }
+        let text: String = words[k..end].iter().map(|w| w.text.as_str()).collect();
+        if text.chars().any(|c| c.is_ascii_digit())
+            && text.chars().all(|c| superscript_char(c).is_some())
+        {
+            for c in &mut convert[k..end] {
+                c.iter_mut().for_each(|x| *x = true);
+            }
+        }
+        k = end;
+    }
+
+    let mut out: Vec<Word> = Vec::with_capacity(n);
+    for (k, mut w) in words.into_iter().enumerate() {
+        let conv = &convert[k];
+        if !conv.contains(&true) {
+            let after_mark = k > 0 && convert[k - 1].last() == Some(&true);
+            if after_mark && adjacent[k] && w.text.starts_with([',', '.', ';', ':', ')', ']']) {
+                w.glued = true;
+            }
+            out.push(w);
+            continue;
+        }
+        let text: Vec<char> = w.text.chars().collect();
+        w.text = text
+            .iter()
+            .zip(conv)
+            .map(|(&t, &f)| {
+                if f {
+                    superscript_char(t).unwrap_or(t)
+                } else {
+                    t
+                }
+            })
+            .collect();
+        if conv[0] && adjacent[k] {
+            w.glued = true;
+        }
+        // `1Notas` at the start of a line: split the mark from the text.
+        let lead = conv.iter().take_while(|&&f| f).count();
+        let split = (k == 0 && lead < text.len() && text[lead].is_alphabetic())
+            .then(|| idx[k].as_ref().and_then(|v| v.get(lead).copied()))
+            .flatten();
+        let Some(at) = split else {
+            out.push(w);
+            continue;
+        };
+        let cut = chars.get(at).map_or(w.bbox.left, |c| c.bbox.left);
+        let mut mark = w.clone();
+        mark.text = w.text.chars().take(lead).collect();
+        mark.len = lead;
+        mark.chars = w.chars.start..at;
+        mark.bbox.right = cut;
+        let mut rest = w;
+        rest.text = rest.text.chars().skip(lead).collect();
+        rest.len = text.len() - lead;
+        rest.chars = at..rest.chars.end;
+        rest.bbox.left = cut;
+        rest.glued = false;
+        out.push(mark);
+        out.push(rest);
+    }
+    line.words = out;
+}
+
 // ---------------------------------------------------------------- escaping
 
 /// Escapes characters that Markdown would read as inline structure.
@@ -735,6 +941,9 @@ fn is_portuguese(pages: &[Page]) -> bool {
 
 /// Converts analysed pages into Markdown.
 pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Output {
+    let mut pages = pages.to_vec();
+    pages.iter_mut().for_each(mark_superscripts);
+    let pages = &pages[..];
     let body = body_size(pages);
     let (heads, used) = headings(pages, outline, body, opts.heading_source);
     let level_of = |id: BlockId| heads.iter().find(|(h, _)| *h == id).map(|(_, l)| *l);
@@ -1157,6 +1366,7 @@ mod tests {
                 } else {
                     Rect::new(x, base - 0.9 * size, x + w, base + 0.25 * size)
                 },
+                ink: None,
                 baseline: base,
                 size,
                 font: font.into(),
@@ -1468,5 +1678,151 @@ Ano                 Total
 ```
 "
         );
+    }
+
+    /// A run of glyphs: (text, size, raise in pt above the line baseline, superscript
+    /// glyph drawn at full size, mono). Glyphs advance 0.5 em; a space is a generated
+    /// zero-width char plus a 0.25 em gap. Ink: lining digits 0.66 em tall on the
+    /// baseline; a superscript glyph's ink is 0.34 em tall, 0.36 em above it (Typst).
+    type Run<'a> = (&'a str, f32, f32, bool, bool);
+
+    fn runs(spec: &[Run], base: f32) -> Vec<Char> {
+        let mut out = Vec::new();
+        let mut x = 50.0;
+        for &(text, size, raise, sups, mono) in spec {
+            let b = base - raise;
+            let style = Style {
+                mono,
+                ..Style::default()
+            };
+            let font = if mono { "Mono" } else { "Serif" };
+            for ch in text.chars() {
+                let space = ch == ' ';
+                let w = if space { 0.0 } else { 0.5 * size };
+                let ink = if space {
+                    None
+                } else if sups {
+                    Some(Rect::new(x, b - 0.7 * size, x + w, b - 0.36 * size))
+                } else {
+                    Some(Rect::new(x, b - 0.66 * size, x + w, b))
+                };
+                out.push(Char {
+                    ch,
+                    bbox: Rect::new(x, b - 0.9 * size, x + w, b + 0.25 * size),
+                    ink,
+                    baseline: b,
+                    size,
+                    font: font.into(),
+                    style,
+                    generated: space,
+                    kind: CharKind::Text,
+                    source: Default::default(),
+                });
+                x += if space { 0.25 * size } else { w };
+            }
+        }
+        out
+    }
+
+    /// One block per spec line (lines 60 pt apart), rendered.
+    fn sup_blocks(lines: &[&[Run]]) -> Vec<String> {
+        let chars = lines
+            .iter()
+            .enumerate()
+            .flat_map(|(i, l)| runs(l, 100.0 + 60.0 * i as f32))
+            .collect();
+        let pages = layout_document(vec![PagePrimitives {
+            width: 600.0,
+            height: 800.0,
+            chars,
+            path_marks: Vec::new(),
+            rules: Vec::new(),
+        }]);
+        body(&md(&pages, &[]))
+    }
+
+    #[test]
+    fn superscript_marks_become_unicode() {
+        let got = sup_blocks(&[
+            // LaTeX/LibreOffice/Chrome call: 7 pt, 3.6 pt above a 10 pt baseline.
+            &[
+                ("Há uma nota ao final desta frase.", 10.0, 0.0, false, false),
+                ("1", 7.0, 3.6, false, false),
+            ],
+            // LaTeX footnote: 6 pt mark, 2.9 pt above an 8 pt baseline, then a space.
+            &[
+                ("1", 6.0, 2.9, false, false),
+                (" Notas de rodapé no fim.", 8.0, 0.0, false, false),
+            ],
+            // Typst: superscript glyphs at body size on the baseline, inside the word.
+            &[
+                ("Há uma nota ao final desta frase.", 11.0, 0.0, false, false),
+                ("1", 11.0, 0.0, true, false),
+            ],
+            &[
+                ("1", 9.4, 0.0, true, false),
+                ("Notas de rodapé no fim.", 9.4, 0.0, false, false),
+            ],
+            // Affiliations (arXiv): `Tan¹,`, `Kang²,¹`.
+            &[
+                ("Ee-Leng Tan", 10.0, 0.0, false, false),
+                ("1", 7.0, 3.6, false, false),
+                (", Boyi Kang", 10.0, 0.0, false, false),
+                ("2,1", 7.0, 3.6, false, false),
+            ],
+            // An exponent with a sign: `10⁻³`.
+            &[
+                ("Uma taxa de 1 × 10", 10.0, 0.0, false, false),
+                ("−3", 7.0, 3.6, false, false),
+                (" por época.", 10.0, 0.0, false, false),
+            ],
+        ]);
+        assert_eq!(
+            got,
+            [
+                "Há uma nota ao final desta frase.¹",
+                "¹ Notas de rodapé no fim.",
+                "Há uma nota ao final desta frase.¹",
+                "¹ Notas de rodapé no fim.",
+                "Ee-Leng Tan¹, Boyi Kang²,¹",
+                "Uma taxa de 1 × 10⁻³ por época.",
+            ]
+        );
+    }
+
+    #[test]
+    fn baseline_digits_and_other_scripts_stay() {
+        let got = sup_blocks(&[
+            // Baseline digits, full-size lining ink.
+            &[("Em 2024 foram 3 casos.", 10.0, 0.0, false, false)],
+            // Ordinal: the raised `º` has no digit, the `1` is on the baseline.
+            &[
+                ("o 1", 10.0, 0.0, false, false),
+                ("º", 7.0, 3.6, false, false),
+                (" lugar", 10.0, 0.0, false, false),
+            ],
+            // A raised run with a letter is not half-converted.
+            &[
+                ("w = c", 10.0, 0.0, false, false),
+                ("−(1−γ)", 7.0, 3.6, false, false),
+            ],
+            // Subscript (below the baseline) and code.
+            &[
+                ("H", 10.0, 0.0, false, false),
+                ("2", 7.0, -2.0, false, false),
+                ("O e", 10.0, 0.0, false, false),
+            ],
+            &[
+                ("x = y", 10.0, 0.0, false, true),
+                ("2", 7.0, 3.6, false, true),
+            ],
+        ]);
+        assert!(
+            got.iter().all(|b| !b.contains(['¹', '²', '³', '⁻'])),
+            "{got:?}"
+        );
+        assert_eq!(got[0], "Em 2024 foram 3 casos.");
+        assert!(got[1].contains("1º") || got[1].contains("1 º"), "{got:?}");
+        assert!(got[2].contains("(1−γ)"), "{got:?}");
     }
 }

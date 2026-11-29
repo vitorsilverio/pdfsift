@@ -133,6 +133,10 @@ pub struct Char {
     pub ch: char,
     /// Loose box: advance width horizontally, font ascent..descent vertically.
     pub bbox: Rect,
+    /// Tight box (the glyph's ink), top-origin. None when PDFium gives none or it is not
+    /// finite. Typst draws footnote marks as superscript glyphs at body size and on the
+    /// body baseline: only the ink, 0.36 em above the baseline, shows them (achado 011).
+    pub ink: Option<Rect>,
     /// y of the glyph origin (the baseline), top-origin.
     pub baseline: f32,
     /// Effective font size in points (includes vertical scaling of the text matrix).

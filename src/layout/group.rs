@@ -814,6 +814,7 @@ mod tests {
                 out.push(Char {
                     ch,
                     bbox: Rect::new(x, base, x, base),
+                    ink: None,
                     baseline: base,
                     size,
                     font: font.into(),
@@ -829,6 +830,7 @@ mod tests {
             out.push(Char {
                 ch,
                 bbox: Rect::new(x, base - 0.9 * size, x + w, base + 0.25 * size),
+                ink: None,
                 baseline: base,
                 size,
                 font: font.into(),
