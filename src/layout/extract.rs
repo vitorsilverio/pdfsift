@@ -428,7 +428,7 @@ pub fn page_path_marks(page: &PdfPage) -> Vec<Rect> {
 /// (pdfTeX `\includepdf`, imposition tools), not a figure. Figures with text measured
 /// in achado 012: 13 % (arXiv 2509.23299 p. 2), 18 % (Word diagram, 2509.09931 p. 2),
 /// 34 % (USGS map, fs20243057 p. 1).
-const FIGURE_MAX_PAGE_SHARE: f32 = 0.5;
+pub const FIGURE_MAX_PAGE_SHARE: f32 = 0.5;
 
 /// For each top-level page object, its bounds (top-origin) when it is a form XObject
 /// smaller than [`FIGURE_MAX_PAGE_SHARE`] of the page: a figure whose text labels must

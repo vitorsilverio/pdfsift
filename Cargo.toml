@@ -18,6 +18,9 @@ include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE-*", 
 anyhow = "1.0.105"
 clap = { version = "4", features = ["derive"] }
 pdfium-render = "0.9.6"
+# Already pulled in by pdfium-render (its image API); only the PNG encoder is added, to
+# write decoded images (achado 016).
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 
 # The profile that 'dist' will build with
 [profile.dist]

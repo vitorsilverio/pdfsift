@@ -12,9 +12,6 @@
 //! a PDF without images leaves no trace. Writing the same name twice with the same bytes
 //! is a no-op (a rerun reuses the directory).
 
-// Wired into `convert` in the next commit.
-#![allow(dead_code)]
-
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
@@ -93,7 +90,8 @@ impl Assets {
         &self.prefix
     }
 
-    /// Absolute directory on disk.
+    /// Absolute directory on disk (for the scanned-page stage, 0.2.0-d).
+    #[allow(dead_code)]
     pub fn dir(&self) -> &Path {
         &self.dir
     }

@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use pdfium_render::prelude::*;
 
+use crate::assets::{self, Assets, Target};
+use crate::images::{self, Stats};
 use crate::markdown::{self, HeadingSource, OutlineEntry};
 use crate::{engine, layout, tags};
 
@@ -19,6 +21,10 @@ pub struct Options {
     pub page_markers: bool,
     pub quiet: bool,
     pub heading_source: HeadingSource,
+    /// Write images (`Some`, with an optional `--assets` directory) or not (`--no-images`).
+    pub images: Option<Option<PathBuf>>,
+    /// Debug: print image counts to stderr (hidden `--image-stats`).
+    pub image_stats: bool,
 }
 
 /// Outline depth guard: a malicious outline can be arbitrarily deep or cyclic.
@@ -73,6 +79,43 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
             .map(|i| i + 1)
             .collect()
     });
+    let mut warnings = Vec::new();
+    let mut assets = match &opts.images {
+        None => None,
+        Some(dir) => {
+            let target = match &opts.output {
+                Some(p) => Target::File(p),
+                None => Target::Stdout,
+            };
+            Some(Assets::resolve(file, target, dir.as_deref())?)
+        }
+    };
+    let (found, stats) = collect_images(
+        &doc,
+        raw_doc.as_ref(),
+        &pages,
+        selected.as_ref(),
+        assets.as_mut(),
+        &mut warnings,
+    );
+    if opts.image_stats {
+        let written = assets.as_ref().map_or(0, Assets::written);
+        let jpeg = found.iter().filter(|i| i.1 == images::Format::Jpeg).count();
+        eprintln!(
+            "images: found={} placed={} written={written} deduped={} skipped_small={} failed={} capped={} jpeg={jpeg} png={}",
+            stats.found,
+            found.len(),
+            if assets.is_some() {
+                found.len() - written
+            } else {
+                0
+            },
+            stats.skipped_small,
+            stats.failed,
+            stats.capped,
+            found.len() - jpeg,
+        );
+    }
     let mopts = markdown::Options {
         source_name: file
             .file_name()
@@ -81,10 +124,15 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         pages: selected,
         page_markers: opts.page_markers,
         heading_source: opts.heading_source,
+        images_dir: assets
+            .as_ref()
+            .filter(|a| a.written() > 0)
+            .map(|a| a.display_dir().to_string()),
+        images: found.into_iter().map(|i| i.0).collect(),
     };
     let out = markdown::render(&pages, &outline(&doc), &mopts);
     if !opts.quiet {
-        for w in &out.warnings {
+        for w in warnings.iter().chain(&out.warnings) {
             eprintln!("warning: {w}");
         }
     }
@@ -93,6 +141,88 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
             .with_context(|| format!("cannot write {}", path.display())),
         None => write_stdout(out.markdown.as_bytes()),
     }
+}
+
+/// Finds, writes and names the images of the selected pages (achado 016). Names follow
+/// the reading order of the page (`p003-01` is the first image read on page 3); bytes
+/// already written under another name are referenced again (dedupe by content).
+fn collect_images(
+    doc: &PdfDocument,
+    raw: Option<&tags::RawDoc>,
+    pages: &[layout::Page],
+    selected: Option<&BTreeSet<usize>>,
+    mut assets: Option<&mut Assets>,
+    warnings: &mut Vec<String>,
+) -> (Vec<(markdown::Image, images::Format)>, Stats) {
+    let mut stats = Stats::default();
+    let mut budget = images::MAX_IMAGES;
+    let mut out = Vec::new();
+    for (i, page) in doc.pages().iter().enumerate() {
+        let number = i + 1;
+        if selected.is_some_and(|s| !s.contains(&number)) {
+            continue;
+        }
+        let Some(lp) = pages.get(i) else { continue };
+        let rp = PdfPageIndex::try_from(i)
+            .ok()
+            .and_then(|i| raw.and_then(|r| r.page(i)));
+        let found = images::page_images(
+            doc,
+            &page,
+            rp.as_ref(),
+            &mut budget,
+            &mut stats,
+            warnings,
+            number,
+        );
+        // Images of one figure form are placed together, at the form's bounds.
+        let rects: Vec<layout::Rect> = found
+            .iter()
+            .map(|f| f.figure.map_or(f.rect, |(_, r)| r))
+            .collect();
+        let slots = markdown::place_images(lp, &rects);
+        let mut order: Vec<usize> = (0..found.len()).collect();
+        order.sort_by(|&a, &b| {
+            slots[a]
+                .cmp(&slots[b])
+                .then(rects[a].top.total_cmp(&rects[b].top))
+                .then(rects[a].left.total_cmp(&rects[b].left))
+                .then(found[a].rect.top.total_cmp(&found[b].rect.top))
+                .then(found[a].rect.left.total_cmp(&found[b].rect.left))
+        });
+        let mut prev: Option<(usize, String)> = None;
+        for (n, &k) in order.iter().enumerate() {
+            let img = &found[k];
+            // Several images of one figure share its alt text: say it once.
+            let mut alt = img.alt.clone().unwrap_or_default();
+            let key = img.figure.map(|(g, _)| (g, alt.clone()));
+            if key.is_some() && key == prev {
+                alt.clear();
+            }
+            prev = key;
+            let name = format!("p{number:03}-{:02}.{}", n + 1, img.format.ext());
+            let dest = match assets.as_deref_mut() {
+                None => None,
+                Some(a) => match a.write(&name, &img.bytes) {
+                    Ok(link) => Some(assets::md_destination(&link)),
+                    Err(e) => {
+                        warnings.push(format!("page {number}: image not written: {e:#}"));
+                        continue;
+                    }
+                },
+            };
+            out.push((
+                markdown::Image {
+                    page: number,
+                    rect: rects[k],
+                    dest,
+                    alt,
+                },
+                img.format,
+            ));
+        }
+    }
+    (out, stats)
 }
 
 /// One line to stdout for the streaming debug commands (see the `outln!` macro). These

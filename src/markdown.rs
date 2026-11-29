@@ -17,7 +17,7 @@ use crate::layout::group::{
 };
 use crate::layout::hyphen::{self, Candidate, Decision, DocEvidence, HyphenSignals};
 use crate::layout::table::{self, Align, Body};
-use crate::layout::{Block, Char, CharKind, Line, Page, Word};
+use crate::layout::{Block, Char, CharKind, Line, Page, Rect, Word};
 
 /// One outline (bookmark) entry, flattened in document order.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,6 +48,25 @@ pub struct Options {
     pub pages: Option<BTreeSet<usize>>,
     pub page_markers: bool,
     pub heading_source: HeadingSource,
+    /// Images to place in the reading order (achado 016), any order.
+    pub images: Vec<Image>,
+    /// Assets directory shown in the metadata comment (`images=…`), when a file was
+    /// written there.
+    pub images_dir: Option<String>,
+}
+
+/// An image of the document, already written (or not, with `--no-images`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Image {
+    /// 1-based page number.
+    pub page: usize,
+    /// Bounds on the page, top-origin.
+    pub rect: Rect,
+    /// Markdown link destination ([`crate::assets::md_destination`]); None with
+    /// `--no-images` (only the alt text is emitted then).
+    pub dest: Option<String>,
+    /// Alt text from the tags, never invented; may be empty.
+    pub alt: String,
 }
 
 /// The Markdown text and the warnings for stderr.
@@ -813,6 +832,8 @@ fn comment_safe(s: &str) -> String {
 
 enum Item<'a> {
     PageMarker(usize),
+    /// Destination (None: alt text only) and alt text.
+    Image(Option<String>, String),
     NoText(usize),
     /// Level, lines, and (page, baseline of the last line, size) to rejoin a heading
     /// cut in two on one line.
@@ -960,8 +981,32 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         if opts.page_markers {
             items.push(Item::PageMarker(p.number));
         }
+        // Images of the page, by the block they come before (achado 016).
+        let mut page_images: Vec<&Image> =
+            opts.images.iter().filter(|i| i.page == p.number).collect();
+        page_images.sort_by(|a, b| {
+            a.rect
+                .top
+                .total_cmp(&b.rect.top)
+                .then(a.rect.left.total_cmp(&b.rect.left))
+        });
+        let rects: Vec<Rect> = page_images.iter().map(|i| i.rect).collect();
+        let slots = place_images(p, &rects);
+        let mut order: Vec<(usize, &Image)> = slots.into_iter().zip(page_images).collect();
+        // Stable: same slot keeps the top-to-bottom order.
+        order.sort_by_key(|(s, _)| *s);
+        let mut next_image = 0;
+        let mut push_images = |items: &mut Vec<Item<'_>>, upto: usize| {
+            while let Some((s, img)) = order.get(next_image)
+                && *s <= upto
+            {
+                items.push(Item::Image(img.dest.clone(), img.alt.clone()));
+                next_image += 1;
+            }
+        };
         if p.blocks.is_empty() {
             items.push(Item::NoText(p.number));
+            push_images(&mut items, usize::MAX);
             warnings.push(format!(
                 "page {} has no text layer (scanned?); run OCR if its text is needed",
                 p.number
@@ -984,6 +1029,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         }
         let mut emitted = vec![false; tables.len()];
         for (bi, b) in p.blocks.iter().enumerate() {
+            push_images(&mut items, bi);
             if let Some(ti) = in_table[bi] {
                 if !emitted[ti] {
                     emitted[ti] = true;
@@ -1068,6 +1114,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                 }
             }
         }
+        push_images(&mut items, usize::MAX);
     }
 
     let mut out = String::new();
@@ -1077,8 +1124,13 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         .map(|p| p.number)
         .filter(|&n| selected(n))
         .collect();
+    let images = opts
+        .images_dir
+        .as_deref()
+        .map(|d| format!(" images={}", comment_safe(d)))
+        .unwrap_or_default();
     out.push_str(&format!(
-        "<!-- pdfsift: source={} pages={}/{total} -->\n",
+        "<!-- pdfsift: source={} pages={}/{total}{images} -->\n",
         comment_safe(&opts.source_name),
         ranges(&shown)
     ));
@@ -1100,6 +1152,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         }
         match it {
             Item::PageMarker(n) => out.push_str(&format!("<!-- page: {n} -->\n")),
+            Item::Image(dest, alt) => out.push_str(&image_text(dest.as_deref(), alt)),
             Item::NoText(n) => {
                 out.push_str(&format!("<!-- pdfsift: page {n} has no text layer -->\n"))
             }
@@ -1286,7 +1339,9 @@ fn is_target(it: &Item, size: f32) -> bool {
 fn continue_paragraph(items: &[Item], b: &Block, new_region: bool) -> bool {
     for it in items.iter().rev() {
         match it {
-            Item::PageMarker(_) => {}
+            // An image between a paragraph and its continuation (top of the next column)
+            // stays after the joined paragraph.
+            Item::PageMarker(_) | Item::Image(..) => {}
             Item::Paragraph {
                 segs,
                 size,
@@ -1306,6 +1361,82 @@ fn continue_paragraph(items: &[Item], b: &Block, new_region: bool) -> bool {
         }
     }
     false
+}
+
+/// `![alt](dest)`; without a destination (`--no-images`) only the alt text, as
+/// `\[image: alt\]`, or nothing at all when there is no alt text.
+fn image_text(dest: Option<&str>, alt: &str) -> String {
+    let alt = escape_inline(&alt.split_whitespace().collect::<Vec<_>>().join(" "));
+    match dest {
+        Some(d) => format!("![{alt}]({d})\n"),
+        None if alt.is_empty() => String::new(),
+        None => format!("\\[image: {alt}\\]\n"),
+    }
+}
+
+/// Where each image goes in the page's reading order: the index of the block it comes
+/// before (`blocks.len()` = end of the page). Pure; `rects` top-origin. Rules, by the
+/// image centre (achado 016):
+/// 1. a region that overlaps the image horizontally and contains the centre's y: before
+///    the first block of that region whose centre is below the image's centre;
+/// 2. otherwise, of the horizontally overlapping regions, the nearest one above (after
+///    its last block) or below (before its first block);
+/// 3. otherwise by y alone: before the first block, in reading order, whose top is
+///    below the centre.
+pub fn place_images(page: &Page, rects: &[Rect]) -> Vec<usize> {
+    let n = page.blocks.len();
+    let first_of = |r: usize| page.blocks.iter().position(|b| b.region == r);
+    let last_of = |r: usize| page.blocks.iter().rposition(|b| b.region == r);
+    rects
+        .iter()
+        .map(|img| {
+            let cy = (img.top + img.bottom) / 2.0;
+            let overlapping = || {
+                page.regions
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, r)| r.rect.h_overlap(img) > 0.0)
+            };
+            if let Some((ri, _)) =
+                overlapping().find(|(_, r)| r.rect.top <= cy && cy <= r.rect.bottom)
+            {
+                if let Some(bi) = page
+                    .blocks
+                    .iter()
+                    .position(|b| b.region == ri && (b.bbox.top + b.bbox.bottom) / 2.0 > cy)
+                {
+                    return bi;
+                }
+                if let Some(bi) = last_of(ri) {
+                    return bi + 1;
+                }
+            }
+            let above = overlapping()
+                .filter(|(_, r)| r.rect.bottom < cy)
+                .filter_map(|(ri, r)| Some((cy - r.rect.bottom, last_of(ri)? + 1)))
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            let below = overlapping()
+                .filter(|(_, r)| r.rect.top > cy)
+                .filter_map(|(ri, r)| Some((r.rect.top - cy, first_of(ri)?)))
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            match (above, below) {
+                (Some(a), Some(b)) => {
+                    if a.0 <= b.0 {
+                        a.1
+                    } else {
+                        b.1
+                    }
+                }
+                (Some(a), None) => a.1,
+                (None, Some(b)) => b.1,
+                (None, None) => page
+                    .blocks
+                    .iter()
+                    .position(|b| b.bbox.top > cy)
+                    .unwrap_or(n),
+            }
+        })
+        .collect()
 }
 
 /// `1-3,5` from sorted page numbers.
@@ -1415,6 +1546,7 @@ mod tests {
             pages,
             page_markers,
             heading_source: HeadingSource::Auto,
+            ..Options::default()
         }
     }
 
