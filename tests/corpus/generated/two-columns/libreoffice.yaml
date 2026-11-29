@@ -1,0 +1,2 @@
+# Page style with 2 columns, A5, pt-BR hyphenation (see make-libreoffice-reference.py).
+reference-doc: libreoffice-reference.odt

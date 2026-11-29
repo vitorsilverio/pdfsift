@@ -1,0 +1,7 @@
+# Two narrow columns on A5 so LuaLaTeX (babel, lang: pt-BR) hyphenates.
+variables:
+  papersize: a5
+  geometry:
+    - margin=1.5cm
+  classoption:
+    - twocolumn

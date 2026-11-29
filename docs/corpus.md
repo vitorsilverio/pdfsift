@@ -17,6 +17,21 @@ Essa é a **camada 1** e a base dos testes de regressão.
 ### Camada 1: gerados por nós (versionados em `tests/corpus/generated/`)
 Fonte e PDF lado a lado, com um script que regenera os PDFs. Licença: a do projeto.
 
+Documentos atuais:
+
+| Documento | O que exercita | Saídas |
+|---|---|---|
+| `kitchen-sink` | títulos, listas aninhadas, tabela, código, citação, figura, nota de rodapé, links (coluna única) | `pandoc-lualatex`, `pandoc-typst`, `libreoffice`, `chrome` ([achado 001](achados/001-kitchen-sink.md)) |
+| `two-columns` | duas colunas estreitas em A5, hifenização real em português, palavras compostas com hífen, ligaduras, parágrafo que cruza coluna e página | as 4 acima mais `libreoffice-tagged` ([achado 003](achados/003-colunas-hifenizacao-ligaduras.md)) |
+
+Opções por produtor ficam ao lado do `source.md` e só são usadas quando existem (os documentos sem elas saem com os padrões):
+
+- `pandoc-lualatex.yaml`, `pandoc-typst.yaml`, `libreoffice.yaml`, `chrome.yaml`: arquivos de *defaults* do pandoc, passados depois das opções padrão do script, então os valores deles prevalecem (ex.: `classoption: twocolumn`, `columns: 2`, `reference-doc`, `css`).
+- `libreoffice-tagged.xcu`: configuração do LibreOffice (`registrymodifications.xcu`) usada num perfil descartável para exportar também `out/libreoffice-tagged.pdf`. O LibreOffice 7.2 ignora as opções de filtro em JSON no `--convert-to` (elas chegaram na 7.4), então o perfil é o jeito de ligar `UseTaggedPDF` pela linha de comando.
+- Arquivos auxiliares do próprio documento (ex.: `two-columns/libreoffice-reference.odt`, gerado por `make-libreoffice-reference.py`, e `chrome.css`).
+
+Em `two-columns`, o Chrome e o LibreOffice usam a fonte **Carlito** (OFL; no Linux, pacote `fonts-crosextra-carlito`), porque a Times New Roman padrão não gerou ligaduras. Sem a Carlito instalada, eles caem em outra fonte e o PDF muda.
+
 ### Camada 2: terceiros com licença clara (versionados em `tests/corpus/third-party/`)
 
 | Fonte | Licença | Para quê |

@@ -6,6 +6,17 @@
 # Missing producers are skipped with a warning.
 #
 # Usage: scripts/gen-corpus.sh [corpus-dir ...]   (default: all of tests/corpus/generated/*)
+#
+# Per-document producer options (all optional; documents without them get the defaults):
+#   <producer>.yaml        pandoc defaults file appended after the standard flags, so its
+#                          values override them. <producer> is pandoc-lualatex,
+#                          pandoc-typst, libreoffice (the .odt step) or chrome (the .html step).
+#   libreoffice-tagged.xcu LibreOffice registrymodifications.xcu with PDF export settings.
+#                          When present, an extra out/libreoffice-tagged.pdf is exported
+#                          from the same .odt, using a throwaway LibreOffice profile that
+#                          contains this file. LibreOffice 7.2 ignores JSON filter options
+#                          on --convert-to (they arrived in 7.4), so the profile is the
+#                          only way to turn on UseTaggedPDF from the command line there.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -28,6 +39,9 @@ CHROME=$(find_tool chromium chromium-browser google-chrome \
     "/c/Program Files/Google/Chrome/Application/chrome.exe" \
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome") || CHROME=""
 
+# Prints "--defaults=<producer>.yaml" when the current document has that file.
+defaults_for() { if [ -f "$1.yaml" ]; then echo "--defaults=$1.yaml"; fi; }
+
 gen() {
     dir=$1
     name=$(basename "$dir")
@@ -39,26 +53,40 @@ gen() {
     if command -v lualatex >/dev/null 2>&1; then
         echo "   pandoc + lualatex"
         "$PANDOC" source.md -o "$out/pandoc-lualatex.pdf" --pdf-engine=lualatex \
-            -V papersize=a4 -V geometry:margin=2.5cm -V pagestyle=headings -V colorlinks=true
+            -V papersize=a4 -V geometry:margin=2.5cm -V pagestyle=headings -V colorlinks=true \
+            $(defaults_for pandoc-lualatex)
     else echo "   skip: lualatex not found" >&2; fi
 
     if command -v typst >/dev/null 2>&1; then
         echo "   pandoc + typst"
-        "$PANDOC" source.md -o "$out/pandoc-typst.pdf" --pdf-engine=typst -V papersize=a4
+        "$PANDOC" source.md -o "$out/pandoc-typst.pdf" --pdf-engine=typst -V papersize=a4 \
+            $(defaults_for pandoc-typst)
     else echo "   skip: typst not found" >&2; fi
 
     if [ -n "$SOFFICE" ]; then
         echo "   pandoc -> odt -> libreoffice"
         tmp=$(mktemp -d)
-        "$PANDOC" source.md -o "$tmp/libreoffice.odt"
+        "$PANDOC" source.md -o "$tmp/libreoffice.odt" $(defaults_for libreoffice)
         "$SOFFICE" --headless --convert-to pdf --outdir "$(native "$out")" "$(native "$tmp/libreoffice.odt")" >/dev/null
+        if [ -f libreoffice-tagged.xcu ]; then
+            echo "   pandoc -> odt -> libreoffice (tagged, own profile)"
+            cp "$tmp/libreoffice.odt" "$tmp/libreoffice-tagged.odt"
+            mkdir -p "$tmp/profile/user"
+            cp libreoffice-tagged.xcu "$tmp/profile/user/registrymodifications.xcu"
+            profile=$(native "$tmp/profile" | sed 's|\\|/|g')
+            case $profile in /*) profile="file://$profile" ;; *) profile="file:///$profile" ;; esac
+            "$SOFFICE" "-env:UserInstallation=$profile" \
+                --headless --convert-to pdf \
+                --outdir "$(native "$out")" "$(native "$tmp/libreoffice-tagged.odt")" >/dev/null
+        fi
         rm -rf "$tmp"
     else echo "   skip: LibreOffice not found" >&2; fi
 
     if [ -n "$CHROME" ]; then
         echo "   pandoc -> html -> chrome"
         tmp=$(mktemp -d)
-        "$PANDOC" source.md -o "$tmp/chrome.html" --standalone --embed-resources
+        "$PANDOC" source.md -o "$tmp/chrome.html" --standalone --embed-resources \
+            $(defaults_for chrome)
         # Chrome's default header/footer (date, title, URL, page numbers) is kept on
         # purpose: it gives us realistic repeated headers/footers to detect.
         "$CHROME" --headless --disable-gpu --no-first-run --no-default-browser-check \

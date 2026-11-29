@@ -1,0 +1,3 @@
+# Two columns via CSS multi-column layout, hyphens: auto (see chrome.css).
+css:
+  - chrome.css
