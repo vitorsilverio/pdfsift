@@ -23,12 +23,15 @@ Documentos atuais:
 |---|---|---|
 | `kitchen-sink` | títulos, listas aninhadas, tabela, código, citação, figura, nota de rodapé, links (coluna única) | `pandoc-lualatex`, `pandoc-typst`, `libreoffice`, `chrome` ([achado 001](achados/001-kitchen-sink.md)) |
 | `two-columns` | duas colunas estreitas em A5, hifenização real em português, palavras compostas com hífen, ligaduras, parágrafo que cruza coluna e página | as 4 acima mais `libreoffice-tagged` ([achado 003](achados/003-colunas-hifenizacao-ligaduras.md)) |
+| `hard-tables` | seis tabelas difíceis em A4: mínima de 2 colunas; células vazias (1ª coluna e um trecho de coluna inteiro); colunas numéricas à direita e centradas; células mescladas (colspan/rowspan, grid table); tabela larga de 13 colunas; células com várias linhas; tabela sem bordas e sem legenda depois de um parágrafo justificado com vãos largos (isca); legendas | as 4 acima mais `libreoffice-tagged` ([achado 006](achados/006-tabelas-dificeis.md)) |
 
 Opções por produtor ficam ao lado do `source.md` e só são usadas quando existem (os documentos sem elas saem com os padrões):
 
 - `pandoc-lualatex.yaml`, `pandoc-typst.yaml`, `libreoffice.yaml`, `chrome.yaml`: arquivos de *defaults* do pandoc, passados depois das opções padrão do script, então os valores deles prevalecem (ex.: `classoption: twocolumn`, `columns: 2`, `reference-doc`, `css`).
 - `libreoffice-tagged.xcu`: configuração do LibreOffice (`registrymodifications.xcu`) usada num perfil descartável para exportar também `out/libreoffice-tagged.pdf`. O LibreOffice 7.2 ignora as opções de filtro em JSON no `--convert-to` (elas chegaram na 7.4), então o perfil é o jeito de ligar `UseTaggedPDF` pela linha de comando.
 - Arquivos auxiliares do próprio documento (ex.: `two-columns/libreoffice-reference.odt`, gerado por `make-libreoffice-reference.py`, e `chrome.css`).
+
+Em `hard-tables`, as bordas da última tabela são removidas por blocos crus no `source.md` (`{=latex}` esvazia `\toprule`/`\midrule`/`\bottomrule` num grupo; `{=typst}` faz `set table.hline(stroke: none)`) e por `table:last-of-type` no `chrome.css`. O `chrome.yaml` usa `document-css: true`, porque com `--css` o pandoc deixa de incluir o CSS padrão (réguas de tabela, corpo de 36 em), e o `chrome.css` põe `table { display: table; }`, porque o `overflow-x: auto` do CSS padrão faz o Chrome imprimir a tabela larga cortada. O pandoc 3.14 mantém colspan/rowspan em todos os writers usados (LaTeX, Typst, ODT, HTML), mas o writer ODT não escreve as células cobertas e erra o alinhamento da 1ª célula depois de um rowspan (achado 006).
 
 Em `two-columns`, o Chrome e o LibreOffice usam a fonte **Carlito** (OFL; no Linux, pacote `fonts-crosextra-carlito`), porque a Times New Roman padrão não gerou ligaduras. Sem a Carlito instalada, eles caem em outra fonte e o PDF muda.
 
