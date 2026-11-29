@@ -298,7 +298,7 @@ fn pdfs_under(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// No corpus page is a scan (achado 017, table 1: highest image coverage 0.177, USGS
+/// No corpus page outside the `images` document is a scan (achado 017, table 1: highest image coverage 0.177, USGS
 /// p. 2, photos), so no corpus output may mention one.
 #[test]
 fn no_false_alarm_on_the_corpus() {
@@ -310,6 +310,11 @@ fn no_false_alarm_on_the_corpus() {
     pdfs.sort();
     assert!(pdfs.len() >= 18, "corpus not found");
     for pdf in pdfs {
+        // The `images` document has real scanned pages on purpose (achado 014); its
+        // expectations belong to a positive test.
+        if pdf.components().any(|c| c.as_os_str() == "images") {
+            continue;
+        }
         let Some(run) = convert(&pdf, &[]) else {
             return;
         };
