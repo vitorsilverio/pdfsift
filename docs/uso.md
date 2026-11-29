@@ -46,7 +46,7 @@ preservada e [links](https://exemplo.org) quando existirem.
 |-----------|---------|
 | T1        | 1,2M    |
 
-![Figura 1: Evolução da receita](relatorio_assets/p001-img01.png)
+![Figura 1: Evolução da receita](relatorio_assets/p001-01.png)
 
 <!-- page: 2 -->
 <!-- pdfsift: page 2 has no text layer; rendered to relatorio_assets/p002-page.png -->
@@ -57,13 +57,13 @@ Decisões de formato:
 - **Marcadores de página** permitem citar a origem ("conforme a página 7") e combinam com `--pages`.
 - **Nomes de imagem determinísticos:** `p<página>-img<índice>.<ext>`. Imagens repetidas (logos) são exportadas uma vez só e referenciadas pelo mesmo nome.
 - **Texto alternativo da imagem:** usa a legenda detectada ("Figura 1: …"), se houver. Senão, o atributo `/Alt` da tag. Senão, fica vazio.
-- **Tabelas complexas** (células mescladas) podem sair em HTML `<table>` em vez de pipe table **(?)**.
+- **Tabelas com células mescladas** saem como pipe table achatada, com o valor repetido em cada célula coberta ([decisão 0006](decisoes/0006-celulas-mescladas.md), proposta); sem grade segura, como bloco de layout.
 
 ## Onde ficam as imagens **(?)**
 
 Proposta:
 - Com `-o saida.md`, as imagens vão para `saida_assets/`.
-- Em stdout, sem `--assets`, as imagens vão para `<nome-do-pdf>_assets/` no diretório atual, e um aviso em stderr informa o caminho.
+- Em stdout, sem `--assets`, as imagens vão para `<tmp>/pdfsift/<nome-do-pdf>-<hash8>/` e o Markdown usa o caminho absoluto; o comentário do topo informa o diretório ([decisão 0004](decisoes/0004-imagens-caminhos.md)). `--no-images` não grava nada.
 - Com `--no-images`, nada é gravado e as imagens viram `<!-- image: p001-img01, 640x480 -->`.
 
 ## Avisos e erros

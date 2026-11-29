@@ -3,12 +3,12 @@
 Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decisão](decisoes/) ou entra no documento correspondente.
 
 ## Formato de saída
-1. **Imagens em modo stdout:** gravar automaticamente em `<nome>_assets/` no diretório atual, ou não gravar nada sem `--assets`? Gravar arquivos sem pedir pode surpreender, mas não gravar quebra as referências.
+1. ~~Imagens em modo stdout~~: [decisão 0004](decisoes/0004-imagens-caminhos.md).
 2. **Marcadores de página por padrão?** Custam poucos tokens e ajudam a citar. A proposta é deixá-los ligados.
-3. **Tabelas com células mescladas:** HTML `<table>`, ou pipe table "achatada" com células repetidas?
+3. ~~Tabelas com células mescladas~~: [decisão 0006](decisoes/0006-celulas-mescladas.md) (proposta).
 4. **Metadados no topo:** comentário HTML (proposta atual) ou frontmatter YAML? O YAML é mais padrão, mas alguns consumidores o exibem como texto.
 5. **Figuras vetoriais:** renderizar a região como PNG ou só emitir um marcador?
-6. **Notas de rodapé:** sintaxe `[^1]` do Markdown estendido, ou texto no fim da página?
+6. ~~Notas de rodapé~~: [decisão 0005](decisoes/0005-notas-de-rodape.md) (proposta).
 
 6b. **Texto de figura:** emitir como comentário `<!-- figure text: … -->` (hoje) ou omitir? (Achado 011.)
 

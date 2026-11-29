@@ -23,72 +23,77 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [ ] Corpus inicial: ~10 PDFs gerados por nós a partir de fontes conhecidas, mais ~10 de terceiros com licença clara, com o manifesto ([corpus.md](corpus.md)). Hoje: 3 gerados × 4–5 produtores; 4 de terceiros (arXiv CC BY, USGS), `MANIFEST.toml` e `THIRD_PARTY_LICENSES` ([achado 010](achados/010-colunas-pdfs-reais.md))
 - [ ] Analisar os dumps juntos e **revisar as heurísticas da arquitetura com base no que aparecer**
 
-## Fase 2: texto estruturado (MVP)
+## 0.1.0: alfa (publicada em 2026-11-29)
 - [x] Glifos → palavras → linhas → blocos (`src/layout`, `pdfsift blocks`, [achado 004](achados/004-agrupamento-linhas-blocos.md))
-- [ ] Usar as tags (`Note`, `LI`) quando a geometria não basta (ex.: chamada de nota no Typst)
-- [ ] Varrer marcadores vetoriais dentro de form XObjects
 - [x] Ordem de leitura com detecção de colunas: medianizes como faixas verticais vazias, detectadas **antes** da formação de linhas; linha justificada não é cortada ([achado 005](achados/005-colunas-ordem-de-leitura.md))
 - [x] Corpus: PDFs reais em 2 e 3 colunas (LaTeX IEEE/ACM, Word, InDesign; [achado 010](achados/010-colunas-pdfs-reais.md))
 - [x] Colunas robustas em PDFs reais: texto de figuras, recuo de lista, `table*` por intrusão e réguas ([achado 012](achados/012-colunas-robustas.md)). Pendentes: grade de autores (ACM), intrusão pela coluna da direita, réguas/marcadores dentro de forms, preenchimento só em linhas de prosa. Proposta original do achado 010: cortar a medianiz onde o texto passa da borda dominante da coluna (`table*`; réguas confirmam); excluir da detecção as palavras de forms/figuras; recuo pendente de lista (< ~1,5 em só com marcadores) não limita a coluna; preenchimento medido só em linhas de prosa
 - [x] Trocar as bandas globais por decomposição recursiva (XY-cut pela medianiz mais longa) para layouts aninhados (USGS)
-- [ ] Ordem das tags × ordem geométrica: comparar antes de preferir uma (Word confiável, InDesign não)
-- [ ] Corpus: barra lateral e colunas de larguras diferentes
 - [x] Corpus com duas colunas, hifenização e ligaduras, mais saída LibreOffice com tags ([achado 003](achados/003-colunas-hifenizacao-ligaduras.md))
 - [x] Tratar U+0002/U+00AD como especiais e normalizar U+FB00–FB06 na extração ([achado 009](achados/009-extracao-sinais.md)); o hífen de fim de linha voltou ao texto
 - [x] `dump --marks`: marcas de marked content e ActualText ([achado 007](achados/007-actualtext.md))
 - [x] Extração: por caractere o objeto de origem, MCID, ActualText (marca e árvore) e artefato; por página o mapa MCID → ActualText (achado 009)
 - [x] `/Artifact` de paginação como sinal de mobília, inferido pela presença de `/Subtype` (o nome não é legível; achado 009)
 - [x] Remoção de cabeçalhos, rodapés e números de página, antes das colunas: 77/77 no corpus gerado, 0 remoções falsas ([achado 008](achados/008-cabecalhos-rodapes.md))
-- [ ] Mobília: cabeçalho de duas linhas, título corrente sem número, `twoside`, numeração romana → arábica (corpus e regra)
 - [x] Títulos (outline → tags → tipografia) com níveis: 100 % no corpus gerado (achado 011). Pendente: negrito também por sufixos (`Medi`, `TB`, `TBO`) e peso relativo (achado 010)
 - [x] `Word` carregar o intervalo dos seus caracteres e ligar `hyphen::decide` (achado 009: 0 erros no Typst, LibreOffice e Chrome; 5/64 no LaTeX) às linhas em ordem de leitura, depois da mobília
-- [ ] Idioma (`/Lang`) para ligar as pistas de português da desifenização
 - [x] Primeira saída Markdown: `pdfsift <arquivo.pdf>`, parágrafos com fusão entre colunas e páginas, listas simples, código, texto de figura como comentário ([achado 011](achados/011-primeira-saida-markdown.md)); melhor que `pdftotext` em ordem de leitura, hífens, mobília e estrutura, pior em tabelas
-- [ ] Ênfase inline e links
 - [x] Marcadores de página; `--pages`, `-o`, `--no-page-markers`, `-q`
 - [x] Tabelas mínimas: GFM quando a grade é certa, bloco de layout quando incerta; 0 tabelas falsas ([achado 013](achados/013-tabelas-minimas.md))
-- [ ] Tabelas: spans das tags (`/ColSpan`, `/RowSpan`) por caractere, tabela que continua na página seguinte (cabeçalho repetido), réguas como confirmação, legenda ligada
-- [ ] `dump`/`blocks` sem pânico com pipe quebrado
-- [ ] Testes de snapshot no corpus
 - [x] **Alfa 0.1.0:** publicada em 2026-11-29 no GitHub Releases, crates.io, PyPI, npm (`@vitorsilverio/pdfsift`) e Homebrew ([release-0.1.0.md](release-0.1.0.md))
 
-## Fase 3: imagens
-- [ ] Extração nativa (JPEG direto, resto em PNG), deduplicação, filtro de decorativas
-- [ ] Detecção de páginas escaneadas, renderização e aviso
+## Versões
+
+Cada versão tem um tema e é publicada quando todos os itens estão feitos e verificados no corpus (milestones no GitHub com o mesmo nome; a fonte da verdade é este arquivo). Critério geral: a LLM deve entender a informação sem interpretar a estrutura do PDF.
+
+### 0.1.1: correção
+- [ ] README certo nas páginas do crates.io, PyPI e npm (o da 0.1.0 diz "not released yet")
+- [ ] Primeira publicação por trusted publishing (npm e crates.io); depois apagar `NPM_TOKEN` e o token local do crates.io
+- [ ] Marcador de nota colado ao texto no Typst (`1Notas`), sem implementar notas ainda: separar a chamada
+
+### 0.2.0: imagens
+- [ ] Extração nativa (JPEG sem recodificar, resto em PNG), deduplicação, filtro de decorativas
+- [ ] Caminhos e diretórios conforme a [decisão 0004](decisoes/0004-imagens-caminhos.md) (`--assets`, `--no-images`)
+- [ ] Legendas como texto alternativo (depois a tag `/Alt`)
+- [ ] Detecção de páginas escaneadas, renderização da página e aviso
 - [ ] Uso da camada OCR invisível quando existir
-- [ ] Legendas como texto alternativo
+- [ ] Texto de figura: hoje é um comentário; decidir com as imagens (questão 6b)
+- [ ] Corpus: documento com imagens (raster, vetorial, decorativa, escaneada)
 
-## Fase 4: listas e código
-- [ ] Listas ordenadas e não ordenadas, aninhamento, continuação de item
-- [ ] Blocos de código (fonte monoespaçada)
-
-## Fase 5: tabelas
-- [ ] Tabelas com bordas (grade vetorial)
-- [ ] Tabelas sem bordas: colunas por "faixas x vazias em todas as linhas do bloco" (regra proposta no [achado 002](achados/002-caracteres-e-tabela.md)), de forma conservadora
-- [ ] Medir falsos positivos da detecção de colunas no corpus inteiro (parágrafos justificados, páginas sem tabela)
-- [x] Corpus: tabela difícil ([achado 006](achados/006-tabelas-dificeis.md))
-- [ ] Colunas de tabela com alinhamento testado por coluna (esquerda/direita/centro), exigindo ≥ 3 linhas lógicas e rejeitando alinhamento só nas margens do bloco (achado 006)
-- [ ] Linhas lógicas da tabela por sobreposição vertical das células (rowspan e células centradas na vertical)
-- [ ] Ler `/ColSpan`, `/RowSpan` e `/Scope` das tags e reconstruir a grade com células vazias
-- [ ] Usar os segmentos de fio (Chrome) como fronteiras exatas de coluna e de span
-- [ ] Fallback em HTML para células mescladas
-
-## Fase 6: interface para agentes
-- [ ] `info`, `toc`, `--json`
-- [ ] Avisos acionáveis e códigos de saída
-- [ ] Tratar *broken pipe* sem pânico: agentes usam muito `pdfsift … | head`, e hoje o `println!` entra em pânico quando o pipe fecha
+### 0.3.0: interface para agentes
+- [ ] `info` (metadados, páginas, se tem texto, se tem tags) e `toc` (sumário com páginas), para o agente ler só o que precisa com `--pages`
+- [ ] `--json` (espelho estruturado da saída)
+- [ ] Avisos acionáveis e códigos de saída (questão 7)
 - [ ] `--help` revisado com foco em LLMs
 - [ ] Modo `mcp`
+- [ ] Skill e trecho para AGENTS.md; experimento com agentes ([adocao.md](adocao.md#validação-testar-com-agentes-de-verdade))
 
-## Fase 7: distribuição
-- [ ] `dist`: releases, instaladores, crates.io, Homebrew tap
-- [ ] npm com pacotes por plataforma
-- [ ] PyPI via maturin
-- [ ] Scoop, winget, AUR, Docker
+### 0.4.0: texto rico
+- [ ] Ênfase inline (negrito, itálico) só no trecho; negrito por sufixos (`Medi`, `TB`, `TBO`) e peso relativo (achado 010)
+- [ ] Links das anotações `/Link`
+- [ ] Notas de rodapé conforme a [decisão 0005](decisoes/0005-notas-de-rodape.md); tags `Note` quando a geometria não basta
+- [ ] Citações em bloco
+- [ ] Listas que continuam em outra página (aninhamento preservado)
+- [ ] Idioma (`/Lang`) para ligar as pistas de português da desifenização
 
-## Fase 8: adoção
-- [ ] README com comparação contra `pdftotext` e benchmarks
-- [ ] Skill e trecho para AGENTS.md
+### 0.5.0: tabelas II
+- [ ] Células mescladas conforme a [decisão 0006](decisoes/0006-celulas-mescladas.md), com spans das tags (`/ColSpan`, `/RowSpan`, `/Scope`) por caractere
+- [ ] Tabela que continua na página seguinte (cabeçalho repetido)
+- [ ] Legenda ligada à tabela
+- [ ] Fios vetoriais (Chrome, booktabs) como confirmação de fronteiras
+- [ ] Intrusão pela coluna da direita (colunas, achado 012)
+
+### 0.6.0: robustez
+- [ ] Fuzzing da extração e das heurísticas
+- [ ] PDFs criptografados (com senha vazia, e aviso claro nos outros)
+- [ ] Páginas giradas, CropBox deslocado, texto girado nas margens (questão 16)
+- [ ] Texto Type3 dentro de forms com coordenadas erradas (questão 15)
+- [ ] Mobília: cabeçalho de duas linhas, título corrente sem número, `twoside`, numeração romana → arábica
+- [ ] Colunas: grade de autores (ACM), barra lateral, colunas de larguras diferentes; réguas/marcadores dentro de forms; ordem das tags × geométrica (questão 9h)
+- [ ] Corpus de terceiros maior com comparação automática contra o `pdftotext`; testes de snapshot
+- [ ] `cargo binstall` com PDFium; Scoop, winget, AUR, Docker; npm com pacotes por plataforma
+
+### 1.0.0: estável
+- [ ] Congelar o formato de saída ([uso.md](uso.md))
+- [ ] Benchmarks no README
 - [ ] Registro MCP, listas awesome
-- [ ] Experimento com agentes ([adocao.md](adocao.md#validação-testar-com-agentes-de-verdade))
-- [ ] 1.0: congelar o formato de saída
