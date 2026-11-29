@@ -1,19 +1,40 @@
-//! Extraction: PDFium characters → [`Char`]. The only part of `layout` that touches PDFium.
+//! Extraction: PDFium characters → [`Char`]. The only part of `layout` that touches PDFium
+//! (through `pdfium-render` and, for marked content, the raw handle in [`crate::tags`]).
+
+use std::collections::BTreeMap;
 
 use pdfium_render::prelude::*;
 
-use super::{Char, Rect, Style};
+use super::{Artifact, Char, CharKind, CharSource, Rect, Style};
+use crate::tags::{Elem, Mark, MarkValue, ObjMarks, RawPage};
 
 /// Reads every character of a page, in PDFium's text order (which follows the
 /// content stream). Characters PDFium cannot place (no box, no origin, NaN) are
 /// skipped; they are junk for layout purposes.
-pub fn page_chars(page: &PdfPage) -> Vec<Char> {
+///
+/// With `raw` (the same page on a raw PDFium handle), each char also gets its source
+/// object and marked-content signals ([`CharSource`], achado 007). Every char is
+/// classified and normalized ([`classify`], [`split_ligature`]).
+pub fn page_chars(page: &PdfPage, raw: Option<&RawPage>) -> Vec<Char> {
     let page_h = page.height().value;
     let Ok(text) = page.text() else {
         return Vec::new();
     };
+    let chars = text.chars();
+    let total = chars.len();
+    let signals = raw
+        .map(|r| PageSignals::new(&r.object_marks(), &r.char_objects(), &r.structure()))
+        // The raw char -> object map comes from a second text page; it lines up with this
+        // one only if both have the same number of chars (true on the whole corpus,
+        // achado 007). Otherwise no signals rather than wrong ones.
+        .filter(|s| s.char_count() == total);
     let mut out = Vec::new();
-    for c in text.chars().iter() {
+    // Iterate by index: the crate's iterator stops at the first char it fails to read,
+    // and the index is what links a char to the raw signals.
+    for i in 0..total {
+        let Ok(c) = chars.get(i as PdfPageTextCharIndex) else {
+            continue;
+        };
         let Some(ch) = c.unicode_char() else { continue };
         let Ok(r) = c.loose_bounds() else { continue };
         let generated = c.is_generated().unwrap_or(false);
@@ -44,7 +65,11 @@ pub fn page_chars(page: &PdfPage) -> Vec<Char> {
             c.font_is_italic(),
             c.font_is_fixed_pitch(),
         );
-        out.push(Char {
+        // PDFium's hyphen flag is only asked for hyphen-like chars. An error counts as
+        // "yes" for U+0002, which PDFium emits for nothing but line-end hyphens.
+        let (ch, kind) = classify(ch, || c.is_hyphen().unwrap_or(ch == '\u{2}'));
+        let source = signals.as_ref().map(|s| s.source(i)).unwrap_or_default();
+        out.extend(split_ligature(Char {
             ch,
             bbox,
             baseline,
@@ -52,9 +77,242 @@ pub fn page_chars(page: &PdfPage) -> Vec<Char> {
             font,
             style,
             generated,
-        });
+            kind,
+            source,
+        }));
     }
     out
+}
+
+/// Character kind and normalized character (achado 003, findings 1 and 3).
+///
+/// - U+0002 flagged by `FPDFText_IsHyphen` is PDFium's line-end hyphen: it becomes `-`
+///   with [`CharKind::LineEndHyphen`]. It is never deleted here: it is a real compound
+///   hyphen in 4 of 5 Chrome cases and in 3 to 7 cases per hyphenating producer.
+/// - A `-`, U+2010 or U+00AD that PDFium flags as a line-end hyphen is the same thing.
+/// - Any other U+00AD is [`CharKind::SoftHyphen`] (Typst leaves the author's unused ones).
+///
+/// A U+0002 that PDFium does not flag is left alone (a control char: a word separator).
+/// `is_hyphen` is only called for hyphen-like chars.
+pub fn classify(ch: char, is_hyphen: impl FnOnce() -> bool) -> (char, CharKind) {
+    if !matches!(ch, '\u{2}' | '-' | '\u{2010}' | '\u{AD}') {
+        return (ch, CharKind::Text);
+    }
+    if is_hyphen() {
+        ('-', CharKind::LineEndHyphen)
+    } else if ch == '\u{AD}' {
+        (ch, CharKind::SoftHyphen)
+    } else {
+        (ch, CharKind::Text)
+    }
+}
+
+/// Letters of a Latin presentation-form ligature (U+FB00–U+FB06, their NFKC forms).
+pub fn ligature_letters(ch: char) -> Option<&'static str> {
+    Some(match ch {
+        '\u{FB00}' => "ff",
+        '\u{FB01}' => "fi",
+        '\u{FB02}' => "fl",
+        '\u{FB03}' => "ffi",
+        '\u{FB04}' => "ffl",
+        '\u{FB05}' | '\u{FB06}' => "st",
+        _ => return None,
+    })
+}
+
+/// Replaces a presentation-form ligature by one char per letter, splitting its box into
+/// equal parts with the same baseline. No corpus PDF reaches this (PDFium applies
+/// Chrome's ActualText, and the other producers map ligatures 1→n in ToUnicode, achado
+/// 003 finding 4), but other PDFs can. Splitting, rather than one char with two letters,
+/// keeps `Char::ch` a single char and mirrors what PDFium itself does with Chrome's
+/// ActualText ligatures (`f` 324.18–326.47, `i` 326.47–328.76): adjacent boxes and zero
+/// gap, so the letters stay in one word.
+pub fn split_ligature(c: Char) -> Vec<Char> {
+    let Some(letters) = ligature_letters(c.ch) else {
+        return vec![c];
+    };
+    let n = letters.chars().count() as f32;
+    let w = c.bbox.width() / n;
+    letters
+        .chars()
+        .enumerate()
+        .map(|(i, ch)| {
+            let left = c.bbox.left + w * i as f32;
+            Char {
+                ch,
+                bbox: Rect::new(left, c.bbox.top, left + w, c.bbox.bottom),
+                ..c.clone()
+            }
+        })
+        .collect()
+}
+
+/// Marked-content signals of one page object (flattened depth-first).
+#[derive(Clone, Debug, Default, PartialEq)]
+struct ObjSignals {
+    mcid: Option<i32>,
+    actual_text: Option<String>,
+    artifact: Option<Artifact>,
+    /// Some text-page char comes from this object.
+    has_chars: bool,
+}
+
+/// Everything extraction reads from the raw handle for one page, as plain data, so the
+/// logic is testable without PDFium.
+#[derive(Clone, Debug, Default)]
+pub struct PageSignals {
+    /// Flat object index of each raw text-page char.
+    char_obj: Vec<Option<u32>>,
+    objects: Vec<ObjSignals>,
+    /// MCID -> ActualText of the structure element that owns it (or of its nearest
+    /// ancestor with one). LibreOffice tagged: 99 `Span`s with U+00AD (achado 007, finding 4).
+    struct_actual: BTreeMap<i32, String>,
+}
+
+impl PageSignals {
+    /// `marks`: [`RawPage::object_marks`]; `char_paths`: [`RawPage::char_objects`];
+    /// `tree`: [`RawPage::structure`].
+    pub fn new(marks: &[ObjMarks], char_paths: &[Option<Vec<usize>>], tree: &[Elem]) -> Self {
+        let mut objects = Vec::new();
+        let mut index = BTreeMap::new();
+        for (i, m) in marks.iter().enumerate() {
+            flatten(m, vec![i], &[], &mut objects, &mut index, 0);
+        }
+        let char_obj: Vec<Option<u32>> = char_paths
+            .iter()
+            .map(|p| p.as_ref().and_then(|p| index.get(p).copied()))
+            .collect();
+        for o in char_obj.iter().flatten() {
+            if let Some(obj) = objects.get_mut(*o as usize) {
+                obj.has_chars = true;
+            }
+        }
+        let mut struct_actual = BTreeMap::new();
+        for e in tree {
+            collect_struct_actual(e, None, &mut struct_actual, 0);
+        }
+        PageSignals {
+            char_obj,
+            objects,
+            struct_actual,
+        }
+    }
+
+    pub fn char_count(&self) -> usize {
+        self.char_obj.len()
+    }
+
+    /// Signals of raw text-page char `i`.
+    pub fn source(&self, i: usize) -> CharSource {
+        let Some(o) = self.char_obj.get(i).copied().flatten() else {
+            return CharSource::default();
+        };
+        let Some(obj) = self.objects.get(o as usize) else {
+            return CharSource::default();
+        };
+        // First char of its object: the previous raw char comes from another object
+        // (generated chars have none, so a generated space before it also counts).
+        let first = i == 0 || self.char_obj.get(i - 1).copied().flatten() != Some(o);
+        let hidden_text_before = if first && o > 0 {
+            self.objects
+                .get(o as usize - 1)
+                .filter(|p| !p.has_chars)
+                .and_then(|p| p.actual_text.clone())
+        } else {
+            None
+        };
+        CharSource {
+            object: Some(o),
+            mcid: obj.mcid,
+            actual_text: obj.actual_text.clone(),
+            struct_actual_text: obj.mcid.and_then(|m| self.struct_actual.get(&m).cloned()),
+            artifact: obj.artifact.clone(),
+            hidden_text_before,
+        }
+    }
+}
+
+const MAX_DEPTH: usize = 64;
+
+/// Depth-first, pre-order: each object, then the children of a form XObject. Children
+/// inherit their ancestors' marks (outermost first), so "innermost" looks at the child's
+/// own marks before the form's.
+fn flatten<'m>(
+    m: &'m ObjMarks,
+    path: Vec<usize>,
+    outer: &[&'m Mark],
+    objects: &mut Vec<ObjSignals>,
+    index: &mut BTreeMap<Vec<usize>, u32>,
+    depth: usize,
+) {
+    let Ok(flat) = u32::try_from(objects.len()) else {
+        return;
+    };
+    let mut chain: Vec<&Mark> = outer.to_vec();
+    chain.extend(m.marks.iter());
+    objects.push(obj_signals(&chain));
+    if depth < MAX_DEPTH {
+        for (j, child) in m.children.iter().enumerate() {
+            let mut p = path.clone();
+            p.push(j);
+            flatten(child, p, &chain, objects, index, depth + 1);
+        }
+    }
+    index.insert(path, flat);
+}
+
+fn obj_signals(chain: &[&Mark]) -> ObjSignals {
+    let mcid = chain.iter().rev().find_map(|m| match m.get("MCID") {
+        Some(MarkValue::Int(v)) => Some(*v),
+        _ => None,
+    });
+    let actual_text = chain
+        .iter()
+        .rev()
+        .find_map(|m| m.str_param("ActualText"))
+        .map(str::to_string);
+    let artifact = chain
+        .iter()
+        .rev()
+        .find(|m| m.name == "Artifact")
+        .map(|m| Artifact {
+            // Always None with PDFium chromium/8179, which cannot read name values
+            // (achado 007, finding 1); kept for a PDFium that can, or a string Subtype.
+            subtype: match m.get("Subtype") {
+                Some(MarkValue::Name(s) | MarkValue::Str(s)) => Some(s.clone()),
+                _ => None,
+            },
+            has_params: !m.params.is_empty(),
+            pagination: m.get("Subtype").is_some()
+                || matches!(m.get("Type"), Some(MarkValue::Name(t)) if t == "Pagination"),
+        });
+    ObjSignals {
+        mcid,
+        actual_text,
+        artifact,
+        has_chars: false,
+    }
+}
+
+/// MCID -> ActualText, the innermost element with an ActualText winning (by the standard
+/// it replaces the whole subtree's content, so an inherited one still covers the MCID).
+fn collect_struct_actual(
+    e: &Elem,
+    inherited: Option<&str>,
+    out: &mut BTreeMap<i32, String>,
+    depth: usize,
+) {
+    let at = e.actual_text.as_deref().or(inherited);
+    if let Some(at) = at {
+        for m in &e.mcids {
+            out.entry(*m).or_insert_with(|| at.to_string());
+        }
+    }
+    if depth < MAX_DEPTH {
+        for c in &e.children {
+            collect_struct_actual(c, at, out, depth + 1);
+        }
+    }
 }
 
 /// Bounding boxes of small, roughly square vector paths: candidates for list bullets
@@ -154,5 +412,167 @@ mod tests {
         assert!(s.bold);
         let s = style_from_font("TimesNewRomanPSMT", false, false, false);
         assert_eq!(s, Style::default());
+    }
+
+    #[test]
+    fn hyphens_are_classified_not_deleted() {
+        assert_eq!(classify('\u{2}', || true), ('-', CharKind::LineEndHyphen));
+        // A U+0002 PDFium does not flag stays a control char (a word separator).
+        assert_eq!(classify('\u{2}', || false), ('\u{2}', CharKind::Text));
+        assert_eq!(
+            classify('\u{AD}', || false),
+            ('\u{AD}', CharKind::SoftHyphen)
+        );
+        assert_eq!(classify('\u{AD}', || true), ('-', CharKind::LineEndHyphen));
+        assert_eq!(classify('-', || false), ('-', CharKind::Text));
+        // PDFium is not even asked for ordinary letters.
+        assert_eq!(classify('a', || panic!("asked")), ('a', CharKind::Text));
+    }
+
+    fn letter(ch: char, left: f32, right: f32) -> Char {
+        Char {
+            ch,
+            bbox: Rect::new(left, 90.0, right, 102.0),
+            baseline: 100.0,
+            size: 10.0,
+            font: "Serif".into(),
+            style: Style::default(),
+            generated: false,
+            kind: CharKind::Text,
+            source: CharSource {
+                object: Some(3),
+                ..Default::default()
+            },
+        }
+    }
+
+    #[test]
+    fn ligatures_split_into_adjacent_letters() {
+        let parts = split_ligature(letter('\u{FB03}', 10.0, 25.0));
+        let text: String = parts.iter().map(|c| c.ch).collect();
+        assert_eq!(text, "ffi");
+        let edges: Vec<(f32, f32)> = parts.iter().map(|c| (c.bbox.left, c.bbox.right)).collect();
+        assert_eq!(edges, [(10.0, 15.0), (15.0, 20.0), (20.0, 25.0)]);
+        assert!(
+            parts
+                .iter()
+                .all(|c| c.baseline == 100.0 && c.source.object == Some(3))
+        );
+        assert_eq!(split_ligature(letter('f', 0.0, 3.0)).len(), 1);
+        for (lig, s) in [('\u{FB00}', "ff"), ('\u{FB01}', "fi"), ('\u{FB02}', "fl")] {
+            assert_eq!(ligature_letters(lig), Some(s));
+        }
+        assert_eq!(ligature_letters('\u{FB06}'), Some("st"));
+        assert_eq!(ligature_letters('\u{FB07}'), None);
+        // The split letters form one word.
+        let mut chars = vec![letter('o', 5.0, 10.0)];
+        chars.extend(split_ligature(letter('\u{FB01}', 10.0, 16.0)));
+        chars.push(letter('m', 16.0, 22.0));
+        let words = crate::layout::group::words(&chars);
+        assert_eq!(words.len(), 1);
+        assert_eq!(words[0].text, "ofim");
+    }
+
+    fn mark(name: &str, params: &[(&str, MarkValue)]) -> Mark {
+        Mark {
+            name: name.into(),
+            params: params
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.clone()))
+                .collect(),
+        }
+    }
+
+    fn obj(marks: Vec<Mark>) -> ObjMarks {
+        ObjMarks {
+            marks,
+            children: Vec::new(),
+        }
+    }
+
+    fn elem(kind: &str, actual: Option<&str>, mcids: Vec<i32>, children: Vec<Elem>) -> Elem {
+        Elem {
+            kind: kind.into(),
+            alt: None,
+            actual_text: actual.map(String::from),
+            expansion: None,
+            mcids,
+            children,
+        }
+    }
+
+    #[test]
+    fn page_signals_follow_achado_007() {
+        let str_ = |s: &str| MarkValue::Str(s.into());
+        let marks = vec![
+            // 0: Typst line "sa", MCID 60.
+            obj(vec![mark("Span", &[("MCID", MarkValue::Int(60))])]),
+            // 1: Typst real hyphen: Span(MCID) > Span(ActualText="-").
+            obj(vec![
+                mark("Span", &[("MCID", MarkValue::Int(60))]),
+                mark("Span", &[("ActualText", str_("-"))]),
+            ]),
+            // 2: the repeated hyphen, which yields no chars.
+            obj(vec![mark("Span", &[("ActualText", str_("-"))])]),
+            // 3: next line "gem"; MCID 61 is a structure Span with ActualText U+00AD.
+            obj(vec![mark("Span", &[("MCID", MarkValue::Int(61))])]),
+            // 4: a pagination artifact (PDFium returns its name values as unreadable).
+            obj(vec![mark(
+                "Artifact",
+                &[("Subtype", MarkValue::Other("name"))],
+            )]),
+            // 5: a form XObject whose child 0 inherits the form's MCID.
+            ObjMarks {
+                marks: vec![mark("P", &[("MCID", MarkValue::Int(7))])],
+                children: vec![obj(vec![mark("Span", &[("ActualText", str_("fi"))])])],
+            },
+        ];
+        let paths = vec![
+            Some(vec![0]),
+            Some(vec![0]),
+            Some(vec![1]),
+            None, // generated "\r\n"
+            Some(vec![3]),
+            Some(vec![3]),
+            Some(vec![4]),
+            Some(vec![5, 0]),
+            Some(vec![9]), // unknown object: no signals
+        ];
+        let tree = vec![elem(
+            "P",
+            None,
+            vec![60],
+            vec![elem("Span", Some("\u{AD}"), vec![61], Vec::new())],
+        )];
+        let s = PageSignals::new(&marks, &paths, &tree);
+        assert_eq!(s.char_count(), 9);
+        assert_eq!(s.struct_actual.get(&61).map(String::as_str), Some("\u{AD}"));
+        assert!(!s.struct_actual.contains_key(&60));
+
+        let hyphen = s.source(2);
+        assert_eq!(hyphen.object, Some(1));
+        assert_eq!(hyphen.mcid, Some(60));
+        assert_eq!(hyphen.actual_text.as_deref(), Some("-"));
+        // Object 0 has chars, so nothing is hidden before the hyphen.
+        assert_eq!(hyphen.hidden_text_before, None);
+
+        assert_eq!(s.source(3), CharSource::default());
+        let g = s.source(4);
+        assert_eq!(g.hidden_text_before.as_deref(), Some("-"));
+        assert_eq!(g.struct_actual_text.as_deref(), Some("\u{AD}"));
+        // Only the first char of an object carries it.
+        assert_eq!(s.source(5).hidden_text_before, None);
+
+        let a = s.source(6).artifact.expect("artifact");
+        assert_eq!((a.subtype, a.has_params, a.pagination), (None, true, true));
+
+        let child = s.source(7);
+        // Flat index: objects 0..=5 are 0..=5, the form's child is 6.
+        assert_eq!(child.object, Some(6));
+        assert_eq!(child.mcid, Some(7));
+        assert_eq!(child.actual_text.as_deref(), Some("fi"));
+
+        assert_eq!(s.source(8), CharSource::default());
+        assert_eq!(s.source(99), CharSource::default());
     }
 }

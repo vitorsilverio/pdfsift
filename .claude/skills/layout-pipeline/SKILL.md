@@ -11,16 +11,26 @@ Implemented in `src/layout/`. Findings: `docs/achados/004-agrupamento-linhas-blo
 
 | Stage (docs/arquitetura.md) | Code | Status |
 |---|---|---|
-| 2. Primitives | `layout/extract.rs`: `page_chars()`, `page_path_marks()`, `style_from_font()`, `strip_subset()` | done |
+| 2. Primitives | `layout/extract.rs`: `page_chars(page, raw)`, `PageSignals`, `classify()`, `split_ligature()`, `page_path_marks()`, `style_from_font()`, `strip_subset()` | done (signals: finding 009) |
 | 3. Group | `layout/group.rs`: `words()`, `lines_in()`, `attach_path_markers()`, `blocks()`, `layout_from_chars()` | done |
 | 4. Reading order | `layout/columns.rs`: `rows()`, `gutters()`, `split()`. It runs on **words, before line formation**, and returns regions in reading order | done (finding 005) |
 | 5. Clean headers/footers | `layout/furniture.rs`: `detect()`. It runs on the **words of all pages, before column detection** | done (finding 008) |
 | 6. Classify | | todo |
 | 7–8. Hierarchy, emit | | todo |
 
-Pipeline (`group::layout_document`): `words(chars)` per page → `furniture::detect` over all pages (furniture words go to `Page::furniture`) → per page, on the body words (`group::layout_from_words`): `columns::split(words)` → for each region: `lines_in(words, Some((left, right)))` → `attach_path_markers` → `blocks`. Blocks come out region by region, top to bottom inside a region.
+Pipeline (`group::layout_document`): `words_with_hints(chars)` per page → `furniture::detect` over all pages (furniture words go to `Page::furniture`) → per page, on the body words (`group::layout_from_words`): `columns::split(words)` → for each region: `lines_in(words, Some((left, right)))` → `attach_path_markers` → `blocks`. Blocks come out region by region, top to bottom inside a region.
 
-Entry point: `layout::analyze_document(&PdfDocument) -> Vec<Page>` (furniture needs every page, so `blocks --pages N` still analyses the whole document). Types (`layout/mod.rs`): `Rect` (top-origin), `Style {bold, italic, mono}`, `Char`, `Word {glued, …}`, `Line`, `Block {region, …}`, `Region {rect, band, column, columns}`, `Page {regions, blocks, furniture}`, `furniture::Furniture {block, reason}`. `Block::region` indexes `Page::regions`, and both vectors are in reading order.
+Entry point: `layout::analyze_document(&PdfDocument, Option<&tags::RawDoc>) -> Vec<Page>` (the raw handle, opened on the same file, gives the marked-content signals; without it chars carry none) (furniture needs every page, so `blocks --pages N` still analyses the whole document). Types (`layout/mod.rs`): `Rect` (top-origin), `Style {bold, italic, mono}`, `Char`, `Word {glued, …}`, `Line`, `Block {region, …}`, `Region {rect, band, column, columns}`, `Page {regions, blocks, furniture}`, `furniture::Furniture {block, reason}`. `Block::region` indexes `Page::regions`, and both vectors are in reading order.
+
+## Extraction signals (stage 2, finding 009)
+
+Each `Char` has `kind: CharKind` and `source: CharSource`:
+
+- `CharKind::LineEndHyphen`: PDFium's U+0002 (`FPDFText_IsHyphen`), stored as `-`, **never deleted** (it is a real compound hyphen in 3–7 cases per hyphenating producer and 4/5 in Chrome). `SoftHyphen`: U+00AD left in the text (Typst). Before finding 009 the U+0002 was silently dropped by `words()` as a control char.
+- U+FB00–FB06 are split into their letters with the box divided equally (same baseline): `ch` stays one char and the letters stay in one word.
+- `CharSource { object, mcid, actual_text, struct_actual_text, artifact, hidden_text_before }`: flat depth-first object index (None for generated line breaks and for spaces generated between objects; a space PDFium generates inside one object, as in LaTeX, has that object), innermost MCID and ActualText, ActualText of the structure element owning the MCID, `/Artifact` (subtype unreadable with PDFium chromium/8179), and the ActualText of an empty object right before the char's object (Chrome's invisible U+00AD, Typst's repeated `-`).
+- Signals are dropped (all None) if the raw text page has a different char count. Never re-apply ActualText: PDFium already did where it could.
+- `layout::hyphen::decide` (pure, not wired) decides join/keep for a candidate: structure U+00AD > hidden U+00AD > repeated `-` > ActualText `-` > document conventions > object granularity > lexical (finding 003). 0 errors on two-columns for Typst, LibreOffice (both) and Chrome; LaTeX 5/64.
 
 **Design rule:** extraction is the only stage that touches PDFium. Every later stage is a pure function over these types and is unit-tested with synthetic data (see the tests in `group.rs` and `columns.rs`). New stages follow the same split.
 
@@ -42,7 +52,7 @@ Candidates are only the **edge rows** of a page (topmost and bottommost page-wid
 1. **repeated**: same text with digit runs masked (`1/3` = `2/3`, dates), same size, baseline within `POS_TOL`, left/right/centre (or mirrored) within `X_TOL`, on at least half of the pages and on at least 2;
 2. **page-number**: a lone number (arabic, roman, `n/N`) whose value − page index equals that of a lone number on another page's edge row (LaTeX: footer on page 1, header later). Single-page document: only an arabic `1` alone in its edge row, `SINGLE_PAGE_ISOLATION` away from the text;
 3. **shared-row**: the rest of an isolated edge row that has furniture (LaTeX's changing running title, next to its page number);
-4. **artifact**: `furniture::Hint::Pagination` from extraction. **Extension point**, not filled yet: set it from `/Artifact /Pagination` marks once per-char marks exist (finding 007).
+4. **artifact**: `furniture::Hint::Pagination` from extraction (`words_with_hints`: every char of the word has `Artifact::pagination`). PDFium cannot read the `/Type` name, so pagination is inferred from the presence of the `/Subtype` key (ISO 32000-1: Subtype only for Pagination). Chrome and Typst set it; LibreOffice's bare `/Artifact BMC` does not (finding 009).
 
 Furniture is removed **before** column detection, so it never opens a column region and never widens a region (which used to block the justified-line rule: hard-tables Chrome p. 3 went from 7 fragments to 1 paragraph). Tolerances: `SEGMENT_GAP` 2.0, `POS_TOL` 0.5, `X_TOL` 0.5, `ISOLATION` 1.8 (edge row's own em; furniture measured 1.96–58), `SINGLE_PAGE_ISOLATION` 2.2 (em of the larger row; lone numbers 2.32–10.2, body block steps ≤ 2.02).
 

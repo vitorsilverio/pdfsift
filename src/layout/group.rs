@@ -47,7 +47,24 @@ pub const SIZE_TOL: f32 = 0.05;
 /// PDFium-generated spaces are trusted as word breaks: PDFium inserts them from the
 /// same kind of gap analysis, and LaTeX output has no other spaces. Generated
 /// `\r\n` are just separators; lines are rebuilt geometrically afterwards.
+#[cfg(test)]
 pub fn words(chars: &[Char]) -> Vec<Word> {
+    words_with_hints(chars).0
+}
+
+/// [`words`], plus one [`furniture::Hint`] per word: [`furniture::Hint::Pagination`]
+/// when every char of the word is inside a pagination artifact (achado 009).
+pub fn words_with_hints(chars: &[Char]) -> (Vec<Word>, Vec<furniture::Hint>) {
+    let hint = |all_pagination: bool| {
+        if all_pagination {
+            furniture::Hint::Pagination
+        } else {
+            furniture::Hint::None
+        }
+    };
+    let is_pagination = |c: &Char| c.source.artifact.as_ref().is_some_and(|a| a.pagination);
+    let mut hints = Vec::new();
+    let mut pagination = false;
     let mut out: Vec<Word> = Vec::new();
     let mut cur: Option<Word> = None;
     let mut space_pending = true;
@@ -56,6 +73,7 @@ pub fn words(chars: &[Char]) -> Vec<Word> {
         if c.ch.is_whitespace() || c.ch.is_control() || c.ch == '\u{FFFE}' {
             if let Some(w) = cur.take() {
                 out.push(w);
+                hints.push(hint(pagination));
             }
             space_pending = true;
             continue;
@@ -74,13 +92,16 @@ pub fn words(chars: &[Char]) -> Vec<Word> {
                 w.text.push(c.ch);
                 w.bbox = w.bbox.union(&c.bbox);
                 w.len += 1;
+                pagination &= is_pagination(c);
                 cur = Some(w);
                 continue;
             }
             // Different font right next to the previous word: no space between them.
             space_pending = !(same_base && adjacent);
             out.push(w);
+            hints.push(hint(pagination));
         }
+        pagination = is_pagination(c);
         cur = Some(Word {
             text: c.ch.to_string(),
             bbox: c.bbox,
@@ -96,8 +117,9 @@ pub fn words(chars: &[Char]) -> Vec<Word> {
     }
     if let Some(w) = cur {
         out.push(w);
+        hints.push(hint(pagination));
     }
-    out
+    (out, hints)
 }
 
 fn same_size(a: f32, b: f32) -> bool {
@@ -635,16 +657,17 @@ pub struct PagePrimitives {
 /// through [`layout_from_words`]. Furniture is kept in [`Page::furniture`] as blocks
 /// for inspection. Page numbers are the 1-based positions in `pages`.
 pub fn layout_document(pages: Vec<PagePrimitives>) -> Vec<Page> {
-    let page_words: Vec<Vec<Word>> = pages.iter().map(|p| words(&p.chars)).collect();
+    let (page_words, page_hints): (Vec<Vec<Word>>, Vec<Vec<furniture::Hint>>) =
+        pages.iter().map(|p| words_with_hints(&p.chars)).unzip();
     let inputs: Vec<furniture::PageWords> = pages
         .iter()
-        .zip(&page_words)
+        .zip(page_words.iter().zip(&page_hints))
         .enumerate()
-        .map(|(i, (p, ws))| furniture::PageWords {
+        .map(|(i, (p, (ws, hs)))| furniture::PageWords {
             number: i + 1,
             width: p.width,
             words: ws,
-            hints: &[],
+            hints: hs,
         })
         .collect();
     let flags = furniture::detect(&inputs);
@@ -741,6 +764,7 @@ fn majority_style(it: impl Iterator<Item = (Style, usize)>) -> Style {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::layout::CharKind;
 
     const REGULAR: Style = Style {
         bold: false,
@@ -778,6 +802,8 @@ mod tests {
                     font: font.into(),
                     style,
                     generated: true,
+                    kind: CharKind::Text,
+                    source: Default::default(),
                 });
                 x += 0.25 * size;
                 continue;
@@ -791,6 +817,8 @@ mod tests {
                 font: font.into(),
                 style,
                 generated: false,
+                kind: CharKind::Text,
+                source: Default::default(),
             });
             x += w;
         }

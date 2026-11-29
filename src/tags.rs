@@ -284,8 +284,11 @@ unsafe fn read_mark(b: &dyn PdfiumLibraryBindings, m: FPDF_PAGEOBJECTMARK) -> Ma
                         .unwrap_or_default(),
                     ),
                     OBJECT_BOOLEAN => MarkValue::Other("bool"),
-                    // The blob call refuses names; the string call accepts them, and its
-                    // UTF-8 decoding is right for names (ASCII in practice).
+                    // Names: the blob call refuses them, and with chromium/8179 the string
+                    // call fails too (`/Subtype /Header` comes back as Other("name"),
+                    // achados 007 and 009). Tried anyway, for a PDFium that accepts them.
+                    // The page content stream itself is not reachable through PDFium's
+                    // API, so there is no safe fallback without our own PDF parser.
                     OBJECT_NAME => utf16_out(|buf, len, out| {
                         b.FPDFPageObjMark_GetParamStringValue(m, &key, buf, len, out)
                     })
