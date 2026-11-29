@@ -30,6 +30,12 @@ enum Command {
         /// Skip the structure tree (tagged PDF) section.
         #[arg(long)]
         no_tags: bool,
+        /// Also print every character (bounds, origin, font, generated flag, gap to previous).
+        #[arg(long)]
+        chars: bool,
+        /// Restrict --chars to a region "x,y,w,h" in points, y measured from the top.
+        #[arg(long, requires = "chars", allow_hyphen_values = true)]
+        region: Option<String>,
     },
 }
 
@@ -41,11 +47,15 @@ fn main() -> Result<()> {
             pages,
             paths,
             no_tags,
+            chars,
+            region,
         } => {
             let opts = dump::Options {
                 pages: dump::parse_pages(pages.as_deref())?,
                 paths,
                 tags: !no_tags,
+                chars,
+                region: dump::parse_region(region.as_deref())?,
             };
             dump::run(&file, &opts)
         }

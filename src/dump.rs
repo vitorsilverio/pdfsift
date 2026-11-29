@@ -16,6 +16,41 @@ pub struct Options {
     pub pages: Option<Vec<PdfPageIndex>>,
     pub paths: bool,
     pub tags: bool,
+    /// Print the character level (`PdfPageText::chars()`) after the objects.
+    pub chars: bool,
+    /// Restrict `--chars` to this region (top-origin points).
+    pub region: Option<Region>,
+}
+
+/// Axis-aligned rectangle in the dump's coordinates: x from the left, y from the TOP.
+#[derive(Clone, Copy, Debug)]
+pub struct Region {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl Region {
+    fn contains(&self, x: f32, y: f32) -> bool {
+        x >= self.x && x <= self.x + self.w && y >= self.y && y <= self.y + self.h
+    }
+}
+
+/// Parses `x,y,w,h` (points, y measured from the top of the page).
+pub fn parse_region(spec: Option<&str>) -> Result<Option<Region>> {
+    let Some(spec) = spec else { return Ok(None) };
+    let v: Vec<f32> = spec
+        .split(',')
+        .map(|p| p.trim().parse::<f32>())
+        .collect::<Result<_, _>>()
+        .with_context(|| format!("invalid region {spec:?}: expected x,y,w,h in points"))?;
+    match v[..] {
+        [x, y, w, h] if w > 0.0 && h > 0.0 && v.iter().all(|n| n.is_finite()) => {
+            Ok(Some(Region { x, y, w, h }))
+        }
+        _ => bail!("invalid region {spec:?}: expected x,y,w,h with w > 0 and h > 0"),
+    }
 }
 
 pub fn parse_pages(spec: Option<&str>) -> Result<Option<Vec<PdfPageIndex>>> {
@@ -169,6 +204,10 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
         }
     }
 
+    if opts.chars {
+        dump_chars(page, h, opts.region);
+    }
+
     if opts.tags {
         if let Some(raw) = raw {
             let tree = raw.structure();
@@ -273,6 +312,162 @@ fn dump_object(obj: &PdfPageObject, id: &str, depth: usize, mcid: Option<i32>, c
             }
         }
         other => println!("{id} {indent}? {bbox}  {other:?}{mc}"),
+    }
+}
+
+/// Same-baseline tolerance for the gap column, relative to font size. Baselines of chars in
+/// one line differ only by float noise unless there is a super/subscript (footnote calls are
+/// raised by ~0.3 size, see achado 001), so 0.1 keeps those out of the gap computation.
+const SAME_BASELINE_TOL: f32 = 0.1;
+
+/// Last real (non-generated) char seen, for gap computation.
+struct PrevChar {
+    baseline: f32,
+    loose_right: f32,
+    tight_right: f32,
+}
+
+/// Prints one line per character of the page text layer.
+///
+/// Bounds: `loose` comes from FPDFText_GetLooseCharBox (glyph advance width horizontally,
+/// font ascent/descent vertically), so loose boxes of consecutive glyphs touch when the
+/// producer adds no extra spacing. `tight` comes from FPDFText_GetCharBox (the ink box of the
+/// glyph shape), narrower and degenerate for blank glyphs. We print the full loose box (what
+/// layout grouping should use) and only the x-extent of the tight box, plus both gaps.
+fn dump_chars(page: &PdfPage, page_h: f32, region: Option<Region>) {
+    let text = match page.text() {
+        Ok(t) => t,
+        Err(e) => {
+            println!("-- chars: text layer unavailable ({e:?})");
+            return;
+        }
+    };
+    let chars = text.chars();
+    let total = chars.len();
+    match region {
+        Some(r) => println!(
+            "-- chars ({total} on page; region x={} y={} w={} h={}, by loose-box center)",
+            r.x, r.y, r.w, r.h
+        ),
+        None => println!("-- chars ({total} on page)"),
+    }
+    println!(
+        "     idx  char      g  loose: x      y     w     h | tight x0-x1   | orig x  base y | size font                   | gapL  gapT  gapL/size"
+    );
+    let mut prev: Option<PrevChar> = None;
+    let mut shown = 0usize;
+    // Iterate by index: the crate's iterator stops at the first char it fails to read.
+    for i in 0..total {
+        let Ok(c) = chars.get(i) else {
+            println!("  {i:>6}  (unreadable)");
+            continue;
+        };
+        let generated = c.is_generated().unwrap_or(false);
+        let loose = c.loose_bounds().ok();
+        let tight = c.tight_bounds().ok();
+        let origin = c.origin().ok();
+        let size = c.scaled_font_size().value;
+        let baseline = origin.map(|(_, y)| y.value);
+
+        // Gap to the previous visible char on the same baseline. Whitespace (generated or
+        // real) is skipped as "previous", so the gap is the distance between glyphs whether
+        // or not the producer emitted a space glyph there (LaTeX never does; Typst, LibreOffice
+        // and Chrome do inside a cell). Computed before region filtering, so the first char
+        // inside the region still gets its gap.
+        let blank = c.unicode_char().is_none_or(char::is_whitespace);
+        let mut gap = None;
+        if !generated && !blank {
+            if let (Some(l), Some(b)) = (loose, baseline) {
+                if let Some(p) = &prev {
+                    if (p.baseline - b).abs() <= SAME_BASELINE_TOL * size.max(1.0) {
+                        let gl = l.left().value - p.loose_right;
+                        let gt = tight.map(|t| t.left().value - p.tight_right);
+                        gap = Some((gl, gt));
+                    }
+                }
+                prev = Some(PrevChar {
+                    baseline: b,
+                    loose_right: l.right().value,
+                    tight_right: tight.map_or(l.right().value, |t| t.right().value),
+                });
+            }
+        }
+
+        if let Some(r) = region {
+            let inside = loose.is_some_and(|l| {
+                let cx = (l.left().value + l.right().value) / 2.0;
+                let cy = page_h - (l.top().value + l.bottom().value) / 2.0;
+                r.contains(cx, cy)
+            });
+            if !inside {
+                continue;
+            }
+        }
+        shown += 1;
+
+        let ch = match c.unicode_char() {
+            Some(ch) => format!("{ch:?}"),
+            None => format!("U+{:04X}", c.unicode_value()),
+        };
+        let loose_s = loose.map_or("?".into(), |l| {
+            format!(
+                "{:>6.2} {:>6.2} {:>5.2} {:>5.2}",
+                l.left().value,
+                page_h - l.top().value,
+                l.width().value,
+                l.height().value
+            )
+        });
+        let tight_s = tight.map_or("?".into(), |t| {
+            format!("{:>6.2}-{:>6.2}", t.left().value, t.right().value)
+        });
+        let origin_s = origin.map_or("?".into(), |(x, y)| {
+            format!("{:>6.2} {:>7.2}", x.value, page_h - y.value)
+        });
+        let gap_s = match gap {
+            Some((gl, gt)) => format!(
+                "{gl:>5.2} {} {:>5.2}",
+                gt.map_or("    ?".into(), |g| format!("{g:>5.2}")),
+                if size > 0.0 { gl / size } else { 0.0 }
+            ),
+            None => String::new(),
+        };
+        let mut extra = Vec::new();
+        if let Ok(a) = c.angle_degrees() {
+            if a.abs() > 0.01 {
+                extra.push(format!("angle={a:.1}"));
+            }
+        }
+        if c.is_hyphen().unwrap_or(false) {
+            extra.push("hyphen".into());
+        }
+        // pdfium-render 0.9.6 inverts FPDFText_HasUnicodeMapError (PDFium returns 1 when the
+        // char HAS a map error; the crate maps 1 to `false`). Every char of every corpus PDF
+        // came back `true`, so we negate here. Revisit when upgrading the crate (achado 002).
+        if !c.has_unicode_map_error().unwrap_or(true) {
+            extra.push("unicode-map-error".into());
+        }
+        println!(
+            "  {i:>6}  {ch:<8}  {}  {loose_s} | {tight_s} | {origin_s} | {size:>4.1} {:<22} | {gap_s}{}",
+            if generated { "G" } else { "." },
+            truncate(strip_subset(&c.font_name()), 22),
+            if extra.is_empty() {
+                String::new()
+            } else {
+                format!("  [{}]", extra.join(","))
+            },
+        );
+    }
+    if region.is_some() {
+        println!("     ({shown} chars in region)");
+    }
+}
+
+/// Drops the `ABCDEF+` subset prefix, which only adds noise in the per-char listing.
+fn strip_subset(name: &str) -> &str {
+    match name.split_once('+') {
+        Some((p, rest)) if p.len() == 6 && p.bytes().all(|b| b.is_ascii_uppercase()) => rest,
+        _ => name,
     }
 }
 
