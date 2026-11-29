@@ -1380,7 +1380,8 @@ fn image_text(dest: Option<&str>, alt: &str) -> String {
 /// 1. a region that overlaps the image horizontally and contains the centre's y: before
 ///    the first block of that region whose centre is below the image's centre;
 /// 2. otherwise, of the horizontally overlapping regions, the nearest one above (after
-///    its last block) or below (before its first block);
+///    the last block of the overlapping regions of its band) or below (before its first
+///    block);
 /// 3. otherwise by y alone: before the first block, in reading order, whose top is
 ///    below the centre.
 pub fn place_images(page: &Page, rects: &[Rect]) -> Vec<usize> {
@@ -1411,10 +1412,19 @@ pub fn place_images(page: &Page, rects: &[Rect]) -> Vec<usize> {
                     return bi + 1;
                 }
             }
+            // Above: after the whole band of the nearest region (an image wider than one
+            // column comes after every column it spans).
             let above = overlapping()
                 .filter(|(_, r)| r.rect.bottom < cy)
-                .filter_map(|(ri, r)| Some((cy - r.rect.bottom, last_of(ri)? + 1)))
-                .min_by(|a, b| a.0.total_cmp(&b.0));
+                .filter_map(|(ri, r)| Some((cy - r.rect.bottom, r.band, last_of(ri)?)))
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(d, band, last)| {
+                    let end = overlapping()
+                        .filter(|(_, r)| r.band == band && r.rect.bottom < cy)
+                        .filter_map(|(ri, _)| last_of(ri))
+                        .fold(last, usize::max);
+                    (d, end + 1)
+                });
             let below = overlapping()
                 .filter(|(_, r)| r.rect.top > cy)
                 .filter_map(|(ri, r)| Some((r.rect.top - cy, first_of(ri)?)))
@@ -1552,6 +1562,112 @@ mod tests {
 
     fn md(pages: &[Page], outline: &[OutlineEntry]) -> String {
         render(pages, outline, &opts(None, true)).markdown
+    }
+
+    /// A page with only geometry: regions and blocks (no text), for image placement.
+    fn geo_page(regions: &[(Rect, usize, usize)], blocks: &[(Rect, usize)]) -> Page {
+        Page {
+            number: 1,
+            width: 600.0,
+            height: 800.0,
+            regions: regions
+                .iter()
+                .map(|&(rect, band, column)| crate::layout::Region {
+                    rect,
+                    band,
+                    column,
+                    columns: 1,
+                })
+                .collect(),
+            blocks: blocks
+                .iter()
+                .map(|&(bbox, region)| Block {
+                    lines: Vec::new(),
+                    bbox,
+                    size: 10.0,
+                    style: R,
+                    region,
+                })
+                .collect(),
+            furniture: Vec::new(),
+            chars: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn images_are_placed_by_region_then_by_position() {
+        // Band 0: title. Band 1: two columns, the left one longer. Band 2: full width.
+        let page = geo_page(
+            &[
+                (Rect::new(50.0, 50.0, 550.0, 80.0), 0, 0),
+                (Rect::new(50.0, 100.0, 290.0, 600.0), 1, 0),
+                (Rect::new(310.0, 100.0, 550.0, 400.0), 1, 1),
+                (Rect::new(50.0, 650.0, 550.0, 750.0), 2, 0),
+            ],
+            &[
+                (Rect::new(50.0, 50.0, 550.0, 80.0), 0),
+                (Rect::new(50.0, 100.0, 290.0, 300.0), 1),
+                (Rect::new(50.0, 310.0, 290.0, 600.0), 1),
+                (Rect::new(310.0, 100.0, 550.0, 200.0), 2),
+                (Rect::new(310.0, 300.0, 550.0, 400.0), 2),
+                (Rect::new(50.0, 650.0, 550.0, 750.0), 3),
+            ],
+        );
+        let slots = place_images(
+            &page,
+            &[
+                // Inside the right column, between its two blocks.
+                Rect::new(320.0, 210.0, 540.0, 290.0),
+                // Right column, below its text (the left column goes on).
+                Rect::new(320.0, 420.0, 540.0, 580.0),
+                // Full width between the columns and the last band.
+                Rect::new(60.0, 605.0, 540.0, 645.0),
+                // Above everything, and below everything.
+                Rect::new(60.0, 5.0, 540.0, 45.0),
+                Rect::new(60.0, 760.0, 540.0, 790.0),
+            ],
+        );
+        assert_eq!(slots, vec![4, 5, 5, 0, 6]);
+        // No text at all: the end of the page.
+        assert_eq!(
+            place_images(&geo_page(&[], &[]), &[Rect::new(0.0, 0.0, 9.0, 9.0)]),
+            vec![0]
+        );
+    }
+
+    #[test]
+    fn images_are_emitted_in_place_and_keep_paragraphs_whole() {
+        let pages = doc(&[&[
+            ("Primeiro parágrafo que termina aqui.", 10.0, R, 0.0),
+            ("Segundo parágrafo.", 10.0, R, 100.0),
+        ]]);
+        let mut o = opts(None, false);
+        o.images = vec![Image {
+            page: 1,
+            rect: Rect::new(50.0, 70.0, 200.0, 130.0),
+            dest: Some("<a b/p001-01.png>".into()),
+            alt: "Um  *gráfico*".into(),
+        }];
+        o.images_dir = Some("a b/".into());
+        let out = render(&pages, &[], &o).markdown;
+        assert!(out.starts_with("<!-- pdfsift: source=x.pdf pages=1/1 images=a b/ -->\n"));
+        assert_eq!(
+            body(&out),
+            vec![
+                "Primeiro parágrafo que termina aqui.",
+                r"![Um \*gráfico\*](<a b/p001-01.png>)",
+                "Segundo parágrafo.",
+            ]
+        );
+        // --no-images: the alt text only, or nothing.
+        o.images[0].dest = None;
+        assert!(
+            render(&pages, &[], &o)
+                .markdown
+                .contains("\n\\[image: Um \\*gráfico\\*\\]\n")
+        );
+        o.images[0].alt.clear();
+        assert_eq!(body(&render(&pages, &[], &o).markdown).len(), 2);
     }
 
     /// The blocks of the output, without the metadata comment and page markers.
