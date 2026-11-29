@@ -19,7 +19,15 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 
 9c. ~~**`LINE_SPLIT_GAP` de 0.9 em resiste a colunas estreitas e justificadas?**~~ **Não**: o espaço entre colunas do LaTeX em A5 é ≈ 0,8 em (achado 004, validação posterior). As colunas precisam ser detectadas antes da formação de linhas. A margem é pequena: os espaços de prosa chegam a 0.60 e as colunas de tabela começam em 1.00. O `\columnsep` padrão do LaTeX é ≈ 1 em. (Achado 004.)
 
+9d. **Região da tabela:** como separar uma tabela sem bordas de um parágrafo vizinho? Aplicada aos dois juntos, a regra de faixas não acha nada e a tabela se perde. Candidatos: largura das linhas, passo vertical, vão vertical. (Achado 006.)
+
+9e. **Célula vazia ou continuação?** Uma linha sem tinta na 1ª coluna pode ser continuação da anterior ou ter a 1ª célula vazia; no LaTeX e no LibreOffice o passo vertical é igual. (Achado 006.)
+
+9f. **Colspan só pela geometria:** quando o texto mesclado cruza a fronteira, a faixa vazia some. Dá para inferir o span sem tags nem fios? (Achado 006.)
+
 ## Técnico
 10. **PDFium estático:** existe build estático confiável para todos os alvos (especialmente musl e Windows arm64)? Se não, qual é o plano B? (A ser respondido no spike.)
 11. **Tamanho do binário:** qual é o limite aceitável? (Estimativa: 10 a 20 MB.)
 12. ~~Corpus de testes~~: resolvido em [corpus.md](corpus.md).
+13. **Valores do tipo nome nas marcas** (`/Artifact <</Type /Pagination /Subtype /Header>>`): o PDFium não os expõe por nenhuma chamada. Ler o stream de conteúdo cru, ou abrir issue no PDFium? (Achado 007.)
+14. **ActualText em PDFs de terceiros:** cobrindo vários objetos, vazio, ou dentro de form XObjects? O corpus atual não tem nenhum caso. (Achado 007.)

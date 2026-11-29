@@ -17,6 +17,8 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [x] Primeira análise: [achado 001](achados/001-kitchen-sink.md) (o mesmo documento em 4 produtores)
 - [x] `dump --chars --region`: nível de caractere de uma região ([achado 002](achados/002-caracteres-e-tabela.md))
 - [ ] Abrir issue/PR no `pdfium-render`: `has_unicode_map_error()` invertido, iterador de chars que para no primeiro erro, `structure_tree()` sem travessia
+- [ ] Relatar ao PDFium: `FPDFPageObjMark_GetParamStringValue` decodifica bytes crus como UTF-8 (achado 007; contorno: `GetParamBlobValue`)
+- [ ] Relatar ao pandoc: o writer ODT não escreve células cobertas e erra o alinhamento após rowspan (achado 006)
 - [ ] Verificar o link estático do PDFium nos alvos principais
 - [ ] Corpus inicial: ~10 PDFs gerados por nós a partir de fontes conhecidas, mais ~10 de terceiros com licença clara, com o manifesto ([corpus.md](corpus.md))
 - [ ] Analisar os dumps juntos e **revisar as heurísticas da arquitetura com base no que aparecer**
@@ -28,7 +30,9 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [ ] Ordem de leitura com detecção de colunas: faixas verticais vazias, detectadas **antes** da formação de linhas (achados 003 e 004)
 - [x] Corpus com duas colunas, hifenização e ligaduras, mais saída LibreOffice com tags ([achado 003](achados/003-colunas-hifenizacao-ligaduras.md))
 - [ ] Tratar U+0002/U+00AD como especiais e normalizar U+FB00–FB06 na extração
-- [ ] `dump`: mostrar o ActualText de marked content (necessário para os sinais de hífen do Typst e do LibreOffice com tags)
+- [x] `dump --marks`: marcas de marked content e ActualText ([achado 007](achados/007-actualtext.md))
+- [ ] Extração: guardar por caractere o objeto de origem e suas marcas, e por página o mapa MCID → ActualText (sinais de hífen do achado 007)
+- [ ] Ler `/Artifact /Pagination /Header|/Footer` (o PDFium não expõe valores do tipo nome; achado 007) como sinal de cabeçalho/rodapé
 - [ ] Remoção de cabeçalhos, rodapés e números de página
 - [ ] Títulos (outline → tags → tipografia) com níveis
 - [ ] Parágrafos, hifenização (regra do achado 003, função pura após a ordem de leitura), fusão entre páginas e colunas
@@ -51,7 +55,11 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [ ] Tabelas com bordas (grade vetorial)
 - [ ] Tabelas sem bordas: colunas por "faixas x vazias em todas as linhas do bloco" (regra proposta no [achado 002](achados/002-caracteres-e-tabela.md)), de forma conservadora
 - [ ] Medir falsos positivos da detecção de colunas no corpus inteiro (parágrafos justificados, páginas sem tabela)
-- [ ] Corpus: tabela difícil (células vazias, mescladas, centralizadas; só 2 colunas)
+- [x] Corpus: tabela difícil ([achado 006](achados/006-tabelas-dificeis.md))
+- [ ] Colunas de tabela com alinhamento testado por coluna (esquerda/direita/centro), exigindo ≥ 3 linhas lógicas e rejeitando alinhamento só nas margens do bloco (achado 006)
+- [ ] Linhas lógicas da tabela por sobreposição vertical das células (rowspan e células centradas na vertical)
+- [ ] Ler `/ColSpan`, `/RowSpan` e `/Scope` das tags e reconstruir a grade com células vazias
+- [ ] Usar os segmentos de fio (Chrome) como fronteiras exatas de coluna e de span
 - [ ] Fallback em HTML para células mescladas
 
 ## Fase 6: interface para agentes
