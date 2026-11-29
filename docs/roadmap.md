@@ -51,6 +51,10 @@ Cada versão tem um tema e é publicada quando todos os itens estão feitos e ve
 - [ ] Primeira publicação por trusted publishing (npm e crates.io); depois apagar `NPM_TOKEN` e o token local do crates.io
 - [ ] Marcador de nota colado ao texto no Typst (`1Notas`), sem implementar notas ainda: separar a chamada
 
+Microtarefas (agentes em paralelo):
+- [ ] **0.1.1-a** (`agent/nota-sobrescrito`): chamada de nota sobrescrita como dígitos sobrescritos Unicode (`frase.¹`) e início da nota separado (`¹ Notas…`); validação no corpus inteiro
+- [ ] **0.1.1-b** (coordenador): versão 0.1.1 no `Cargo.toml`/`pyproject.toml`, `CHANGELOG.md`, release por trusted publishing, conferir os canais, apagar os tokens antigos
+
 ### 0.2.0: imagens
 - [ ] Extração nativa (JPEG sem recodificar, resto em PNG), deduplicação, filtro de decorativas
 - [ ] Caminhos e diretórios conforme a [decisão 0004](decisoes/0004-imagens-caminhos.md) (`--assets`, `--no-images`)
