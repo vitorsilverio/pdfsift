@@ -14,13 +14,13 @@
 - [x] Gravação temporária atrás de `AssetSink` (`TempAssets`, caminhos da ADR 0004).
 - [x] Testes de integração com PDFs sintéticos; corpus inteiro sem falso alarme.
 - [ ] Trocar `TempAssets` pelo módulo `assets.rs` (0.2.0-c) no merge.
-- [ ] Validar num scan real (o corpus `images/` com página escaneada está sendo criado em paralelo).
+- [x] Validar num scan real: documento `images/` (achado 014), seção "Scans reais" (0.2.0-e).
 
 ## Resumo
 
 | Tipo de página | Regra | Saída |
 |---|---|---|
-| `Text` | cobertura de imagens < 0,85 | normal; página vazia vira `<!-- pdfsift: page N has no text -->`, sem aviso |
+| `Text` | cobertura de imagens < 0,85 da folha **e** da mancha (área útil) | normal; página vazia vira `<!-- pdfsift: page N has no text -->`, sem aviso |
 | `Scanned` | cobertura ≥ 0,85, nenhum caractere não branco | comentário + `![page N (scanned)](caminho)` + aviso no stderr |
 | `ScannedWithOcr` | cobertura ≥ 0,85, todo texto em modo de renderização invisível | o texto OCR vira texto normal, precedido de `<!-- pdfsift: page N is a scan; its text comes from an OCR layer -->` e um aviso; sem imagem |
 | `Mixed` | cobertura ≥ 0,85 e texto visível | tratado como texto; **se todo texto visível foi mobília** (nenhum bloco de corpo), tratado como `Scanned` |
@@ -115,4 +115,47 @@ Se a renderização ou a gravação falhar: `warning: cannot render scanned page
 
 1. No merge com 0.2.0-c: implementar `AssetSink` sobre `assets.rs` (respeitando `--assets` e `--no-images`; com `--no-images`, `ScanNote::Scanned { image: None }`), apagar `TempAssets`, e trocar `scanned::png` pelo codificador do módulo de imagens se ele trouxer um.
 2. Para scans de uma única imagem JPEG, considerar copiar o JPEG (com a cobertura ~1,0 ele é a página) em vez de renderizar.
-3. Validar com o PDF escaneado de `tests/corpus/generated/images/` assim que existir.
+3. ~~Validar com o PDF escaneado de `tests/corpus/generated/images/`~~: feito, seção "Scans reais".
+
+## Scans reais: documento `images` (0.2.0-e)
+
+Microtarefa 0.2.0-e, 2026-11-29, branch `agent/scans-reais`. Fonte: `tests/corpus/generated/images/out/*.pdf` (5 produtores, achado 014) mais os 18 PDFs anteriores. Medido com um gancho temporário em `convert::scan_notes` (removido).
+
+### 6. O LibreOffice põe o scan só na mancha
+
+**Observado:** LaTeX, Typst e Chrome desenham a p. 4 do tamanho da folha (cobertura 1,000) e são `Scanned` com a regra antiga. O LibreOffice (com e sem tags) desenha a imagem 458 × 648 pt dentro das margens: **0,592** da folha, abaixo de 0,85, e a página saía `<!-- pdfsift: page 4 has no text -->`. O único texto visível é o número de página "4", que a mobília já tira (`page-number`), então a página não tem bloco de corpo.
+
+**Regra:** a cobertura também é medida contra a **mancha** do documento, o retângulo envolvente dos blocos de corpo (mobília fora) de **todas as outras páginas** (`scanned::content_area`). `classify` usa `max(cobertura da folha, cobertura da mancha) ≥ MIN_COVERAGE` (0,85, o mesmo limiar). A mancha só vale se tiver pelo menos `MIN_CONTENT_AREA` = 0,4 da folha (medido: 0,489 a 0,830), para que um documento cujas outras páginas têm um bloco curto não faça de qualquer imagem um "scan". Sem outras páginas com texto (documento de uma página, ou todo escaneado) vale só a folha, como antes. O resto não mudou: texto visível com bloco de corpo continua `Mixed` → texto; `Mixed` só com mobília → `Scanned`.
+
+A mancha vem das outras páginas porque a página em questão, sendo scan, não tem corpo. Foi preferida a "uma imagem grande e nenhum texto de corpo" porque não precisa de um segundo limiar sobre a folha: a foto e o gráfico das p. 1–3 têm cobertura da mancha baixa (≤ 0,186) e um limiar sobre a folha teria de ficar entre 0,177 e 0,592 sem nenhuma medida no meio.
+
+### Tabela 2: cobertura da folha e da mancha
+
+`mancha` = área da mancha ÷ área da folha; `cob. mancha` = área da união das imagens dentro da mancha ÷ área da mancha.
+
+| PDF | página | cob. folha | mancha | cob. mancha | visíveis | invisíveis | blocos de corpo | resultado |
+|---|---|---|---|---|---|---|---|---|
+| images chrome | 1–3 | ≤ 0,079 | 0,638–0,673 | ≤ 0,118 | ≥ 745 | 0 | ≥ 9 | `Text` |
+| images chrome | 4 | 1,000 | 0,674 | 1,000 | 0 | 0 | 0 | `Scanned` |
+| images libreoffice (e -tagged, idênticos) | 1–3 | ≤ 0,112 | 0,561–0,603 | ≤ 0,186 | ≥ 640 | 0 | ≥ 9 | `Text` |
+| images libreoffice (e -tagged) | 4 | **0,592** | 0,603 | **0,972** | 1 ("4", mobília) | 0 | 0 | `Mixed` sem corpo → `Scanned` (antes: `Text`, "has no text") |
+| images pandoc-lualatex | 1–3 | ≤ 0,112 | 0,627–0,640 | ≤ 0,179 | ≥ 469 | 0 | ≥ 11 | `Text` |
+| images pandoc-lualatex | 4 | 1,000 | 0,640 | 1,000 | 0 | 0 | 0 | `Scanned` |
+| images pandoc-lualatex | 5 | 1,000 | 0,637 | 1,000 | 0 | 794 | 4 | `ScannedWithOcr` |
+| images pandoc-typst | 1–3 | ≤ 0,094 | 0,541–0,547 | ≤ 0,174 | ≥ 451 | 0 | ≥ 11 | `Text` |
+| images pandoc-typst | 4 | 1,000 | 0,547 | 1,000 | 0 | 0 | 0 | `Scanned` |
+| kitchen-sink (4 produtores) | todas | ≤ 0,095 | 0,506–0,645 | ≤ 0,159 (LibreOffice p. 3) | ≥ 179 | 0 | ≥ 2 | `Text` |
+| hard-tables, two-columns (10 PDFs) | todas | 0 | 0,489–0,694 | 0 | ≥ 26 | 0 | ≥ 1 | `Text` |
+| arxiv (3 PDFs) | todas | ≤ 0,088 | 0,642–0,697 | ≤ 0,135 | ≥ 1754 | 0 | ≥ 11 | `Text` |
+| usgs fs20243057 | 1 | 0,164 | 0,830 | **0,198** | 3278 | 0 | 26 | `Text` |
+| usgs fs20243057 | 2 | **0,177** | 0,770 | 0,181 | 3762 | 0 | 39 | `Text` |
+
+Folga: fora de scan, a maior cobertura da mancha é 0,198 (USGS p. 1, foto e mapa); o scan do LibreOffice cobre 0,972. Resultado: 6/6 páginas escaneadas detectadas (5 × p. 4 + LaTeX p. 5 com OCR), zero falso alarme nas outras 81 páginas (66 antigas + 15 do `images`).
+
+Testes: `real_scans_in_the_images_document` (p. 4 com `![page 4 (scanned)](…p004-page.png)` e o aviso nos 5 produtores, p. 5 OCR só no LaTeX, nenhuma outra página marcada); `no_false_alarm_on_the_corpus` continua pulando o `images`. Unitários: `scan_inside_the_margins_covers_the_type_area`, `photo_in_the_type_area_is_text`, `a_tiny_type_area_is_not_trusted`, `content_area_skips_the_page_itself`.
+
+### Limitações
+
+- Uma página só com uma figura do tamanho da mancha, sem legenda nem texto de corpo (só o número de página), passa a ser `Scanned`. Antes isso já acontecia com figura do tamanho da folha. Sem pixels não dá para separar uma da outra; nenhum caso no corpus.
+- A mancha é um retângulo envolvente: uma única página com texto fora das margens comuns (tabela larga, nota marginal) a alarga, o que só torna a regra mais conservadora.
+- Scans reais de scanner (faixas, form XObject, margens irregulares, páginas tortas) continuam sem amostra; o scan do corpus é uma rasterização limpa do `pdftoppm`.
