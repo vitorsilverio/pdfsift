@@ -16,7 +16,7 @@ Cada figura tem uma legenda e um texto alternativo diferentes. A legenda é vis�
 
 Fotografias costumam chegar ao PDF com o filtro DCTDecode, ou seja, o próprio arquivo JPEG é copiado para dentro do documento. Nesse caso, o extrator pode gravar os bytes do fluxo diretamente num arquivo `.jpg`, sem decodificar nem recomprimir a imagem.
 
-![Pôr do sol sintético sobre colinas, gerado por script](foto.jpg){fig-alt="Paisagem com céu azul que fica alaranjado perto do horizonte, um sol difuso à direita e duas camadas de colinas verdes" width=60%}
+![Pôr do sol sintético sobre colinas, gerado por script](foto.jpg){alt="Paisagem com céu azul que fica alaranjado perto do horizonte, um sol difuso à direita e duas camadas de colinas verdes" width=60%}
 
 A imagem acima tem ruído de propósito, como uma fotografia de verdade, para que a compressão JPEG não fique pequena demais e para que uma recompressão com perdas seja fácil de perceber numa comparação de bytes.
 
@@ -26,7 +26,7 @@ A imagem acima tem ruído de propósito, como uma fotografia de verdade, para qu
 
 Uma imagem PNG com canal alfa não pode ser guardada como um único objeto de imagem. O PDF separa as cores e a transparência em duas imagens: a principal e uma máscara suave, a SMask, em tons de cinza. Para reconstruir o PNG original, o extrator precisa juntar as duas.
 
-![Selo circular com centro vazado e anel semitransparente](selo.png){fig-alt="Disco avermelhado com um furo transparente no centro e um anel translúcido perto da borda" width=30%}
+![Selo circular com centro vazado e anel semitransparente](selo.png){alt="Disco avermelhado com um furo transparente no centro e um anel translúcido perto da borda" width=30%}
 
 O selo tem três níveis de transparência: o furo central é totalmente transparente, o anel perto da borda deixa passar metade do fundo, e a borda externa é suavizada.
 
@@ -36,7 +36,7 @@ O selo tem três níveis de transparência: o furo central é totalmente transpa
 
 Gráficos de barras feitos em programas de planilha ou de desenho costumam chegar ao PDF como desenho vetorial: retângulos preenchidos, linhas dos eixos e rótulos de texto comuns. Não há nenhum objeto de imagem. O extrator precisa perceber que um aglomerado de caminhos com textos curtos ao redor é uma figura, e não parágrafos soltos.
 
-![Desempenho fictício de quatro produtores de PDF](grafico){fig-alt="Gráfico de barras: LaTeX 42, Typst 35, LibreOffice 27 e Chrome 19 páginas por segundo" width=70%}
+![Desempenho fictício de quatro produtores de PDF](grafico){alt="Gráfico de barras: LaTeX 42, Typst 35, LibreOffice 27 e Chrome 19 páginas por segundo" width=70%}
 
 Os números do gráfico são inventados. O que importa é que os rótulos dos eixos, os valores sobre as barras e os nomes dos produtores sejam texto de verdade, que o extrator vai encontrar no meio do desenho.
 
