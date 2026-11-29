@@ -4,5 +4,8 @@
 # Local PDFs not cleared for redistribution
 /corpus-private/
 
+# Large datasets downloaded on demand (see docs/corpus.md)
+/corpus-cache/
+
 # Generated output
 *_assets/

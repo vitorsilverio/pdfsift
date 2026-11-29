@@ -169,7 +169,7 @@ O mesmo modelo alimenta a saída Markdown e a JSON.
 
 ## Testes e qualidade
 
-- **Corpus de PDFs** em `tests/corpus/`, apenas com licença permissiva ou domínio público: artigos (arXiv com licença CC), documentos governamentais, manuais, PDFs gerados por LaTeX, Word, Google Docs, LibreOffice, navegadores e scanners.
+- **Corpus de PDFs:** ver [corpus.md](corpus.md). Inclui PDFs gerados por nós a partir de fontes conhecidas (o gabarito vem de graça), terceiros com licença clara e grandes datasets anotados (DocLayNet) baixados sob demanda.
 - **Snapshots** (`insta`): a saída Markdown de cada PDF é versionada, e qualquer mudança aparece no diff da revisão.
 - **Métricas** num subconjunto anotado à mão: precisão e recall de títulos (com nível), listas e tabelas.
 - **Robustez:** PDFs corrompidos ou maliciosos não podem causar pânico nem travar. Fuzzing com `cargo-fuzz` mais adiante.

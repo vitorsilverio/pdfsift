@@ -18,4 +18,4 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 ## Técnico
 10. **PDFium estático:** existe build estático confiável para todos os alvos (especialmente musl e Windows arm64)? Se não, qual é o plano B? (A ser respondido no spike.)
 11. **Tamanho do binário:** qual é o limite aceitável? (Estimativa: 10 a 20 MB.)
-12. **Corpus de testes:** de onde tirar PDFs variados com licença que permita versionar no repositório?
+12. ~~Corpus de testes~~: resolvido em [corpus.md](corpus.md).

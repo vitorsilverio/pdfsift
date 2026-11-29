@@ -5,15 +5,17 @@ Cada fase termina com algo verificável. A ordem prioriza **aprender com PDFs re
 ## Fase 0: fundação
 - [x] Escolher o nome ([decisão 0001](decisoes/0001-nome.md))
 - [x] Documentar visão, uso, arquitetura, distribuição e adoção
-- [ ] Criar o repositório no GitHub
-- [ ] Reservar o nome: crates.io, npm (`pdfsift` + organização `@pdfsift`) e PyPI
-- [ ] Decidir a licença ([decisão 0003](decisoes/0003-licenca.md))
+- [x] Criar o repositório no GitHub
+- [x] Decidir a licença: MIT OR Apache-2.0 ([decisão 0003](decisoes/0003-licenca.md))
+- [x] Definir a estratégia de corpus de testes ([corpus.md](corpus.md))
+
+O nome **não** é reservado agora: ele só será publicado nos registros junto com o primeiro alfa funcional (fim da fase 2), para não deixar pacotes vazios caso o projeto pare. O risco aceito é alguém registrar `pdfsift` antes.
 
 ## Fase 1: spike, olhar os dados
 - [ ] Projeto Cargo com `pdfium-render`
 - [ ] Comando de depuração `pdfsift dump`: lista cada linha com fonte, tamanho, peso, bbox e render mode; imagens com bbox e filtro; caminhos vetoriais
 - [ ] Verificar o link estático do PDFium nos alvos principais
-- [ ] Montar o corpus inicial (10 a 20 PDFs variados, com licença ok)
+- [ ] Corpus inicial: ~10 PDFs gerados por nós a partir de fontes conhecidas, mais ~10 de terceiros com licença clara, com o manifesto ([corpus.md](corpus.md))
 - [ ] Analisar os dumps juntos e **revisar as heurísticas da arquitetura com base no que aparecer**
 
 ## Fase 2: texto estruturado (MVP)
@@ -25,6 +27,7 @@ Cada fase termina com algo verificável. A ordem prioriza **aprender com PDFs re
 - [ ] Ênfase inline e links
 - [ ] Marcadores de página; `--pages`
 - [ ] Testes de snapshot no corpus
+- [ ] **Alfa 0.1.0:** publicar no crates.io, no npm e no PyPI (reservando o nome)
 
 ## Fase 3: imagens
 - [ ] Extração nativa (JPEG direto, resto em PNG), deduplicação, filtro de decorativas
