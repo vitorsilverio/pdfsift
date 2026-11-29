@@ -1,20 +1,63 @@
 mod blocks;
+mod convert;
 mod dump;
 mod engine;
 mod layout;
+mod markdown;
 mod tags;
 
 use std::path::PathBuf;
 
-use anyhow::Result;
-use clap::{Parser, Subcommand};
+use anyhow::{Result, bail};
+use clap::{Parser, Subcommand, ValueEnum};
 
 /// PDF to structured Markdown for LLM agents.
+///
+/// Examples:
+///   pdfsift paper.pdf > paper.md
+///   pdfsift report.pdf -o report.md
+///   pdfsift book.pdf --pages 10-12 | head -50
+///   pdfsift book.pdf --no-page-markers
+///
+/// Running headers, footers and page numbers are removed, columns are read in order,
+/// line-end hyphens are undone, and headings come from the outline, the tags or the
+/// typography. `<!-- page: N -->` comments mark page starts. Warnings go to stderr.
+/// Exit codes: 0 success (maybe with warnings), 1 error, 2 invalid usage.
 #[derive(Parser)]
-#[command(version, about)]
+#[command(
+    version,
+    about,
+    verbatim_doc_comment,
+    args_conflicts_with_subcommands = true
+)]
 struct Cli {
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
+    /// PDF file to convert to Markdown.
+    file: Option<PathBuf>,
+    /// Write the Markdown to this file instead of stdout.
+    #[arg(short, long)]
+    output: Option<PathBuf>,
+    /// Pages to convert, 1-based (e.g. "3", "2-4", "1,5-7"). Default: all.
+    #[arg(long)]
+    pages: Option<String>,
+    /// Do not emit the `<!-- page: N -->` comments.
+    #[arg(long)]
+    no_page_markers: bool,
+    /// Suppress warnings on stderr.
+    #[arg(short, long)]
+    quiet: bool,
+    /// Debug: force the heading source (validation of each source on the corpus).
+    #[arg(long, value_enum, default_value_t = Headings::Auto, hide = true)]
+    heading_source: Headings,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Headings {
+    Auto,
+    Outline,
+    Tags,
+    Typography,
 }
 
 #[derive(Subcommand)]
@@ -62,7 +105,25 @@ enum Command {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
-        Command::Dump {
+        None => {
+            let Some(file) = cli.file else {
+                bail!("no input file: run `pdfsift <file.pdf>` (see `pdfsift --help`)");
+            };
+            let opts = convert::Options {
+                pages: dump::parse_pages(cli.pages.as_deref())?,
+                output: cli.output,
+                page_markers: !cli.no_page_markers,
+                quiet: cli.quiet,
+                heading_source: match cli.heading_source {
+                    Headings::Auto => markdown::HeadingSource::Auto,
+                    Headings::Outline => markdown::HeadingSource::Outline,
+                    Headings::Tags => markdown::HeadingSource::Tags,
+                    Headings::Typography => markdown::HeadingSource::Typography,
+                },
+            };
+            convert::run(&file, &opts)
+        }
+        Some(Command::Dump {
             file,
             pages,
             paths,
@@ -70,7 +131,7 @@ fn main() -> Result<()> {
             chars,
             region,
             marks,
-        } => {
+        }) => {
             let opts = dump::Options {
                 pages: dump::parse_pages(pages.as_deref())?,
                 paths,
@@ -81,12 +142,12 @@ fn main() -> Result<()> {
             };
             dump::run(&file, &opts)
         }
-        Command::Blocks {
+        Some(Command::Blocks {
             file,
             pages,
             words,
             chars,
-        } => {
+        }) => {
             let opts = blocks::Options {
                 pages: dump::parse_pages(pages.as_deref())?,
                 words,

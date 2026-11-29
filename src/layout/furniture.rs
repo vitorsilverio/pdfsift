@@ -475,6 +475,7 @@ mod tests {
             style: Style::default(),
             glued: false,
             len: text.chars().count(),
+            chars: 0..0,
             figure: None,
         }
     }

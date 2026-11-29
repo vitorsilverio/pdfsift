@@ -172,6 +172,8 @@ pub struct PageSignals {
     /// MCID -> ActualText of the structure element that owns it (or of its nearest
     /// ancestor with one). LibreOffice tagged: 99 `Span`s with U+00AD (achado 007, finding 4).
     struct_actual: BTreeMap<i32, String>,
+    /// MCID -> level of the nearest `H1`..`H6` ancestor element.
+    struct_heading: BTreeMap<i32, u8>,
     /// Top-level object index of the form XObject each raw char is drawn in (None
     /// outside forms).
     char_form: Vec<Option<u32>>,
@@ -206,10 +208,15 @@ impl PageSignals {
         for e in tree {
             collect_struct_actual(e, None, &mut struct_actual, 0);
         }
+        let mut struct_heading = BTreeMap::new();
+        for e in tree {
+            collect_struct_heading(e, None, &mut struct_heading, 0);
+        }
         PageSignals {
             char_obj,
             objects,
             struct_actual,
+            struct_heading,
             char_form,
         }
     }
@@ -247,6 +254,7 @@ impl PageSignals {
             mcid: obj.mcid,
             actual_text: obj.actual_text.clone(),
             struct_actual_text: obj.mcid.and_then(|m| self.struct_actual.get(&m).cloned()),
+            struct_heading: obj.mcid.and_then(|m| self.struct_heading.get(&m).copied()),
             artifact: obj.artifact.clone(),
             hidden_text_before,
             figure: None,
@@ -333,6 +341,32 @@ fn collect_struct_actual(
     if depth < MAX_DEPTH {
         for c in &e.children {
             collect_struct_actual(c, at, out, depth + 1);
+        }
+    }
+}
+
+/// MCID -> heading level of the nearest `H1`..`H6` element at or above it. Only the
+/// standard names are read (no RoleMap): a custom role is simply not a heading.
+fn collect_struct_heading(
+    e: &Elem,
+    inherited: Option<u8>,
+    out: &mut BTreeMap<i32, u8>,
+    depth: usize,
+) {
+    let own = e
+        .kind
+        .strip_prefix('H')
+        .and_then(|n| n.parse::<u8>().ok())
+        .filter(|n| (1..=6).contains(n));
+    let level = own.or(inherited);
+    if let Some(l) = level {
+        for m in &e.mcids {
+            out.entry(*m).or_insert(l);
+        }
+    }
+    if depth < MAX_DEPTH {
+        for c in &e.children {
+            collect_struct_heading(c, level, out, depth + 1);
         }
     }
 }
