@@ -96,7 +96,7 @@ When you change a tolerance: rerun `cargo test` (the corpus integration tests ch
 - Furniture: only one row per edge is examined (a two-line header keeps its inner line); running heads that change per page without a page number in the same row are kept; furniture on a minority of pages is kept; marks (`/Artifact /Pagination`) are not read yet (finding 008).
 - Paragraphs that continue across a column or page boundary are two blocks. Join them after stage 5, together with de-hyphenation (finding 003).
 - Not validated: unequal column widths, sidebars narrower than 10 em (they are rejected, so text interleaves), real 3-column pages, real two-column papers (arXiv). A long list whose marker sits ≥ 0.7 em from its text, covering half a column, would cancel the page gutter.
-- Typst footnote markers have body size and baseline, so geometry cannot detect them (`frase.1`). Use the `Note` tag from the structure tree.
+- Typst footnote markers have body size and baseline, but their **ink** is raised: `Char::ink` (PDFium tight bounds) sits ≥ 0.25 em above the baseline with height ≤ 0.5 em (digits are normally 0.62–0.70 em tall). `markdown::mark_superscripts` uses this plus the size/raise rule for other producers, and emits Unicode superscript digits (0.1.1-a, finding 011).
 - Bullet paths and rules inside form XObjects are not scanned. Figures drawn without a form XObject still shape gutters (finding 012).
 - Rotation and CropBox offsets are not handled.
 - `blocks` panics on a broken pipe (known issue).

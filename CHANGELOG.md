@@ -4,9 +4,14 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-29
+
+### Fixed
+- Footnote call marks and other superscript digits come out as Unicode superscripts (`frase.¹`, `¹ Notas…`, `10⁻³`) instead of being glued to the text (`frase.1`, `1Notas`). Typst marks are detected by their raised ink.
+
 ### Changed
 - npm package is published as `@vitorsilverio/pdfsift`: the registry rejects the unscoped name as too similar to `pdfkit`. The installed command is still `pdfsift`.
-- README and `llms.txt` list the published channels; the 0.1.0 README on crates.io, PyPI and npm still says "not released yet".
+- README and `llms.txt` list the published channels (the 0.1.0 README on crates.io, PyPI and npm still said "not released yet").
 - Releases publish to npm and crates.io through trusted publishing (no stored tokens).
 
 ## [0.1.0] - 2026-11-29
@@ -26,5 +31,6 @@ First alpha.
 - Debug commands `dump` (objects, marks, ActualText, structure tree, characters) and `blocks` (layout regions and blocks).
 - Prebuilt binaries for Linux, macOS and Windows (x86_64 and arm64) with PDFium bundled, on GitHub Releases, PyPI, npm and Homebrew; source on crates.io.
 
-[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/vitorsilverio/pdfsift/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/vitorsilverio/pdfsift/releases/tag/v0.1.0

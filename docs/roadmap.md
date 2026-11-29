@@ -49,10 +49,10 @@ Cada versão tem um tema e é publicada quando todos os itens estão feitos e ve
 ### 0.1.1: correção
 - [ ] README certo nas páginas do crates.io, PyPI e npm (o da 0.1.0 diz "not released yet")
 - [ ] Primeira publicação por trusted publishing (npm e crates.io); depois apagar `NPM_TOKEN` e o token local do crates.io
-- [ ] Marcador de nota colado ao texto no Typst (`1Notas`), sem implementar notas ainda: separar a chamada
+- [x] Marcador de nota colado ao texto no Typst (`1Notas`), sem implementar notas ainda: separar a chamada
 
 Microtarefas (agentes em paralelo):
-- [ ] **0.1.1-a** (`agent/nota-sobrescrito`): chamada de nota sobrescrita como dígitos sobrescritos Unicode (`frase.¹`) e início da nota separado (`¹ Notas…`); validação no corpus inteiro
+- [x] **0.1.1-a** (`agent/nota-sobrescrito`): chamada de nota sobrescrita como dígitos sobrescritos Unicode (`frase.¹`) e início da nota separado (`¹ Notas…`); validação no corpus inteiro
 - [ ] **0.1.1-b** (coordenador): versão 0.1.1 no `Cargo.toml`/`pyproject.toml`, `CHANGELOG.md`, release por trusted publishing, conferir os canais, apagar os tokens antigos
 
 ### 0.2.0: imagens
