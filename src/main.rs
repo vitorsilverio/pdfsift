@@ -16,6 +16,7 @@ mod dump;
 mod engine;
 mod layout;
 mod markdown;
+mod scanned;
 mod tags;
 
 use std::path::PathBuf;

@@ -2,15 +2,15 @@
 //! outline, run the layout pipeline) and the output. The Markdown itself is built by
 //! the pure [`crate::markdown::render`].
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use pdfium_render::prelude::*;
 
-use crate::markdown::{self, HeadingSource, OutlineEntry};
-use crate::{engine, layout, tags};
+use crate::markdown::{self, HeadingSource, OutlineEntry, ScanNote};
+use crate::{engine, layout, scanned, tags};
 
 pub struct Options {
     /// 0-based page indices; None = all.
@@ -57,6 +57,46 @@ fn outline(doc: &PdfDocument) -> Vec<OutlineEntry> {
     out
 }
 
+/// Classifies the selected pages (achado 017) and renders the scanned ones through
+/// `sink`. A page whose only visible text is page furniture (a stamped page number on a
+/// scan: [`scanned::PageKind::Mixed`] with no body block) is a scan too.
+fn scan_notes(
+    doc: &PdfDocument,
+    pages: &[layout::Page],
+    selected: Option<&BTreeSet<usize>>,
+    sink: &mut dyn scanned::AssetSink,
+) -> (BTreeMap<usize, ScanNote>, Vec<String>) {
+    use scanned::PageKind;
+    let mut notes = BTreeMap::new();
+    let mut warnings = Vec::new();
+    for (page, p) in doc.pages().iter().zip(pages) {
+        if selected.is_some_and(|s| !s.contains(&p.number)) {
+            continue;
+        }
+        let facts =
+            scanned::PageFacts::new(p.width, p.height, scanned::page_images(&page), &p.chars);
+        let note = match scanned::classify(&facts) {
+            PageKind::Scanned => None,
+            PageKind::Mixed if p.blocks.is_empty() => None,
+            PageKind::ScannedWithOcr => Some(ScanNote::OcrLayer),
+            PageKind::Text | PageKind::Mixed => Some(ScanNote::NotScanned),
+        };
+        let note = note.unwrap_or_else(|| {
+            let image = scanned::render_page_png(&page)
+                .and_then(|png| sink.write(&scanned::page_image_name(p.number), &png));
+            match image {
+                Ok(link) => ScanNote::Scanned { image: Some(link) },
+                Err(e) => {
+                    warnings.push(format!("cannot render scanned page {}: {e:#}", p.number));
+                    ScanNote::Scanned { image: None }
+                }
+            }
+        });
+        notes.insert(p.number, note);
+    }
+    (notes, warnings)
+}
+
 pub fn run(file: &Path, opts: &Options) -> Result<()> {
     let pdfium = engine::load()?;
     let doc = pdfium.load_pdf_from_file(file, None).with_context(|| {
@@ -73,6 +113,8 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
             .map(|i| i + 1)
             .collect()
     });
+    let mut sink = scanned::TempAssets::new(file, opts.output.as_deref());
+    let (scans, mut warnings) = scan_notes(&doc, &pages, selected.as_ref(), &mut sink);
     let mopts = markdown::Options {
         source_name: file
             .file_name()
@@ -81,10 +123,12 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         pages: selected,
         page_markers: opts.page_markers,
         heading_source: opts.heading_source,
+        scans,
     };
     let out = markdown::render(&pages, &outline(&doc), &mopts);
+    warnings.extend(out.warnings);
     if !opts.quiet {
-        for w in &out.warnings {
+        for w in &warnings {
             eprintln!("warning: {w}");
         }
     }
