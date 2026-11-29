@@ -61,6 +61,16 @@ pdfsift mcp                     # run as an MCP server
 
 Design docs are in Portuguese for now; user-facing docs will be in English.
 
+## Development
+
+```sh
+scripts/fetch-pdfium.sh            # downloads PDFium into .pdfium/ (needs gh)
+cargo run -- dump file.pdf         # inspect what the PDF engine sees
+scripts/gen-corpus.sh              # regenerate test PDFs (pandoc, lualatex, typst, LibreOffice, Chrome)
+```
+
+PDFium is loaded at runtime from `PDFSIFT_PDFIUM`, next to the executable, from `.pdfium/<platform>/`, or from the system library path.
+
 ## License
 
 Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option.

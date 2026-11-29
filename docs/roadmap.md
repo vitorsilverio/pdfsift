@@ -12,8 +12,10 @@ Cada fase termina com algo verificável. A ordem prioriza **aprender com PDFs re
 O nome **não** é reservado agora: ele só será publicado nos registros junto com o primeiro alfa funcional (fim da fase 2), para não deixar pacotes vazios caso o projeto pare. O risco aceito é alguém registrar `pdfsift` antes.
 
 ## Fase 1: spike, olhar os dados
-- [ ] Projeto Cargo com `pdfium-render`
-- [ ] Comando de depuração `pdfsift dump`: lista cada linha com fonte, tamanho, peso, bbox e render mode; imagens com bbox e filtro; caminhos vetoriais
+- [x] Projeto Cargo com `pdfium-render`
+- [x] Comando de depuração `pdfsift dump`: objetos de texto com fonte, tamanho, peso, bbox e render mode; imagens com bbox e filtro; caminhos; links; outline; árvore de tags com MCIDs
+- [x] Primeira análise: [achado 001](achados/001-kitchen-sink.md) (o mesmo documento em 4 produtores)
+- [ ] `dump --chars`: nível de caractere de uma região
 - [ ] Verificar o link estático do PDFium nos alvos principais
 - [ ] Corpus inicial: ~10 PDFs gerados por nós a partir de fontes conhecidas, mais ~10 de terceiros com licença clara, com o manifesto ([corpus.md](corpus.md))
 - [ ] Analisar os dumps juntos e **revisar as heurísticas da arquitetura com base no que aparecer**

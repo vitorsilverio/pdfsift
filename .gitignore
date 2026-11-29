@@ -4,6 +4,9 @@
 # Local PDFs not cleared for redistribution
 /corpus-private/
 
+# PDFium binaries for local development (see README "Development")
+/.pdfium/
+
 # Large datasets downloaded on demand (see docs/corpus.md)
 /corpus-cache/
 

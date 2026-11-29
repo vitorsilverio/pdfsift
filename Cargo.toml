@@ -1,0 +1,16 @@
+[package]
+name = "pdfsift"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "PDF to structured Markdown for LLM agents. Heuristics only: no AI model, no network."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/vitorsilverio/pdfsift"
+readme = "README.md"
+keywords = ["pdf", "markdown", "llm", "cli", "converter"]
+categories = ["command-line-utilities", "text-processing"]
+
+[dependencies]
+anyhow = "1.0.105"
+clap = { version = "4", features = ["derive"] }
+pdfium-render = "0.9.6"
