@@ -961,3 +961,288 @@ fn ranges(ns: &[usize]) -> String {
         parts.join(",")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::layout::group::{PagePrimitives, layout_document};
+    use crate::layout::{Char, Rect, Style};
+
+    const R: Style = Style {
+        bold: false,
+        italic: false,
+        mono: false,
+    };
+    const BOLD: Style = Style {
+        bold: true,
+        italic: false,
+        mono: false,
+    };
+
+    /// One line of text: every glyph advances 0.5 em, a space is a generated zero-width
+    /// char plus a 0.25 em gap. A trailing `-` after a letter is PDFium's line-end hyphen.
+    fn line(text: &str, x: f32, base: f32, size: f32, style: Style) -> Vec<Char> {
+        let font = if style.bold { "Serif-Bold" } else { "Serif" };
+        let n = text.chars().count();
+        let mut out = Vec::new();
+        let mut x = x;
+        for (i, ch) in text.chars().enumerate() {
+            let space = ch == ' ';
+            let w = if space { 0.0 } else { 0.5 * size };
+            let hyphen = ch == '-' && i + 1 == n && i > 0;
+            out.push(Char {
+                ch,
+                bbox: if space {
+                    Rect::new(x, base, x, base)
+                } else {
+                    Rect::new(x, base - 0.9 * size, x + w, base + 0.25 * size)
+                },
+                baseline: base,
+                size,
+                font: font.into(),
+                style,
+                generated: space,
+                kind: if hyphen {
+                    CharKind::LineEndHyphen
+                } else {
+                    CharKind::Text
+                },
+                source: Default::default(),
+            });
+            x += if space { 0.25 * size } else { w };
+        }
+        out
+    }
+
+    type L<'a> = (&'a str, f32, Style, f32);
+
+    /// Pages from `(text, size, style, gap before in pt)` lines at x = 50.
+    fn doc(pages: &[&[L]]) -> Vec<Page> {
+        let prims = pages
+            .iter()
+            .map(|lines| {
+                let mut chars = Vec::new();
+                let mut base = 50.0;
+                for (t, size, style, gap) in lines.iter() {
+                    base += gap;
+                    chars.extend(line(t, 50.0, base, *size, *style));
+                }
+                PagePrimitives {
+                    width: 600.0,
+                    height: 800.0,
+                    chars,
+                    path_marks: Vec::new(),
+                }
+            })
+            .collect();
+        layout_document(prims)
+    }
+
+    fn opts(pages: Option<BTreeSet<usize>>, page_markers: bool) -> Options {
+        Options {
+            source_name: "x.pdf".into(),
+            pages,
+            page_markers,
+            heading_source: HeadingSource::Auto,
+        }
+    }
+
+    fn md(pages: &[Page], outline: &[OutlineEntry]) -> String {
+        render(pages, outline, &opts(None, true)).markdown
+    }
+
+    /// The blocks of the output, without the metadata comment and page markers.
+    fn body(s: &str) -> Vec<String> {
+        s.split("\n\n")
+            .filter_map(|b| {
+                let lines: Vec<&str> = b.lines().filter(|l| !l.starts_with("<!--")).collect();
+                (!lines.is_empty()).then(|| lines.join("\n"))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn paragraph_lines_are_joined_and_dehyphenated() {
+        let pages = doc(&[&[
+            (
+                "Uma palavra longa que se quebra no fim da li-",
+                10.0,
+                R,
+                0.0,
+            ),
+            (
+                "nha mas segunda-feira continua com o hífen e",
+                10.0,
+                R,
+                12.0,
+            ),
+            ("depois vem outra segunda-", 10.0, R, 12.0),
+            ("feira no texto.", 10.0, R, 12.0),
+        ]]);
+        assert_eq!(
+            body(&md(&pages, &[])),
+            [
+                "Uma palavra longa que se quebra no fim da linha mas segunda-feira continua com o \
+              hífen e depois vem outra segunda-feira no texto."
+            ]
+        );
+    }
+
+    #[test]
+    fn outline_headings_and_title() {
+        let pages = doc(&[&[
+            ("Um Título", 20.0, BOLD, 0.0),
+            ("Introdução", 14.0, BOLD, 40.0),
+            ("Texto do corpo, uma frase.", 10.0, R, 25.0),
+            ("Detalhe", 12.0, BOLD, 25.0),
+            ("Mais texto.", 10.0, R, 25.0),
+        ]]);
+        let outline = [
+            OutlineEntry {
+                title: "Introdução".into(),
+                level: 1,
+                page: 1,
+            },
+            OutlineEntry {
+                title: " Detalhe".into(),
+                level: 2,
+                page: 1,
+            },
+        ];
+        assert_eq!(
+            body(&md(&pages, &outline)),
+            [
+                "# Um Título",
+                "# Introdução",
+                "Texto do corpo, uma frase.",
+                "## Detalhe",
+                "Mais texto."
+            ]
+        );
+    }
+
+    #[test]
+    fn typography_ranks_sizes_and_skips_front_matter() {
+        let pages = doc(&[&[
+            ("Um Título", 20.0, BOLD, 0.0),
+            ("Autor Fulano", 12.0, R, 30.0),
+            ("Primeira", 14.0, BOLD, 30.0),
+            ("Texto do corpo, uma frase.", 10.0, R, 25.0),
+            ("Subseção", 10.0, BOLD, 25.0),
+            ("Texto do corpo, outra frase.", 10.0, R, 25.0),
+            ("Segunda", 14.0, BOLD, 25.0),
+            ("Texto final do corpo.", 10.0, R, 25.0),
+            ("Outra subseção", 10.0, BOLD, 25.0),
+            ("Mais texto do corpo.", 10.0, R, 25.0),
+        ]]);
+        assert_eq!(
+            body(&md(&pages, &[])),
+            [
+                "# Um Título",
+                "Autor Fulano",
+                "# Primeira",
+                "Texto do corpo, uma frase.",
+                "## Subseção",
+                "Texto do corpo, outra frase.",
+                "# Segunda",
+                "Texto final do corpo.",
+                "## Outra subseção",
+                "Mais texto do corpo."
+            ]
+        );
+    }
+
+    #[test]
+    fn a_bold_sentence_is_not_a_heading() {
+        let pages = doc(&[&[
+            ("Texto do corpo, uma frase.", 10.0, R, 0.0),
+            ("Atenção: isto é importante.", 10.0, BOLD, 25.0),
+            ("Mais texto.", 10.0, R, 25.0),
+        ]]);
+        assert!(!md(&pages, &[]).contains('#'));
+    }
+
+    #[test]
+    fn lists_with_markers_and_numbers() {
+        let pages = doc(&[&[
+            ("Uma lista:", 10.0, R, 0.0),
+            ("• primeiro item", 10.0, R, 25.0),
+            ("• segundo item", 10.0, R, 12.0),
+            ("1. passo um", 10.0, R, 25.0),
+            ("2. passo dois", 10.0, R, 12.0),
+        ]]);
+        assert_eq!(
+            body(&md(&pages, &[])),
+            [
+                "Uma lista:",
+                "- primeiro item\n- segundo item\n1. passo um\n2. passo dois"
+            ]
+        );
+    }
+
+    #[test]
+    fn continuation_across_a_page_break() {
+        let pages = doc(&[
+            &[("Um parágrafo que não termina na página", 10.0, R, 0.0)],
+            &[
+                ("e continua aqui.", 10.0, R, 0.0),
+                ("Outro.", 10.0, R, 25.0),
+            ],
+        ]);
+        assert_eq!(
+            md(&pages, &[]),
+            "<!-- pdfsift: source=x.pdf pages=1-2/2 -->\n<!-- page: 1 -->\n\
+             Um parágrafo que não termina na página e continua aqui.\n\n\
+             <!-- page: 2 -->\nOutro.\n"
+        );
+        // A sentence end stops the merge.
+        let pages = doc(&[
+            &[("Um parágrafo que termina.", 10.0, R, 0.0)],
+            &[("e outro.", 10.0, R, 0.0)],
+        ]);
+        assert_eq!(body(&md(&pages, &[])).len(), 2);
+    }
+
+    #[test]
+    fn escaping() {
+        assert_eq!(
+            escape_inline("a*b* [c] <d> `e` x_y _z_"),
+            "a\\*b\\* \\[c\\] \\<d> \\`e\\` x_y \\_z\\_"
+        );
+        assert_eq!(escape_block_start("# não é título"), "\\# não é título");
+        assert_eq!(escape_block_start("- não é lista"), "\\- não é lista");
+        assert_eq!(escape_block_start("1. não é lista"), "1\\. não é lista");
+        assert_eq!(escape_block_start("1990 foi um ano"), "1990 foi um ano");
+        assert_eq!(comment_safe("a--b---c"), "a- -b- - -c");
+    }
+
+    #[test]
+    fn page_ranges_and_selection() {
+        assert_eq!(ranges(&[1, 2, 3, 5, 7, 8]), "1-3,5,7-8");
+        assert_eq!(ranges(&[]), "none");
+        let pages = doc(&[&[("Um.", 10.0, R, 0.0)], &[("Dois.", 10.0, R, 0.0)]]);
+        assert_eq!(
+            render(&pages, &[], &opts(Some([2].into_iter().collect()), false)).markdown,
+            "<!-- pdfsift: source=x.pdf pages=2/2 -->\nDois.\n"
+        );
+    }
+
+    #[test]
+    fn empty_page_is_reported_and_output_is_deterministic() {
+        let pages = doc(&[&[], &[("Texto.", 10.0, R, 0.0)]]);
+        let o = opts(None, true);
+        let a = render(&pages, &[], &o);
+        assert_eq!(a, render(&pages, &[], &o));
+        assert!(
+            a.markdown
+                .contains("<!-- pdfsift: page 1 has no text layer -->")
+        );
+        assert_eq!(a.warnings.len(), 1);
+        assert!(a.markdown.ends_with("Texto.\n"));
+        let none = render(&[], &[], &o);
+        assert_eq!(
+            none.markdown,
+            "<!-- pdfsift: source=x.pdf pages=none/0 -->\n"
+        );
+    }
+}
