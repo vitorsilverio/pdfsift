@@ -31,6 +31,8 @@ Preparação da primeira release **sem publicar nada**. Atualizado a cada commit
 - [ ] `cargo binstall pdfsift` acharia o arquivo do dist mas instalaria só o executável (sem `pdfium/`), e o usuário veria o erro "PDFium library not found". Dá para configurar `[package.metadata.binstall]` depois, ou embutir o PDFium no executável (decisão de projeto: exigiria extrair a biblioteca para um cache no disco).
 - [ ] npm: o pacote do dist baixa o arquivo do GitHub no `postinstall` (rede na instalação, quebra com `--ignore-scripts`). O padrão esbuild (pacotes `@pdfsift/<plataforma>` em `optionalDependencies`) não é suportado pelo dist; fica para a fase 2.
 
+- [ ] **npm trusted publishing** logo após a 0.1.0 (o `NPM_TOKEN` granular expira em 90 dias, criado em 2026-11-29 → vence ~2027-02-27): o usuário cadastra o trusted publisher em npmjs.com → pacote `pdfsift` → Settings (repositório `vitorsilverio/pdfsift`, workflow `release.yml`); o Claude adapta o job de npm do workflow (`id-token: write`, npm ≥ 11.5.1, sem `NODE_AUTH_TOKEN`) e depois o segredo é apagado.
+
 ## Não verificado (só a CI vai dizer)
 
 - O workflow `release.yml` e o `pypi.yml` **nunca rodaram**. Em particular: macOS (carregar `libpdfium.dylib` de `pdfium/`, assinatura ad hoc no arm64; o Homebrew mexe em dylibs dentro do keg), Linux aarch64, o Windows arm64 compilado em cruz no container `messense/cargo-xwin` (o passo de bundle precisa de `curl` e `sha256sum` lá dentro), e os containers manylinux do maturin.
