@@ -22,7 +22,9 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [ ] Analisar os dumps juntos e **revisar as heurísticas da arquitetura com base no que aparecer**
 
 ## Fase 2: texto estruturado (MVP)
-- [ ] Glifos → palavras → linhas → blocos
+- [x] Glifos → palavras → linhas → blocos (`src/layout`, `pdfsift blocks`, [achado 004](achados/004-agrupamento-linhas-blocos.md))
+- [ ] Usar as tags (`Note`, `LI`) quando a geometria não basta (ex.: chamada de nota no Typst)
+- [ ] Varrer marcadores vetoriais dentro de form XObjects
 - [ ] Ordem de leitura com detecção de colunas
 - [ ] Remoção de cabeçalhos, rodapés e números de página
 - [ ] Títulos (outline → tags → tipografia) com níveis

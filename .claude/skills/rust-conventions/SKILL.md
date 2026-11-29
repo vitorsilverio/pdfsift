@@ -21,8 +21,9 @@ cargo build && cargo clippy -- -D warnings && cargo test
 
 - `src/main.rs`: CLI only (clap derive). Each subcommand delegates to a module.
 - `src/engine.rs`: PDFium binding. `src/tags.rs`: the **only** place for `unsafe` and raw PDFium C calls.
-- `src/dump.rs`: the debug dump.
-- New pipeline stages get their own module (e.g. `src/layout/…`). Keep extraction (PDFium → our own primitive types) separate from heuristics (pure functions over our types), so heuristics are unit-testable without PDFium.
+- `src/dump.rs`: the debug dump. `src/blocks.rs`: the `blocks` debug subcommand.
+- `src/layout/`: the extraction and grouping pipeline (see the `layout-pipeline` skill).
+- New pipeline stages get their own module. Keep extraction (PDFium → our own primitive types) separate from heuristics (pure functions over our types), so heuristics are unit-testable without PDFium.
 
 ## Rules
 
