@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # Regenerates every image of this document (run from anywhere).
-#   1. make-images.py (stdlib) writes the PNGs, the SVG/PDF chart and foto.jpg.
+#   1. make-images.py (stdlib) writes the PNGs, the SVG and PDF (.figpdf) chart and foto.jpg.
 #      JPEGs are written by jpeg_enc.py (stdlib baseline encoder).
 #   2. scan.md is typeset by pandoc + LuaLaTeX with the same page settings as
 #      gen-corpus.sh (A4, 2.5 cm margins), rasterized by pdftoppm (Poppler, ships

@@ -9,8 +9,9 @@ Outputs (next to this script):
   icone-ok.png    32x32 RGB icons used inside a table cell
   icone-erro.png
   grafico.svg     vector bar chart with text labels (Chrome, Typst, LibreOffice)
-  grafico.pdf     the same chart as a hand-written one-page PDF (LuaLaTeX cannot
-                  include SVG without rsvg-convert/Inkscape); Helvetica, not embedded
+  grafico.figpdf  the same chart as a hand-written one-page PDF (LuaLaTeX cannot
+                  include SVG without rsvg-convert/Inkscape); Helvetica, not embedded.
+                  Not named .pdf: the tests take every *.pdf in the corpus as a document
 
   --scan IN OUT   the scanned page: a gray PGM rendered by make-assets.sh gets a
                   paper tone and noise and is written as a 1-component JPEG
@@ -231,7 +232,7 @@ def grafico_pdf() -> None:
     out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
     out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
     out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
-    with open(path("grafico.pdf"), "wb") as f:
+    with open(path("grafico.figpdf"), "wb") as f:
         f.write(out)
 
 

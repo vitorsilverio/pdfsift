@@ -1,10 +1,15 @@
-# The chart is included as grafico.pdf (vector Form XObject): LuaLaTeX cannot read SVG
-# without rsvg-convert or Inkscape. digitalizada.lua builds the scanned page and its
-# OCR-like twin, which need eso-pic and pdfrender.
-default-image-extension: .pdf
+# The chart is included as a PDF (vector Form XObject, like a matplotlib figure in a
+# paper): LuaLaTeX cannot read SVG without rsvg-convert or Inkscape. The file is named
+# grafico.figpdf, not .pdf, because the integration tests take every *.pdf under
+# tests/corpus/generated as a corpus document; a graphics rule maps it to PDF
+# (pandoc warns "Could not convert image ... grafico.figpdf"; harmless).
+# digitalizada.lua builds the scanned page and its OCR-like twin, which need eso-pic
+# and pdfrender.
+default-image-extension: .figpdf
 filters:
   - digitalizada.lua
 variables:
   header-includes:
     - \usepackage{eso-pic}
     - \usepackage{pdfrender}
+    - \DeclareGraphicsRule{.figpdf}{pdf}{.figpdf}{}
