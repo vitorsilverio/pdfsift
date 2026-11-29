@@ -89,6 +89,9 @@ pub fn words_with_hints(chars: &[Char]) -> (Vec<Word>, Vec<furniture::Hint>) {
             let same_font = c.font == w.font && c.style == w.style && same_size(c.size, w.size);
             last_left = c.bbox.left;
             if same_base && adjacent && same_font {
+                if w.figure != c.source.figure {
+                    w.figure = None;
+                }
                 w.text.push(c.ch);
                 w.bbox = w.bbox.union(&c.bbox);
                 w.len += 1;
@@ -111,6 +114,7 @@ pub fn words_with_hints(chars: &[Char]) -> (Vec<Word>, Vec<furniture::Hint>) {
             style: c.style,
             glued: !space_pending && !out.is_empty(),
             len: 1,
+            figure: c.source.figure,
         });
         space_pending = false;
         last_left = c.bbox.left;
@@ -401,6 +405,7 @@ pub fn attach_path_markers(lines: &mut [Line], marks: &[Rect]) {
                     style: Style::default(),
                     glued: false,
                     len: 1,
+                    figure: None,
                 },
             );
             l.bbox = l.bbox.union(m);

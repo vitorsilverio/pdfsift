@@ -143,8 +143,56 @@ pub fn body_size(words: &[Word]) -> f32 {
         .map_or(0.0, |(k, _)| k as f32 / 10.0)
 }
 
-/// Clusters the (finite) words into page-wide rows by baseline, top to bottom.
+/// A figure word counts as placed when its centre lies inside its form's rectangle,
+/// expanded by this many em of the word's size. Type3 emojis of the arXiv 2509.23299
+/// figure (p. 2) come out of PDFium in form-local coordinates, hundreds of points away
+/// from the form (achado 010, finding 6); real labels sit inside it.
+const FIGURE_RECT_TOL: f32 = 0.5;
+
+/// x-extent that each word occupies for gutter detection. Ordinary words: their own.
+/// Words of a figure (a form XObject smaller than half the page, [`Word::figure`]):
+/// the union of the figure's placed words, so the gaps between the boxes of a diagram
+/// never look like page gutters (Word 2509.09931 p. 2: a 2.9 em gap inside the
+/// diagram bounded column 1 and cancelled the page gutter, achado 012), while a
+/// full-width figure still crosses, and cuts, the gutter. Misplaced figure words
+/// (outside their form, see [`FIGURE_RECT_TOL`]) occupy nothing.
+fn occupied(words: &[Word]) -> Vec<Option<(f32, f32)>> {
+    let placed = |w: &Word| {
+        w.figure.is_some_and(|f| {
+            let tol = FIGURE_RECT_TOL * w.size;
+            let (cx, cy) = (w.bbox.center_x(), (w.bbox.top + w.bbox.bottom) / 2.0);
+            cx >= f.rect.left - tol
+                && cx <= f.rect.right + tol
+                && cy >= f.rect.top - tol
+                && cy <= f.rect.bottom + tol
+        })
+    };
+    // Figure object -> union of its placed words (few figures per page: linear scan).
+    let mut extents: Vec<(u32, f32, f32)> = Vec::new();
+    for w in words.iter().filter(|w| finite(w) && placed(w)) {
+        let Some(f) = w.figure else { continue };
+        match extents.iter_mut().find(|e| e.0 == f.object) {
+            Some(e) => {
+                e.1 = e.1.min(w.bbox.left);
+                e.2 = e.2.max(w.bbox.right);
+            }
+            None => extents.push((f.object, w.bbox.left, w.bbox.right)),
+        }
+    }
+    words
+        .iter()
+        .map(|w| match w.figure {
+            None => Some((w.bbox.left, w.bbox.right)),
+            Some(f) if placed(w) => extents.iter().find(|e| e.0 == f.object).map(|e| (e.1, e.2)),
+            Some(_) => None,
+        })
+        .collect()
+}
+
+/// Clusters the (finite) words into page-wide rows by baseline, top to bottom. Row
+/// spans are the x-extents the words occupy for gutter detection ([`occupied`]).
 pub fn rows(words: &[Word]) -> Vec<Row> {
+    let occ = occupied(words);
     let mut idx: Vec<usize> = (0..words.len()).filter(|&i| finite(&words[i])).collect();
     idx.sort_by(|&a, &b| {
         cmp(words[a].baseline, words[b].baseline)
@@ -167,9 +215,10 @@ pub fn rows(words: &[Word]) -> Vec<Row> {
         .into_iter()
         .map(|mut c| {
             c.sort_by(|&a, &b| cmp(words[a].bbox.left, words[b].bbox.left).then(a.cmp(&b)));
+            let mut ext: Vec<(f32, f32)> = c.iter().filter_map(|&i| occ[i]).collect();
+            ext.sort_by(|a, b| cmp(a.0, b.0).then(cmp(a.1, b.1)));
             let mut spans: Vec<(f32, f32)> = Vec::new();
-            for &i in &c {
-                let (l, r) = (words[i].bbox.left, words[i].bbox.right);
+            for (l, r) in ext {
                 match spans.last_mut() {
                     Some(s) if l <= s.1 => s.1 = s.1.max(r),
                     _ => spans.push((l, r)),
@@ -499,6 +548,7 @@ mod tests {
             style: Style::default(),
             glued: false,
             len: text.chars().count().max(1),
+            figure: None,
         }
     }
 
@@ -685,6 +735,54 @@ mod tests {
         let order: Vec<(usize, usize)> = parts.iter().map(|p| (p.0.band, p.0.column)).collect();
         assert_eq!(order, [(0, 0), (0, 1), (1, 0), (2, 0), (2, 1)]);
         assert_eq!(parts[2].1[0].text, "Figura");
+    }
+
+    fn figure_word(text: &str, left: f32, right: f32, base: f32, rect: Rect) -> Word {
+        let mut w = word(text, left, right, base);
+        w.size = 5.0;
+        w.figure = Some(crate::layout::Figure { object: 7, rect });
+        w
+    }
+
+    #[test]
+    fn diagram_labels_inside_a_column_do_not_cancel_the_gutter() {
+        // Word 2509.09931 p. 2: column 1 is mostly a diagram whose two stacks of boxes
+        // leave a 3 em gap over 30 rows; a few prose rows at the bottom.
+        let rect = Rect::new(60.0, 100.0, 200.0, 460.0);
+        let mut ws = Vec::new();
+        for r in 0..30 {
+            let base = 110.0 + r as f32 * 12.0;
+            ws.push(figure_word("Conv", 62.0, 110.0, base, rect));
+            ws.push(figure_word("Pool", 140.0, 198.0, base, rect));
+        }
+        for r in 0..8 {
+            ws.extend(justified(42.0, 202.0, 480.0 + r as f32 * 12.0, 5, r));
+        }
+        for r in 0..40 {
+            ws.extend(justified(216.0, 376.0, 110.0 + r as f32 * 12.0, 5, r + 50));
+        }
+        // A misplaced Type3 glyph of the figure, far outside its form, in column 2.
+        ws.push(figure_word("*", 300.0, 305.0, 300.0, rect));
+        let parts = split(ws);
+        let cols: Vec<(usize, usize, usize)> = parts
+            .iter()
+            .map(|p| (p.0.column, p.0.columns, p.1.len()))
+            .collect();
+        assert_eq!(cols, [(0, 2, 60 + 40), (1, 2, 200 + 1)], "{cols:?}");
+    }
+
+    #[test]
+    fn full_width_figure_still_cuts_the_gutter() {
+        let rect = Rect::new(40.0, 280.0, 380.0, 330.0);
+        let mut ws = two_columns(42.0, 160.0, 10.0, 100.0, 15);
+        for r in 0..3 {
+            let base = 290.0 + r as f32 * 12.0;
+            ws.push(figure_word("a", 50.0, 80.0, base, rect));
+            ws.push(figure_word("b", 340.0, 370.0, base, rect));
+        }
+        ws.extend(two_columns(42.0, 160.0, 10.0, 340.0, 15));
+        let order: Vec<(usize, usize)> = split(ws).iter().map(|p| (p.0.band, p.0.column)).collect();
+        assert_eq!(order, [(0, 0), (0, 1), (1, 0), (2, 0), (2, 1)]);
     }
 
     #[test]

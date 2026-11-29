@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use pdfium_render::prelude::*;
 
-use super::{Artifact, Char, CharKind, CharSource, Rect, Style};
+use super::{Artifact, Char, CharKind, CharSource, Figure, Rect, Style};
 use crate::tags::{Elem, Mark, MarkValue, ObjMarks, RawPage};
 
 /// Reads every character of a page, in PDFium's text order (which follows the
@@ -28,6 +28,7 @@ pub fn page_chars(page: &PdfPage, raw: Option<&RawPage>) -> Vec<Char> {
         // one only if both have the same number of chars (true on the whole corpus,
         // achado 007). Otherwise no signals rather than wrong ones.
         .filter(|s| s.char_count() == total);
+    let figures = figure_forms(page);
     let mut out = Vec::new();
     // Iterate by index: the crate's iterator stops at the first char it fails to read,
     // and the index is what links a char to the raw signals.
@@ -68,7 +69,11 @@ pub fn page_chars(page: &PdfPage, raw: Option<&RawPage>) -> Vec<Char> {
         // PDFium's hyphen flag is only asked for hyphen-like chars. An error counts as
         // "yes" for U+0002, which PDFium emits for nothing but line-end hyphens.
         let (ch, kind) = classify(ch, || c.is_hyphen().unwrap_or(ch == '\u{2}'));
-        let source = signals.as_ref().map(|s| s.source(i)).unwrap_or_default();
+        let mut source = signals.as_ref().map(|s| s.source(i)).unwrap_or_default();
+        source.figure = signals.as_ref().and_then(|s| s.form_of(i)).and_then(|t| {
+            let rect = figures.get(t as usize).copied().flatten()?;
+            Some(Figure { object: t, rect })
+        });
         out.extend(split_ligature(Char {
             ch,
             bbox,
@@ -167,6 +172,9 @@ pub struct PageSignals {
     /// MCID -> ActualText of the structure element that owns it (or of its nearest
     /// ancestor with one). LibreOffice tagged: 99 `Span`s with U+00AD (achado 007, finding 4).
     struct_actual: BTreeMap<i32, String>,
+    /// Top-level object index of the form XObject each raw char is drawn in (None
+    /// outside forms).
+    char_form: Vec<Option<u32>>,
 }
 
 impl PageSignals {
@@ -187,6 +195,13 @@ impl PageSignals {
                 obj.has_chars = true;
             }
         }
+        let char_form = char_paths
+            .iter()
+            .map(|p| match p.as_deref() {
+                Some([top, _, ..]) => u32::try_from(*top).ok(),
+                _ => None,
+            })
+            .collect();
         let mut struct_actual = BTreeMap::new();
         for e in tree {
             collect_struct_actual(e, None, &mut struct_actual, 0);
@@ -195,7 +210,13 @@ impl PageSignals {
             char_obj,
             objects,
             struct_actual,
+            char_form,
         }
+    }
+
+    /// Top-level index of the form XObject raw char `i` is drawn in.
+    pub fn form_of(&self, i: usize) -> Option<u32> {
+        self.char_form.get(i).copied().flatten()
     }
 
     pub fn char_count(&self) -> usize {
@@ -228,6 +249,7 @@ impl PageSignals {
             struct_actual_text: obj.mcid.and_then(|m| self.struct_actual.get(&m).cloned()),
             artifact: obj.artifact.clone(),
             hidden_text_before,
+            figure: None,
         }
     }
 }
@@ -349,6 +371,39 @@ pub fn page_path_marks(page: &PdfPage) -> Vec<Rect> {
         }
     }
     out
+}
+
+/// A form XObject covering at least this share of the page area is a page wrapper
+/// (pdfTeX `\includepdf`, imposition tools), not a figure. Figures with text measured
+/// in achado 012: 13 % (arXiv 2509.23299 p. 2), 18 % (Word diagram, 2509.09931 p. 2),
+/// 34 % (USGS map, fs20243057 p. 1).
+const FIGURE_MAX_PAGE_SHARE: f32 = 0.5;
+
+/// For each top-level page object, its bounds (top-origin) when it is a form XObject
+/// smaller than [`FIGURE_MAX_PAGE_SHARE`] of the page: a figure whose text labels must
+/// not shape the page columns (achado 012, item 1). Indices match the raw handle's
+/// (`FPDFPage_GetObject`), since both walk the same page object list.
+pub fn figure_forms(page: &PdfPage) -> Vec<Option<Rect>> {
+    let page_h = page.height().value;
+    let page_area = page.width().value * page_h;
+    page.objects()
+        .iter()
+        .map(|obj| {
+            if obj.object_type() != PdfPageObjectType::XObjectForm {
+                return None;
+            }
+            let r = obj.bounds().ok()?.to_rect();
+            let rect = Rect::new(
+                r.left().value,
+                page_h - r.top().value,
+                r.right().value,
+                page_h - r.bottom().value,
+            );
+            let area = rect.width() * rect.height();
+            (area.is_finite() && page_area > 0.0 && area < FIGURE_MAX_PAGE_SHARE * page_area)
+                .then_some(rect)
+        })
+        .collect()
 }
 
 /// Strips the 6-uppercase-letter subset prefix (`JUNBRM+LMRoman10-Regular`).

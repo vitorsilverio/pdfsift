@@ -188,6 +188,19 @@ pub struct CharSource {
     /// of an object. Chrome: U+00AD before a soft-hyphen break; Typst: `-` repeated at the
     /// start of the next line after a compound-word break (achado 007, findings 3 and 5).
     pub hidden_text_before: Option<String>,
+    /// The char is drawn inside a form XObject that covers less than half of the page:
+    /// a figure (diagram labels, map legends, achado 012). None for text outside forms
+    /// and inside page-sized forms (`\includepdf` and similar wrappers).
+    pub figure: Option<Figure>,
+}
+
+/// A form XObject drawn on the page that looks like a figure (achado 012).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Figure {
+    /// Index of the top-level page object (the outermost form).
+    pub object: u32,
+    /// Bounds of the form on the page, top-origin.
+    pub rect: Rect,
 }
 
 /// An `/Artifact` mark. PDFium does not return name-valued mark params (achado 007,
@@ -219,6 +232,9 @@ pub struct Word {
     pub glued: bool,
     /// Number of characters (for weighting dominant size/style).
     pub len: usize,
+    /// Every char of the word is inside the same figure form XObject
+    /// ([`CharSource::figure`]). Column detection treats figure text apart (achado 012).
+    pub figure: Option<Figure>,
 }
 
 /// Words that share a baseline (superscripts and subscripts included), left to right.
