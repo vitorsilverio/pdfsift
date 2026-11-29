@@ -201,6 +201,11 @@ pub struct CharSource {
     /// a figure (diagram labels, map legends, achado 012). None for text outside forms
     /// and inside page-sized forms (`\includepdf` and similar wrappers).
     pub figure: Option<Figure>,
+    /// The char's text object uses an invisible render mode (`3 Tr`, or `7 Tr`, clip
+    /// only): nothing is painted. OCR tools put the recognised text of a scan this way,
+    /// under the page image (achado 017). Read through pdfium-render, so it is set even
+    /// without the raw handle.
+    pub invisible: bool,
 }
 
 /// A form XObject drawn on the page that looks like a figure (achado 012).

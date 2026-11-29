@@ -1,44 +1,43 @@
-//! Image objects of a page, as files (achado 016, ADR 0004). The PDFium side: walk the
-//! page objects (form XObjects included), decide JPEG copy or PNG decode, read the alt
-//! text from the structure tree. Placement in the reading order is pure
-//! ([`crate::markdown::place_images`]).
+//! Image objects of a page, as files (achados 015 and 016, ADR 0004). Everything is read
+//! through the raw PDFium handle ([`crate::tags::RawDoc`]); placement in the reading
+//! order is pure ([`crate::markdown::place_images`]).
 //!
-//! - **JPEG copy**: one `DCTDecode` filter, DeviceGray/DeviceRGB (or ICC with 1 or 3
-//!   components), the raw stream starts with the JPEG SOI marker and PDFium's rendering
-//!   is fully opaque (no SMask, no stencil mask). CMYK JPEGs are often stored inverted
-//!   (Adobe APP14) and a `/Decode` array can invert anything, so those are decoded.
-//! - **PNG**: everything else, from `FPDFImageObj_GetRenderedBitmap` (applies the
-//!   colour space, the SMask and image masks), falling back to the raw bitmap.
-
-use std::io::Cursor;
-
-use image::{DynamicImage, ImageFormat};
-use pdfium_render::prelude::*;
+//! - **JPEG copy** (achado 015, rule 3): filters exactly `[DCTDecode]`, colour space
+//!   Gray/RGB/CalGray/CalRGB/ICC at 8 or 24 bpp, and the stored bytes start with the
+//!   JPEG SOI marker `FF D8 FF`. CMYK JPEGs are often stored inverted (Adobe APP14), and
+//!   JPX is rarely readable by agents: those are decoded.
+//! - **PNG** for everything else, from `FPDFImageObj_GetBitmap`: native pixel size,
+//!   colour space converted, mask ignored (achado 015, items 2–4: the rendered bitmap
+//!   comes out at 72 dpi, and pdfium-render's rescaled one is off by a few pixels).
 
 use crate::layout::Rect;
 use crate::layout::extract::FIGURE_MAX_PAGE_SHARE;
-use crate::tags::{Elem, MarkValue, ObjMarks, RawPage};
+use crate::tags::{Elem, ImageInfo, NativePixels, RawDoc, RawPage, fnv1a};
 
 /// Images with fewer pixels than this on either side are not content: spacer and rule
-/// images, 1×1 tracking pixels, tiny bullets. A first, conservative cut (a measured
-/// decorative filter is another microtask).
+/// images, 1×1 tracking pixels, tiny bullets. A first, conservative cut; the measured
+/// decorative filter (achado 015, rule 5) is another microtask.
 pub const MIN_PIXELS: u32 = 16;
 /// Images drawn smaller than this share of the page area are skipped (bullets, small
 /// icons). Conservative on purpose: 0.25 % of a Letter page is ~33 × 33 pt. Smallest
-/// content image of the corpus: the USGS logo 154 × 46 px drawn 73.9 × 21.8 pt
-/// (0.33 %), kept.
+/// content image of the corpus: a USGS map inset of 49 × 36 pt (0.36 %), kept.
 pub const MIN_PAGE_SHARE: f32 = 0.0025;
 /// Safety caps against hostile files: images per document, decoded pixels per image
-/// (a 200 MP image would need 800 MB as RGBA), bytes of one raw JPEG stream.
+/// (50 MP is 200 MB as RGBA), bytes of one copied JPEG stream.
 pub const MAX_IMAGES: usize = 2000;
 pub const MAX_PIXELS: u64 = 50_000_000;
 pub const MAX_JPEG_BYTES: usize = 64 << 20;
-/// Form XObjects nested deeper than this are not entered.
-const MAX_FORM_DEPTH: usize = 16;
-/// A child of a form whose bounds fall outside the form's own bounds by more than this
-/// (points) is reported in form-local coordinates (achado 010 saw it for Type3 glyphs);
-/// the form's bounds are used for placement then.
+/// A child of a form whose bounds fall outside the form's content bounds by more than
+/// this (points) is taken to be in form-local coordinates (achado 010 saw it for Type3
+/// glyphs); the form's bounds are used for placement then.
 const FORM_RECT_TOL: f32 = 1.0;
+
+// FPDF_COLORSPACE_* (fpdf_edit.h).
+const CS_GRAY: i32 = 1;
+const CS_RGB: i32 = 2;
+const CS_CALGRAY: i32 = 4;
+const CS_CALRGB: i32 = 5;
+const CS_ICC: i32 = 7;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
@@ -55,19 +54,27 @@ impl Format {
     }
 }
 
-/// One image of a page, ready to be written.
-pub struct PageImage {
+/// Same image data drawn twice (achado 015, rule 4): stored length and hash, native
+/// pixel size. Not the object number: PDFium does not give it, and InDesign stores
+/// identical streams under different numbers.
+pub type Key = (usize, u64, u32, u32);
+
+/// An image object worth exporting, before decoding.
+pub struct Candidate {
+    /// Object path (`[i]`, `[i, j]` inside form `i`).
+    pub path: Vec<usize>,
     /// Bounds on the page, top-origin.
     pub rect: Rect,
-    /// Top-level index of the figure form XObject the image is drawn in (a form smaller
-    /// than half the page, as in achado 012), and that form's bounds. The USGS map is
+    /// Top-level index of the figure form XObject the image is drawn in (smaller than
+    /// half the page, as in achado 012) and that form's content bounds. The USGS map is
     /// one form with 4 images (mainland, Alaska, Hawaii, Puerto Rico): they are placed
     /// together, at the form's position.
     pub figure: Option<(usize, Rect)>,
-    /// `/Alt` (or `/ActualText`) of the structure element that owns the image's MCID.
+    /// `/Alt` (or `/ActualText`) of the structure element owning the image's MCID (or
+    /// its enclosing form's).
     pub alt: Option<String>,
-    pub format: Format,
-    pub bytes: Vec<u8>,
+    pub key: Key,
+    jpeg: bool,
 }
 
 /// Counts for the report and the tests.
@@ -79,124 +86,55 @@ pub struct Stats {
     pub capped: usize,
 }
 
-/// The images of one page, in content-stream order. `budget` is decremented per image
-/// returned (the document-wide [`MAX_IMAGES`]).
-pub fn page_images(
-    doc: &PdfDocument,
-    page: &PdfPage,
-    raw: Option<&RawPage>,
-    budget: &mut usize,
+/// The exportable images of one page, in content-stream order.
+pub fn candidates(
+    raw: &RawDoc,
+    page: &RawPage,
+    (page_w, page_h): (f32, f32),
     stats: &mut Stats,
-    warnings: &mut Vec<String>,
-    page_number: usize,
-) -> Vec<PageImage> {
-    let page_w = page.width().value;
-    let page_h = page.height().value;
+) -> Vec<Candidate> {
+    let infos = raw.page_image_objects(page);
+    if infos.is_empty() {
+        return Vec::new();
+    }
+    let tree = if infos.iter().any(|i| i.mcid.is_some()) {
+        page.structure()
+    } else {
+        Vec::new()
+    };
     let page_area = page_w * page_h;
-    // Read lazily: most pages have no image.
-    let mut tagged: Option<(Vec<ObjMarks>, Vec<Elem>)> = None;
+    let to_rect = |b: [f32; 4]| Rect::new(b[0], page_h - b[3], b[2], page_h - b[1]);
     let mut out = Vec::new();
-    let mut visit = |obj: &PdfPageObject, path: &[usize], rect: Rect, form: Option<Rect>| {
-        let Some(img) = obj.as_image_object() else {
-            return;
-        };
+    for info in infos {
         stats.found += 1;
-        let (w, h) = match (img.width(), img.height()) {
-            (Ok(w), Ok(h)) => (u32::try_from(w).unwrap_or(0), u32::try_from(h).unwrap_or(0)),
-            _ => (0, 0),
+        let form = info.form_bounds.map(to_rect);
+        let rect = match (info.bounds.map(to_rect), form) {
+            (Some(r), Some(f)) if !inside(&r, &f) => Some(f),
+            (r, f) => r.or(f),
         };
-        let area = rect.width() * rect.height();
-        if w < MIN_PIXELS
-            || h < MIN_PIXELS
-            || !(area.is_finite() && area >= MIN_PAGE_SHARE * page_area)
-        {
-            stats.skipped_small += 1;
-            return;
-        }
-        if u64::from(w) * u64::from(h) > MAX_PIXELS || *budget == 0 {
-            stats.capped += 1;
-            warnings.push(format!(
-                "page {page_number}: image of {w}x{h} px skipped (over the size or count limit)"
-            ));
-            return;
-        }
-        let Some((format, bytes)) = encode(doc, img) else {
+        let Some(rect) = rect.filter(|r| r.width().is_finite() && r.height().is_finite()) else {
             stats.failed += 1;
-            warnings.push(format!(
-                "page {page_number}: an image could not be decoded and was skipped"
-            ));
-            return;
+            continue;
         };
-        *budget -= 1;
-        let (marks, tree) = tagged.get_or_insert_with(|| {
-            (
-                raw.map(|r| r.object_marks()).unwrap_or_default(),
-                raw.map(|r| r.structure()).unwrap_or_default(),
-            )
-        });
+        let (w, h) = info.pixels.unwrap_or((0, 0));
+        let area = rect.width() * rect.height();
+        if w < MIN_PIXELS || h < MIN_PIXELS || area.is_nan() || area < MIN_PAGE_SHARE * page_area {
+            stats.skipped_small += 1;
+            continue;
+        }
         let figure = form
             .filter(|f| f.width() * f.height() < FIGURE_MAX_PAGE_SHARE * page_area)
-            .and_then(|f| Some((*path.first()?, f)));
-        out.push(PageImage {
+            .and_then(|f| Some((*info.path.first()?, f)));
+        out.push(Candidate {
             rect,
             figure,
-            alt: mcid_of(marks, path).and_then(|m| alt_for(tree, m)),
-            format,
-            bytes,
+            alt: info.mcid.and_then(|m| alt_for(&tree, m)),
+            key: (info.raw_len, info.raw_hash, w, h),
+            jpeg: jpeg_copyable(&info),
+            path: info.path,
         });
-    };
-    for (i, obj) in page.objects().iter().enumerate() {
-        walk(&obj, &mut vec![i], None, page_h, &mut visit, 0);
     }
     out
-}
-
-/// Called for each image object: the object, its path, its bounds and the bounds of
-/// its top-level form (if any).
-type Visit<'v> = dyn FnMut(&PdfPageObject, &[usize], Rect, Option<Rect>) + 'v;
-
-fn walk(
-    obj: &PdfPageObject,
-    path: &mut Vec<usize>,
-    form_rect: Option<Rect>,
-    page_h: f32,
-    visit: &mut Visit,
-    depth: usize,
-) {
-    let rect = obj.bounds().ok().map(|q| {
-        let r = q.to_rect();
-        Rect::new(
-            r.left().value,
-            page_h - r.top().value,
-            r.right().value,
-            page_h - r.bottom().value,
-        )
-    });
-    match obj.object_type() {
-        PdfPageObjectType::Image => {
-            let rect = match (rect, form_rect) {
-                (Some(r), Some(f)) if !inside(&r, &f) => Some(f),
-                (r, f) => r.or(f),
-            };
-            if let Some(rect) = rect.filter(|r| r.width().is_finite() && r.height().is_finite()) {
-                visit(obj, path, rect, form_rect);
-            }
-        }
-        PdfPageObjectType::XObjectForm if depth < MAX_FORM_DEPTH => {
-            let Some(form) = obj.as_x_object_form_object() else {
-                return;
-            };
-            let outer = form_rect.or(rect);
-            for j in 0..form.len() {
-                if let Ok(child) = form.get(j) {
-                    path.push(j);
-                    walk(&child, path, outer, page_h, visit, depth + 1);
-                    path.pop();
-                }
-            }
-        }
-        _ => {}
-    }
 }
 
 fn inside(r: &Rect, f: &Rect) -> bool {
@@ -206,94 +144,99 @@ fn inside(r: &Rect, f: &Rect) -> bool {
         && r.bottom <= f.bottom + FORM_RECT_TOL
 }
 
-/// JPEG copy when safe, PNG otherwise (module doc). None when PDFium cannot decode it.
-fn encode(doc: &PdfDocument, img: &PdfPageImageObject) -> Option<(Format, Vec<u8>)> {
-    let rendered = img
-        .get_processed_image(doc)
-        .or_else(|_| img.get_raw_image())
-        .ok();
-    if jpeg_candidate(img) {
-        let opaque = rendered.as_ref().is_some_and(is_opaque);
-        if opaque
-            && let Some(raw) = raw_stream(img)
-            && raw.len() <= MAX_JPEG_BYTES
-            && raw.starts_with(&[0xFF, 0xD8, 0xFF])
-        {
-            return Some((Format::Jpeg, raw));
+/// Achado 015, rule 3, on what the walk already knows (the magic bytes are checked on
+/// the data itself too).
+fn jpeg_copyable(info: &ImageInfo) -> bool {
+    info.filters.len() == 1
+        && info.filters[0] == "DCTDecode"
+        && matches!(
+            (info.colorspace, info.bits_per_pixel),
+            (CS_GRAY | CS_CALGRAY, 8) | (CS_RGB | CS_CALRGB, 24) | (CS_ICC, 8 | 24)
+        )
+        && info.raw_magic.starts_with(&[0xFF, 0xD8, 0xFF])
+}
+
+/// The file contents: the JPEG stream as stored, or a PNG of the native pixels. None
+/// when PDFium cannot decode it or it is over the caps.
+pub fn encode(raw: &RawDoc, page: &RawPage, c: &Candidate) -> Option<(Format, Vec<u8>)> {
+    if c.jpeg && c.key.0 <= MAX_JPEG_BYTES {
+        let data = raw.image_raw_data(page, &c.path);
+        if data.starts_with(&[0xFF, 0xD8, 0xFF]) && fnv1a(&data) == c.key.1 {
+            return Some((Format::Jpeg, data));
         }
     }
-    let png = to_png(rendered?)?;
-    Some((Format::Png, png))
-}
-
-/// The image stream as stored (filters not applied). pdfium-render 0.9.6 asserts that
-/// PDFium returns the same length on its two calls; a panic there must not abort the
-/// conversion, so it is caught and the image is decoded instead.
-fn raw_stream(img: &PdfPageImageObject) -> Option<Vec<u8>> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| img.get_raw_image_data()))
-        .ok()?
-        .ok()
-}
-
-fn jpeg_candidate(img: &PdfPageImageObject) -> bool {
-    let filters: Vec<String> = img.filters().iter().map(|f| f.name().to_string()).collect();
-    if filters != ["DCTDecode"] {
-        return false;
-    }
-    let bpp = img.bits_per_pixel().unwrap_or(0);
-    match img.color_space() {
-        Ok(PdfColorSpace::DeviceGray) => bpp == 8,
-        Ok(PdfColorSpace::DeviceRGB) => bpp == 24,
-        Ok(PdfColorSpace::CalibratedICCProfile) => bpp == 8 || bpp == 24,
-        _ => false,
-    }
-}
-
-fn is_opaque(img: &DynamicImage) -> bool {
-    match img {
-        DynamicImage::ImageRgba8(b) => b.pixels().all(|p| p.0[3] == 255),
-        DynamicImage::ImageLumaA8(b) => b.pixels().all(|p| p.0[1] == 255),
-        _ => !img.color().has_alpha(),
-    }
+    let px = raw.image_pixels(page, &c.path, MAX_PIXELS)?;
+    Some((Format::Png, png_from_pixels(&px)?))
 }
 
 /// PNG with the smallest pixel format that loses nothing: alpha dropped when every pixel
-/// is opaque, grey when every pixel has r = g = b (scans, line art).
-fn to_png(img: DynamicImage) -> Option<Vec<u8>> {
-    let img = match img {
-        DynamicImage::ImageRgba8(b) => {
-            let opaque = b.pixels().all(|p| p.0[3] == 255);
-            let grey = b.pixels().all(|p| p.0[0] == p.0[1] && p.0[1] == p.0[2]);
-            let d = DynamicImage::ImageRgba8(b);
-            match (opaque, grey) {
-                (true, true) => DynamicImage::ImageLuma8(d.to_luma8()),
-                (true, false) => DynamicImage::ImageRgb8(d.to_rgb8()),
-                (false, true) => DynamicImage::ImageLumaA8(d.to_luma_alpha8()),
-                (false, false) => d,
-            }
-        }
-        other => other,
+/// is opaque, grey when every pixel has r = g = b (scans, line art, the USGS map).
+pub fn png_from_pixels(px: &NativePixels) -> Option<Vec<u8>> {
+    let (w, h) = (px.width, px.height);
+    let n = usize::try_from(w).ok()? * usize::try_from(h).ok()?;
+    let ch = usize::from(px.channels);
+    if n == 0 || !matches!(ch, 1 | 3 | 4) || px.data.len() != n * ch {
+        return None;
+    }
+    let opaque = ch != 4 || px.data.chunks_exact(4).all(|p| p[3] == 255);
+    let grey = ch == 1
+        || px
+            .data
+            .chunks_exact(ch)
+            .all(|p| p[0] == p[1] && p[1] == p[2]);
+    let (color, data): (png::ColorType, Vec<u8>) = match (ch, opaque, grey) {
+        (1, _, _) => (png::ColorType::Grayscale, px.data.clone()),
+        (_, true, true) => (
+            png::ColorType::Grayscale,
+            px.data.chunks_exact(ch).map(|p| p[0]).collect(),
+        ),
+        (_, true, false) => (
+            png::ColorType::Rgb,
+            px.data
+                .chunks_exact(ch)
+                .flat_map(|p| [p[0], p[1], p[2]])
+                .collect(),
+        ),
+        (_, false, true) => (
+            png::ColorType::GrayscaleAlpha,
+            px.data.chunks_exact(4).flat_map(|p| [p[0], p[3]]).collect(),
+        ),
+        (_, false, false) => (png::ColorType::Rgba, px.data.clone()),
     };
-    let mut buf = Cursor::new(Vec::new());
-    img.write_to(&mut buf, ImageFormat::Png).ok()?;
-    Some(buf.into_inner())
+    let mut out = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut out, w, h);
+        enc.set_color(color);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut writer = enc.write_header().ok()?;
+        writer.write_image_data(&data).ok()?;
+        writer.finish().ok()?;
+    }
+    Some(out)
 }
 
-/// Innermost MCID on the mark chain of the object at `path` (the object's own marks,
-/// then its enclosing forms').
-fn mcid_of(marks: &[ObjMarks], path: &[usize]) -> Option<i32> {
-    let mut level = marks;
-    let mut found = None;
-    for &i in path {
-        let m = level.get(i)?;
-        for mark in &m.marks {
-            if let Some(MarkValue::Int(v)) = mark.get("MCID") {
-                found = Some(*v);
-            }
-        }
-        level = &m.children;
+/// BGRA rows (PDFium's rendered bitmap, `stride` bytes per row) to PNG, alpha dropped
+/// (pages are rendered on white). For the scanned-page stage (achado 017).
+pub fn png_from_bgra(bgra: &[u8], width: usize, height: usize, stride: usize) -> Option<Vec<u8>> {
+    if width == 0
+        || height == 0
+        || stride < width * 4
+        || bgra.len() < stride * (height - 1) + width * 4
+    {
+        return None;
     }
-    found
+    let mut data = Vec::with_capacity(width * height * 3);
+    for row in 0..height {
+        for p in bgra[row * stride..row * stride + width * 4].chunks_exact(4) {
+            data.extend_from_slice(&[p[2], p[1], p[0]]);
+        }
+    }
+    png_from_pixels(&NativePixels {
+        width: u32::try_from(width).ok()?,
+        height: u32::try_from(height).ok()?,
+        channels: 3,
+        data,
+    })
 }
 
 /// Alt text of the structure element owning `mcid`, or of its nearest ancestor with one
@@ -356,48 +299,47 @@ mod tests {
         assert_eq!(alt_for(&tree, 42), None);
     }
 
-    #[test]
-    fn mcid_is_the_innermost_on_the_path() {
-        use crate::tags::Mark;
-        let mark = |v| Mark {
-            name: "Figure".into(),
-            params: vec![("MCID".into(), MarkValue::Int(v))],
-        };
-        let marks = vec![
-            ObjMarks::default(),
-            ObjMarks {
-                marks: vec![mark(4)],
-                children: vec![
-                    ObjMarks::default(),
-                    ObjMarks {
-                        marks: vec![mark(8)],
-                        children: vec![],
-                    },
-                ],
-            },
-        ];
-        assert_eq!(mcid_of(&marks, &[0]), None);
-        assert_eq!(mcid_of(&marks, &[1, 0]), Some(4));
-        assert_eq!(mcid_of(&marks, &[1, 1]), Some(8));
-        assert_eq!(mcid_of(&marks, &[5]), None);
+    fn decode(png_bytes: &[u8]) -> (png::ColorType, u32, u32, Vec<u8>) {
+        let mut r = png::Decoder::new(std::io::Cursor::new(png_bytes))
+            .read_info()
+            .unwrap();
+        let mut buf = vec![0; r.output_buffer_size().unwrap()];
+        let info = r.next_frame(&mut buf).unwrap();
+        buf.truncate(info.buffer_size());
+        (info.color_type, info.width, info.height, buf)
     }
 
     #[test]
     fn png_drops_alpha_and_colour_when_unused() {
-        let grey = DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
-            20,
-            20,
-            image::Rgba([7, 7, 7, 255]),
-        ));
-        let png = to_png(grey).unwrap();
-        let back = image::load_from_memory(&png).unwrap();
-        assert_eq!(back.color(), image::ColorType::L8);
-        let clear = DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
-            20,
-            20,
-            image::Rgba([7, 8, 9, 0]),
-        ));
-        let back = image::load_from_memory(&to_png(clear).unwrap()).unwrap();
-        assert_eq!(back.color(), image::ColorType::Rgba8);
+        let px = |channels: u8, p: &[u8]| NativePixels {
+            width: 2,
+            height: 2,
+            channels,
+            data: p.repeat(4),
+        };
+        let (c, w, h, d) = decode(&png_from_pixels(&px(3, &[7, 7, 7])).unwrap());
+        assert_eq!((c, w, h, d), (png::ColorType::Grayscale, 2, 2, vec![7; 4]));
+        let (c, .., d) = decode(&png_from_pixels(&px(4, &[1, 2, 3, 255])).unwrap());
+        assert_eq!((c, d), (png::ColorType::Rgb, [1, 2, 3].repeat(4)));
+        let (c, .., d) = decode(&png_from_pixels(&px(4, &[1, 2, 3, 0])).unwrap());
+        assert_eq!((c, d), (png::ColorType::Rgba, [1, 2, 3, 0].repeat(4)));
+        let (c, .., d) = decode(&png_from_pixels(&px(4, &[5, 5, 5, 9])).unwrap());
+        assert_eq!((c, d), (png::ColorType::GrayscaleAlpha, [5, 9].repeat(4)));
+        // Inconsistent buffers are refused, not panicked on.
+        let mut bad = px(3, &[1, 2, 3]);
+        bad.data.pop();
+        assert!(png_from_pixels(&bad).is_none());
+    }
+
+    #[test]
+    fn bgra_rows_with_padding_become_rgb() {
+        // 1×2 image, stride 8 (4 bytes of padding per row).
+        let bgra = [3, 2, 1, 255, 0, 0, 0, 0, 30, 20, 10, 255, 0, 0, 0, 0];
+        let (c, w, h, d) = decode(&png_from_bgra(&bgra, 1, 2, 8).unwrap());
+        assert_eq!(
+            (c, w, h, d),
+            (png::ColorType::Rgb, 1, 2, vec![1, 2, 3, 10, 20, 30])
+        );
+        assert!(png_from_bgra(&bgra, 1, 3, 8).is_none());
     }
 }

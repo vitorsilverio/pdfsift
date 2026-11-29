@@ -18,6 +18,9 @@ use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 
+use crate::scanned::AssetSink;
+use crate::tags::fnv1a;
+
 /// Longest PDF stem kept in the temp directory name (the hash keeps names unique).
 const MAX_STEM_CHARS: usize = 48;
 
@@ -138,6 +141,13 @@ impl Assets {
     }
 }
 
+/// The scanned-page stage (achado 017) writes its rendered pages here too.
+impl AssetSink for Assets {
+    fn write(&mut self, name: &str, bytes: &[u8]) -> Result<String> {
+        Assets::write(self, name, bytes)
+    }
+}
+
 /// A file name we generate: ASCII letters, digits, `-`, `_` and one or more `.`, not
 /// starting with `.`, no separators. Anything else could escape the directory.
 pub fn safe_name(name: &str) -> bool {
@@ -208,21 +218,6 @@ pub fn md_destination(path: &str) -> String {
     }
 }
 
-/// 64-bit FNV-1a: small, deterministic across runs and platforms (unlike std's
-/// `DefaultHasher`, which is not guaranteed stable). Used for names and dedupe keys,
-/// never for security.
-pub fn fnv1a(bytes: &[u8]) -> u64 {
-    fnv1a_update(0xcbf2_9ce4_8422_2325, bytes)
-}
-
-fn fnv1a_update(mut h: u64, bytes: &[u8]) -> u64 {
-    for &b in bytes {
-        h ^= u64::from(b);
-        h = h.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    h
-}
-
 fn hash_file(path: &Path) -> Result<u64> {
     let mut f =
         std::fs::File::open(path).with_context(|| format!("cannot read {}", path.display()))?;
@@ -235,7 +230,10 @@ fn hash_file(path: &Path) -> Result<u64> {
         if n == 0 {
             return Ok(h);
         }
-        h = fnv1a_update(h, &buf[..n]);
+        for &b in &buf[..n] {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
     }
 }
 
@@ -277,13 +275,6 @@ mod tests {
         );
         assert_eq!(md_destination("a(1)/p.png"), "<a(1)/p.png>");
         assert_eq!(md_destination("a<b>.png"), "a%3Cb%3E.png");
-    }
-
-    #[test]
-    fn fnv_is_stable() {
-        // Reference values of 64-bit FNV-1a.
-        assert_eq!(fnv1a(b""), 0xcbf2_9ce4_8422_2325);
-        assert_eq!(fnv1a(b"a"), 0xaf63_dc4c_8601_ec8c);
     }
 
     fn scratch(name: &str) -> PathBuf {

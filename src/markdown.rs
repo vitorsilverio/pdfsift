@@ -10,7 +10,7 @@
 //! the outline, then `H1`..`H6` tags, then typography. Only one source is used per
 //! document, so two sources never disagree inside one output. When unsure, a paragraph.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::layout::group::{
     ALIGN_TOL, BASELINE_TOL, LINE_SPLIT_GAP, SCRIPT_MAX_RATIO, SIZE_TOL, WORD_GAP, is_marker,
@@ -53,6 +53,9 @@ pub struct Options {
     /// Assets directory shown in the metadata comment (`images=…`), when a file was
     /// written there.
     pub images_dir: Option<String>,
+    /// Scan classification by 1-based page (achado 017). A page missing here was not
+    /// classified (an empty one is then reported as possibly scanned).
+    pub scans: BTreeMap<usize, ScanNote>,
 }
 
 /// An image of the document, already written (or not, with `--no-images`).
@@ -62,11 +65,23 @@ pub struct Image {
     pub page: usize,
     /// Bounds on the page, top-origin.
     pub rect: Rect,
-    /// Markdown link destination ([`crate::assets::md_destination`]); None with
-    /// `--no-images` (only the alt text is emitted then).
+    /// Link to the file (wrapped by [`crate::assets::md_destination`] on output); None
+    /// with `--no-images` (only the alt text is emitted then).
     pub dest: Option<String>,
     /// Alt text from the tags, never invented; may be empty.
     pub alt: String,
+}
+
+/// What the scanned-page stage found on a page (achado 017, [`crate::scanned`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ScanNote {
+    /// Not a scan: an empty page is only blank (or holds drawings).
+    NotScanned,
+    /// Page-sized image(s), no text layer; the page was rendered to this image link
+    /// (None when it could not be rendered or written).
+    Scanned { image: Option<String> },
+    /// The text comes from an invisible OCR layer under the page image.
+    OcrLayer,
 }
 
 /// The Markdown text and the warnings for stderr.
@@ -835,6 +850,12 @@ enum Item<'a> {
     /// Destination (None: alt text only) and alt text.
     Image(Option<String>, String),
     NoText(usize),
+    /// Blank page (classified, not a scan).
+    Blank(usize),
+    /// Scanned page and the link to its rendered image (achado 017).
+    Scanned(usize, Option<String>),
+    /// The page's text comes from an invisible OCR layer.
+    OcrLayer(usize),
     /// Level, lines, and (page, baseline of the last line, size) to rejoin a heading
     /// cut in two on one line.
     Heading(u8, Vec<Seg<'a>>, (usize, f32, f32)),
@@ -1004,13 +1025,41 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                 next_image += 1;
             }
         };
+        match opts.scans.get(&p.number) {
+            Some(ScanNote::Scanned { image }) => {
+                items.push(Item::Scanned(p.number, image.clone()));
+                warnings.push(match image {
+                    Some(path) => format!(
+                        "page {} has no text layer (scanned?): rendered to {path}; run OCR \
+                         if its text is needed",
+                        p.number
+                    ),
+                    None => format!(
+                        "page {} has no text layer (scanned?); run OCR if its text is needed",
+                        p.number
+                    ),
+                });
+            }
+            Some(ScanNote::OcrLayer) if !p.blocks.is_empty() => {
+                items.push(Item::OcrLayer(p.number));
+                warnings.push(format!(
+                    "page {} is a scan: its text comes from an OCR layer and may contain \
+                     recognition errors",
+                    p.number
+                ));
+            }
+            Some(_) if p.blocks.is_empty() => items.push(Item::Blank(p.number)),
+            None if p.blocks.is_empty() => {
+                items.push(Item::NoText(p.number));
+                warnings.push(format!(
+                    "page {} has no text layer (scanned?); run OCR if its text is needed",
+                    p.number
+                ));
+            }
+            _ => {}
+        }
         if p.blocks.is_empty() {
-            items.push(Item::NoText(p.number));
             push_images(&mut items, usize::MAX);
-            warnings.push(format!(
-                "page {} has no text layer (scanned?); run OCR if its text is needed",
-                p.number
-            ));
             continue;
         }
         // Tables first: their blocks are replaced by one item (achado 013). Headings,
@@ -1156,6 +1205,22 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
             Item::NoText(n) => {
                 out.push_str(&format!("<!-- pdfsift: page {n} has no text layer -->\n"))
             }
+            Item::Blank(n) => out.push_str(&format!("<!-- pdfsift: page {n} has no text -->\n")),
+            Item::Scanned(n, image) => {
+                out.push_str(&format!(
+                    "<!-- pdfsift: page {n} has no text layer (scanned); run OCR if its text \
+                     is needed -->\n"
+                ));
+                if let Some(path) = image {
+                    out.push_str(&format!(
+                        "![page {n} (scanned)]({})\n",
+                        crate::assets::md_destination(path)
+                    ));
+                }
+            }
+            Item::OcrLayer(n) => out.push_str(&format!(
+                "<!-- pdfsift: page {n} is a scan; its text comes from an OCR layer -->\n"
+            )),
             Item::Heading(l, segs, _) => {
                 let mut t = escape_inline(&join_lines(segs, &ev));
                 if t.ends_with('#') {
@@ -1211,7 +1276,11 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
             }
         }
         prev_list = is_list;
-        prev_marker = is_marker || matches!(it, Item::NoText(_));
+        prev_marker = is_marker
+            || matches!(
+                it,
+                Item::NoText(_) | Item::Blank(_) | Item::OcrLayer(_) | Item::Scanned(_, None)
+            );
     }
     if !out.ends_with('\n') {
         out.push('\n');
@@ -1368,7 +1437,7 @@ fn continue_paragraph(items: &[Item], b: &Block, new_region: bool) -> bool {
 fn image_text(dest: Option<&str>, alt: &str) -> String {
     let alt = escape_inline(&alt.split_whitespace().collect::<Vec<_>>().join(" "));
     match dest {
-        Some(d) => format!("![{alt}]({d})\n"),
+        Some(d) => format!("![{alt}]({})\n", crate::assets::md_destination(d)),
         None if alt.is_empty() => String::new(),
         None => format!("\\[image: {alt}\\]\n"),
     }
@@ -1645,7 +1714,7 @@ mod tests {
         o.images = vec![Image {
             page: 1,
             rect: Rect::new(50.0, 70.0, 200.0, 130.0),
-            dest: Some("<a b/p001-01.png>".into()),
+            dest: Some("a b/p001-01.png".into()),
             alt: "Um  *gráfico*".into(),
         }];
         o.images_dir = Some("a b/".into());

@@ -33,6 +33,10 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 
 9i. **Desifenização sem sinal (LaTeX):** as convenções por documento vêm de um produtor cada; testar em PDFs do Word, InDesign e Chrome com hifenização antes de confiar. Dicionário por idioma? (Achados 003, 009; ver também a 8.)
 
+9j. **Texto invisível em páginas normais** (render mode 3 fora de scans): filtrar ou manter? E uma página `Mixed` com pouco texto visível sobre um scan sem OCR deveria gerar aviso? (Achado 017.)
+
+9k. **Alfa nas imagens:** imagem RGBA com cor preta sob a transparência deve ser exportada com alfa (hoje o `GetBitmap` ignora a SMask)? A moldura de alfa das fotos JPX do USGS é reamostragem ou opacidade real? (Achado 015.)
+
 ## Técnico
 10. **PDFium estático:** existe build estático confiável para todos os alvos (especialmente musl e Windows arm64)? Se não, qual é o plano B? (A ser respondido no spike.)
 11. **Tamanho do binário:** qual é o limite aceitável? (Estimativa: 10 a 20 MB.)
