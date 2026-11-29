@@ -69,7 +69,7 @@ pub fn words_with_hints(chars: &[Char]) -> (Vec<Word>, Vec<furniture::Hint>) {
     let mut cur: Option<Word> = None;
     let mut space_pending = true;
     let mut last_left = f32::NEG_INFINITY;
-    for c in chars {
+    for (i, c) in chars.iter().enumerate() {
         if c.ch.is_whitespace() || c.ch.is_control() || c.ch == '\u{FFFE}' {
             if let Some(w) = cur.take() {
                 out.push(w);
@@ -92,6 +92,7 @@ pub fn words_with_hints(chars: &[Char]) -> (Vec<Word>, Vec<furniture::Hint>) {
                 w.text.push(c.ch);
                 w.bbox = w.bbox.union(&c.bbox);
                 w.len += 1;
+                w.chars.end = i + 1;
                 pagination &= is_pagination(c);
                 cur = Some(w);
                 continue;
@@ -111,6 +112,7 @@ pub fn words_with_hints(chars: &[Char]) -> (Vec<Word>, Vec<furniture::Hint>) {
             style: c.style,
             glued: !space_pending && !out.is_empty(),
             len: 1,
+            chars: i..i + 1,
         });
         space_pending = false;
         last_left = c.bbox.left;
@@ -401,6 +403,8 @@ pub fn attach_path_markers(lines: &mut [Line], marks: &[Rect]) {
                     style: Style::default(),
                     glued: false,
                     len: 1,
+                    // Drawn, not text: no chars.
+                    chars: 0..0,
                 },
             );
             l.bbox = l.bbox.union(m);
@@ -710,6 +714,7 @@ pub fn layout_document(pages: Vec<PagePrimitives>) -> Vec<Page> {
                 regions,
                 blocks: blocks_,
                 furniture,
+                chars: p.chars,
             }
         })
         .collect()

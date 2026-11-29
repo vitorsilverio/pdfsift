@@ -181,6 +181,9 @@ pub struct CharSource {
     /// ActualText of the structure element that owns [`Self::mcid`] (or its nearest
     /// ancestor that has one). LibreOffice tagged puts U+00AD here for typesetter hyphens.
     pub struct_actual_text: Option<String>,
+    /// Level (1–6) of the nearest `H1`..`H6` structure element above the MCID (Chrome and
+    /// Typst tag headings; Chrome also tags the document title `H1`).
+    pub struct_heading: Option<u8>,
     /// Inside an `/Artifact` mark (pagination, layout, background content).
     pub artifact: Option<Artifact>,
     /// ActualText of the object right before this char's object in the content stream,
@@ -219,6 +222,10 @@ pub struct Word {
     pub glued: bool,
     /// Number of characters (for weighting dominant size/style).
     pub len: usize,
+    /// Indices of the word's chars in [`Page::chars`] (the page's chars in extraction
+    /// order). Empty for words that are not text (a vector bullet). Later stages read
+    /// the per-char signals through it (de-hyphenation, achado 009).
+    pub chars: std::ops::Range<usize>,
 }
 
 /// Words that share a baseline (superscripts and subscripts included), left to right.
@@ -274,4 +281,6 @@ pub struct Page {
     /// Running headers, footers and page numbers, taken out of `blocks` (stage 5,
     /// [`furniture`]), top to bottom.
     pub furniture: Vec<furniture::Furniture>,
+    /// The page's chars in extraction order; [`Word::chars`] indexes this.
+    pub chars: Vec<Char>,
 }

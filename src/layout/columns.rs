@@ -499,6 +499,7 @@ mod tests {
             style: Style::default(),
             glued: false,
             len: text.chars().count().max(1),
+            chars: 0..0,
         }
     }
 
