@@ -307,14 +307,15 @@ fn two_columns_reading_order() {
         let mut last = 0;
         for k in &keys {
             let pos = match k.strip_prefix("# ") {
-                // Headings: a whole block, compared without spaces (LibreOffice
-                // hyphenates `Hifenização tipo- ⏎ gráfica`).
+                // Headings: a whole block, compared without spaces and without the
+                // line-end hyphen (LibreOffice hyphenates `Hifenização tipo- ⏎ gráfica`;
+                // extraction keeps the hyphen, de-hyphenation is a later stage).
                 Some(h) => {
                     let want: String = h.split_whitespace().collect();
                     let mut offset = 0;
                     let mut found = None;
                     for b in &blocks {
-                        let got: String = b.split_whitespace().collect();
+                        let got: String = b.replace("- ", "").split_whitespace().collect();
                         if got == want && offset >= last {
                             found = Some(offset);
                             break;

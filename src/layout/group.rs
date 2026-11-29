@@ -661,6 +661,7 @@ fn majority_style(it: impl Iterator<Item = (Style, usize)>) -> Style {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::layout::CharKind;
 
     const REGULAR: Style = Style {
         bold: false,
@@ -698,6 +699,8 @@ mod tests {
                     font: font.into(),
                     style,
                     generated: true,
+                    kind: CharKind::Text,
+                    source: Default::default(),
                 });
                 x += 0.25 * size;
                 continue;
@@ -711,6 +714,8 @@ mod tests {
                 font: font.into(),
                 style,
                 generated: false,
+                kind: CharKind::Text,
+                source: Default::default(),
             });
             x += w;
         }

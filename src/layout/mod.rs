@@ -14,14 +14,18 @@
 pub mod columns;
 pub mod extract;
 pub mod group;
+pub mod hyphen;
 
 pub use columns::Region;
 
 use pdfium_render::prelude::PdfPage;
 
-/// Runs extraction and grouping for one page. `number` is 1-based.
-pub fn analyze_page(page: &PdfPage, number: usize) -> Page {
-    let chars = extract::page_chars(page);
+use crate::tags::RawPage;
+
+/// Runs extraction and grouping for one page. `number` is 1-based. `raw` is the same page
+/// on a raw PDFium handle ([`crate::tags`]); without it the chars carry no marks.
+pub fn analyze_page(page: &PdfPage, raw: Option<&RawPage>, number: usize) -> Page {
+    let chars = extract::page_chars(page, raw);
     let marks = extract::page_path_marks(page);
     let (regions, blocks) = group::layout_from_chars(&chars, &marks);
     Page {
@@ -125,6 +129,63 @@ pub struct Char {
     /// PDFium synthesized this character (spaces and line breaks it infers from gaps);
     /// it is not in the content stream.
     pub generated: bool,
+    /// What the character is for later stages (hyphen candidates, see [`CharKind`]).
+    pub kind: CharKind,
+    /// Content-stream object and marked-content signals (docs/achados/009).
+    pub source: CharSource,
+}
+
+/// Role of a character for later stages. Set by extraction (docs/achados/009).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CharKind {
+    #[default]
+    Text,
+    /// A hyphen that PDFium found at the end of a line after a letter. PDFium reports it as
+    /// U+0002 (`FPDFText_IsHyphen`) whatever the producer drew, compound hyphens
+    /// (`segunda-feira`) included (achado 003, finding 1). Extraction stores it as `-` so
+    /// the text stays readable; whether it is joined is the de-hyphenation stage's call.
+    LineEndHyphen,
+    /// U+00AD (soft hyphen) left in the text by the producer (Typst, achado 003 finding 3).
+    /// Kept as is: it is only dropped where it does not end a line, which needs lines.
+    SoftHyphen,
+}
+
+/// Where a character comes from and the marked content around its object (achado 007).
+/// All `None` when the raw PDFium handle is unavailable or the char has no object.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CharSource {
+    /// Index of the source page object, counting depth-first in content-stream order
+    /// (a form XObject comes before its children). It equals the top-level index shown by
+    /// `pdfsift dump` when no form XObject precedes the object. None when PDFium links
+    /// the char to no object: generated line breaks, and generated spaces between two
+    /// objects. A space PDFium generates inside one object (LaTeX) has that object.
+    pub object: Option<u32>,
+    /// Marked-content ID of the innermost mark that has one.
+    pub mcid: Option<i32>,
+    /// ActualText of the innermost mark that has one. PDFium has already applied it to
+    /// the text where it could (ligatures, Typst's mid-line `-`): a signal, never to be
+    /// re-applied (achado 007, finding 2).
+    pub actual_text: Option<String>,
+    /// ActualText of the structure element that owns [`Self::mcid`] (or its nearest
+    /// ancestor that has one). LibreOffice tagged puts U+00AD here for typesetter hyphens.
+    pub struct_actual_text: Option<String>,
+    /// Inside an `/Artifact` mark (pagination, layout, background content).
+    pub artifact: Option<Artifact>,
+    /// ActualText of the object right before this char's object in the content stream,
+    /// when that object yields no characters (PDFium drops it). Set only on the first char
+    /// of an object. Chrome: U+00AD before a soft-hyphen break; Typst: `-` repeated at the
+    /// start of the next line after a compound-word break (achado 007, findings 3 and 5).
+    pub hidden_text_before: Option<String>,
+}
+
+/// An `/Artifact` mark. PDFium does not return name-valued mark params (achado 007,
+/// finding 1), so `subtype` (`Header`, `Footer`, …) is None with PDFium chromium/8179.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Artifact {
+    pub subtype: Option<String>,
+    /// The mark has a property list (`/Artifact <<…>> BDC`), as opposed to `/Artifact BMC`.
+    /// Chrome and Typst write `/Type /Pagination` this way; LibreOffice uses plain BMC.
+    pub has_params: bool,
 }
 
 /// A run of characters with no gap and one font/size. Words split at a style change
