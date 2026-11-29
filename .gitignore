@@ -1,0 +1,8 @@
+/target
+**/*.rs.bk
+
+# Local PDFs not cleared for redistribution
+/corpus-private/
+
+# Generated output
+*_assets/

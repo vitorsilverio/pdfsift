@@ -1,0 +1,21 @@
+# Questões abertas
+
+Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decisão](decisoes/) ou entra no documento correspondente.
+
+## Formato de saída
+1. **Imagens em modo stdout:** gravar automaticamente em `<nome>_assets/` no diretório atual, ou não gravar nada sem `--assets`? Gravar arquivos sem pedir pode surpreender, mas não gravar quebra as referências.
+2. **Marcadores de página por padrão?** Custam poucos tokens e ajudam a citar. A proposta é deixá-los ligados.
+3. **Tabelas com células mescladas:** HTML `<table>`, ou pipe table "achatada" com células repetidas?
+4. **Metadados no topo:** comentário HTML (proposta atual) ou frontmatter YAML? O YAML é mais padrão, mas alguns consumidores o exibem como texto.
+5. **Figuras vetoriais:** renderizar a região como PNG ou só emitir um marcador?
+6. **Notas de rodapé:** sintaxe `[^1]` do Markdown estendido, ou texto no fim da página?
+
+## Comportamento
+7. **Código de saída 4** (nenhum texto no documento): é erro ou sucesso com aviso? Um agente se beneficia de saber disso sem precisar ler o stderr.
+8. **Hifenização:** como tratar palavras com hífen legítimo que quebram no fim da linha? Usar um dicionário? Qual idioma?
+9. **Idiomas da direita para a esquerda** (árabe, hebraico) e escrita vertical (CJK): quanto suportar no início?
+
+## Técnico
+10. **PDFium estático:** existe build estático confiável para todos os alvos (especialmente musl e Windows arm64)? Se não, qual é o plano B? (A ser respondido no spike.)
+11. **Tamanho do binário:** qual é o limite aceitável? (Estimativa: 10 a 20 MB.)
+12. **Corpus de testes:** de onde tirar PDFs variados com licença que permita versionar no repositório?
