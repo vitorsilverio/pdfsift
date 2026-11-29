@@ -17,7 +17,7 @@ use crate::layout::group::{
 };
 use crate::layout::hyphen::{self, Candidate, Decision, DocEvidence, HyphenSignals};
 use crate::layout::table::{self, Align, Body};
-use crate::layout::{Block, Char, CharKind, Line, Page, Word};
+use crate::layout::{Block, Char, CharKind, Line, Page, Rect, Word};
 
 /// One outline (bookmark) entry, flattened in document order.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,9 +48,28 @@ pub struct Options {
     pub pages: Option<BTreeSet<usize>>,
     pub page_markers: bool,
     pub heading_source: HeadingSource,
+    /// Images to place in the reading order (achado 016), any order.
+    pub images: Vec<Image>,
+    /// Assets directory shown in the metadata comment (`images=…`), when a file was
+    /// written there.
+    pub images_dir: Option<String>,
     /// Scan classification by 1-based page (achado 017). A page missing here was not
     /// classified (an empty one is then reported as possibly scanned).
     pub scans: BTreeMap<usize, ScanNote>,
+}
+
+/// An image of the document, already written (or not, with `--no-images`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Image {
+    /// 1-based page number.
+    pub page: usize,
+    /// Bounds on the page, top-origin.
+    pub rect: Rect,
+    /// Link to the file (wrapped by [`crate::assets::md_destination`] on output); None
+    /// with `--no-images` (only the alt text is emitted then).
+    pub dest: Option<String>,
+    /// Alt text from the tags, never invented; may be empty.
+    pub alt: String,
 }
 
 /// What the scanned-page stage found on a page (achado 017, [`crate::scanned`]).
@@ -815,17 +834,6 @@ fn escape_block_start(s: &str) -> String {
     t
 }
 
-/// A link destination: forward slashes, and `<…>` when it has a space or parentheses
-/// (CommonMark; ADR 0004).
-fn link_dest(path: &str) -> String {
-    let p = path.replace('\\', "/");
-    if p.contains([' ', '(', ')', '<', '>']) {
-        format!("<{}>", p.replace('<', "%3C").replace('>', "%3E"))
-    } else {
-        p
-    }
-}
-
 /// HTML comments must not contain `--`.
 fn comment_safe(s: &str) -> String {
     let mut out = s.replace("--", "- -");
@@ -839,6 +847,8 @@ fn comment_safe(s: &str) -> String {
 
 enum Item<'a> {
     PageMarker(usize),
+    /// Destination (None: alt text only) and alt text.
+    Image(Option<String>, String),
     NoText(usize),
     /// Blank page (classified, not a scan).
     Blank(usize),
@@ -992,6 +1002,29 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         if opts.page_markers {
             items.push(Item::PageMarker(p.number));
         }
+        // Images of the page, by the block they come before (achado 016).
+        let mut page_images: Vec<&Image> =
+            opts.images.iter().filter(|i| i.page == p.number).collect();
+        page_images.sort_by(|a, b| {
+            a.rect
+                .top
+                .total_cmp(&b.rect.top)
+                .then(a.rect.left.total_cmp(&b.rect.left))
+        });
+        let rects: Vec<Rect> = page_images.iter().map(|i| i.rect).collect();
+        let slots = place_images(p, &rects);
+        let mut order: Vec<(usize, &Image)> = slots.into_iter().zip(page_images).collect();
+        // Stable: same slot keeps the top-to-bottom order.
+        order.sort_by_key(|(s, _)| *s);
+        let mut next_image = 0;
+        let mut push_images = |items: &mut Vec<Item<'_>>, upto: usize| {
+            while let Some((s, img)) = order.get(next_image)
+                && *s <= upto
+            {
+                items.push(Item::Image(img.dest.clone(), img.alt.clone()));
+                next_image += 1;
+            }
+        };
         match opts.scans.get(&p.number) {
             Some(ScanNote::Scanned { image }) => {
                 items.push(Item::Scanned(p.number, image.clone()));
@@ -1026,6 +1059,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
             _ => {}
         }
         if p.blocks.is_empty() {
+            push_images(&mut items, usize::MAX);
             continue;
         }
         // Tables first: their blocks are replaced by one item (achado 013). Headings,
@@ -1044,6 +1078,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         }
         let mut emitted = vec![false; tables.len()];
         for (bi, b) in p.blocks.iter().enumerate() {
+            push_images(&mut items, bi);
             if let Some(ti) = in_table[bi] {
                 if !emitted[ti] {
                     emitted[ti] = true;
@@ -1128,6 +1163,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                 }
             }
         }
+        push_images(&mut items, usize::MAX);
     }
 
     let mut out = String::new();
@@ -1137,8 +1173,13 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         .map(|p| p.number)
         .filter(|&n| selected(n))
         .collect();
+    let images = opts
+        .images_dir
+        .as_deref()
+        .map(|d| format!(" images={}", comment_safe(d)))
+        .unwrap_or_default();
     out.push_str(&format!(
-        "<!-- pdfsift: source={} pages={}/{total} -->\n",
+        "<!-- pdfsift: source={} pages={}/{total}{images} -->\n",
         comment_safe(&opts.source_name),
         ranges(&shown)
     ));
@@ -1160,6 +1201,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         }
         match it {
             Item::PageMarker(n) => out.push_str(&format!("<!-- page: {n} -->\n")),
+            Item::Image(dest, alt) => out.push_str(&image_text(dest.as_deref(), alt)),
             Item::NoText(n) => {
                 out.push_str(&format!("<!-- pdfsift: page {n} has no text layer -->\n"))
             }
@@ -1170,7 +1212,10 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                      is needed -->\n"
                 ));
                 if let Some(path) = image {
-                    out.push_str(&format!("![page {n} (scanned)]({})\n", link_dest(path)));
+                    out.push_str(&format!(
+                        "![page {n} (scanned)]({})\n",
+                        crate::assets::md_destination(path)
+                    ));
                 }
             }
             Item::OcrLayer(n) => out.push_str(&format!(
@@ -1363,7 +1408,9 @@ fn is_target(it: &Item, size: f32) -> bool {
 fn continue_paragraph(items: &[Item], b: &Block, new_region: bool) -> bool {
     for it in items.iter().rev() {
         match it {
-            Item::PageMarker(_) => {}
+            // An image between a paragraph and its continuation (top of the next column)
+            // stays after the joined paragraph.
+            Item::PageMarker(_) | Item::Image(..) => {}
             Item::Paragraph {
                 segs,
                 size,
@@ -1383,6 +1430,92 @@ fn continue_paragraph(items: &[Item], b: &Block, new_region: bool) -> bool {
         }
     }
     false
+}
+
+/// `![alt](dest)`; without a destination (`--no-images`) only the alt text, as
+/// `\[image: alt\]`, or nothing at all when there is no alt text.
+fn image_text(dest: Option<&str>, alt: &str) -> String {
+    let alt = escape_inline(&alt.split_whitespace().collect::<Vec<_>>().join(" "));
+    match dest {
+        Some(d) => format!("![{alt}]({})\n", crate::assets::md_destination(d)),
+        None if alt.is_empty() => String::new(),
+        None => format!("\\[image: {alt}\\]\n"),
+    }
+}
+
+/// Where each image goes in the page's reading order: the index of the block it comes
+/// before (`blocks.len()` = end of the page). Pure; `rects` top-origin. Rules, by the
+/// image centre (achado 016):
+/// 1. a region that overlaps the image horizontally and contains the centre's y: before
+///    the first block of that region whose centre is below the image's centre;
+/// 2. otherwise, of the horizontally overlapping regions, the nearest one above (after
+///    the last block of the overlapping regions of its band) or below (before its first
+///    block);
+/// 3. otherwise by y alone: before the first block, in reading order, whose top is
+///    below the centre.
+pub fn place_images(page: &Page, rects: &[Rect]) -> Vec<usize> {
+    let n = page.blocks.len();
+    let first_of = |r: usize| page.blocks.iter().position(|b| b.region == r);
+    let last_of = |r: usize| page.blocks.iter().rposition(|b| b.region == r);
+    rects
+        .iter()
+        .map(|img| {
+            let cy = (img.top + img.bottom) / 2.0;
+            let overlapping = || {
+                page.regions
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, r)| r.rect.h_overlap(img) > 0.0)
+            };
+            if let Some((ri, _)) =
+                overlapping().find(|(_, r)| r.rect.top <= cy && cy <= r.rect.bottom)
+            {
+                if let Some(bi) = page
+                    .blocks
+                    .iter()
+                    .position(|b| b.region == ri && (b.bbox.top + b.bbox.bottom) / 2.0 > cy)
+                {
+                    return bi;
+                }
+                if let Some(bi) = last_of(ri) {
+                    return bi + 1;
+                }
+            }
+            // Above: after the whole band of the nearest region (an image wider than one
+            // column comes after every column it spans).
+            let above = overlapping()
+                .filter(|(_, r)| r.rect.bottom < cy)
+                .filter_map(|(ri, r)| Some((cy - r.rect.bottom, r.band, last_of(ri)?)))
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(d, band, last)| {
+                    let end = overlapping()
+                        .filter(|(_, r)| r.band == band && r.rect.bottom < cy)
+                        .filter_map(|(ri, _)| last_of(ri))
+                        .fold(last, usize::max);
+                    (d, end + 1)
+                });
+            let below = overlapping()
+                .filter(|(_, r)| r.rect.top > cy)
+                .filter_map(|(ri, r)| Some((r.rect.top - cy, first_of(ri)?)))
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            match (above, below) {
+                (Some(a), Some(b)) => {
+                    if a.0 <= b.0 {
+                        a.1
+                    } else {
+                        b.1
+                    }
+                }
+                (Some(a), None) => a.1,
+                (None, Some(b)) => b.1,
+                (None, None) => page
+                    .blocks
+                    .iter()
+                    .position(|b| b.bbox.top > cy)
+                    .unwrap_or(n),
+            }
+        })
+        .collect()
 }
 
 /// `1-3,5` from sorted page numbers.
@@ -1492,12 +1625,118 @@ mod tests {
             pages,
             page_markers,
             heading_source: HeadingSource::Auto,
-            scans: BTreeMap::new(),
+            ..Options::default()
         }
     }
 
     fn md(pages: &[Page], outline: &[OutlineEntry]) -> String {
         render(pages, outline, &opts(None, true)).markdown
+    }
+
+    /// A page with only geometry: regions and blocks (no text), for image placement.
+    fn geo_page(regions: &[(Rect, usize, usize)], blocks: &[(Rect, usize)]) -> Page {
+        Page {
+            number: 1,
+            width: 600.0,
+            height: 800.0,
+            regions: regions
+                .iter()
+                .map(|&(rect, band, column)| crate::layout::Region {
+                    rect,
+                    band,
+                    column,
+                    columns: 1,
+                })
+                .collect(),
+            blocks: blocks
+                .iter()
+                .map(|&(bbox, region)| Block {
+                    lines: Vec::new(),
+                    bbox,
+                    size: 10.0,
+                    style: R,
+                    region,
+                })
+                .collect(),
+            furniture: Vec::new(),
+            chars: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn images_are_placed_by_region_then_by_position() {
+        // Band 0: title. Band 1: two columns, the left one longer. Band 2: full width.
+        let page = geo_page(
+            &[
+                (Rect::new(50.0, 50.0, 550.0, 80.0), 0, 0),
+                (Rect::new(50.0, 100.0, 290.0, 600.0), 1, 0),
+                (Rect::new(310.0, 100.0, 550.0, 400.0), 1, 1),
+                (Rect::new(50.0, 650.0, 550.0, 750.0), 2, 0),
+            ],
+            &[
+                (Rect::new(50.0, 50.0, 550.0, 80.0), 0),
+                (Rect::new(50.0, 100.0, 290.0, 300.0), 1),
+                (Rect::new(50.0, 310.0, 290.0, 600.0), 1),
+                (Rect::new(310.0, 100.0, 550.0, 200.0), 2),
+                (Rect::new(310.0, 300.0, 550.0, 400.0), 2),
+                (Rect::new(50.0, 650.0, 550.0, 750.0), 3),
+            ],
+        );
+        let slots = place_images(
+            &page,
+            &[
+                // Inside the right column, between its two blocks.
+                Rect::new(320.0, 210.0, 540.0, 290.0),
+                // Right column, below its text (the left column goes on).
+                Rect::new(320.0, 420.0, 540.0, 580.0),
+                // Full width between the columns and the last band.
+                Rect::new(60.0, 605.0, 540.0, 645.0),
+                // Above everything, and below everything.
+                Rect::new(60.0, 5.0, 540.0, 45.0),
+                Rect::new(60.0, 760.0, 540.0, 790.0),
+            ],
+        );
+        assert_eq!(slots, vec![4, 5, 5, 0, 6]);
+        // No text at all: the end of the page.
+        assert_eq!(
+            place_images(&geo_page(&[], &[]), &[Rect::new(0.0, 0.0, 9.0, 9.0)]),
+            vec![0]
+        );
+    }
+
+    #[test]
+    fn images_are_emitted_in_place_and_keep_paragraphs_whole() {
+        let pages = doc(&[&[
+            ("Primeiro parágrafo que termina aqui.", 10.0, R, 0.0),
+            ("Segundo parágrafo.", 10.0, R, 100.0),
+        ]]);
+        let mut o = opts(None, false);
+        o.images = vec![Image {
+            page: 1,
+            rect: Rect::new(50.0, 70.0, 200.0, 130.0),
+            dest: Some("a b/p001-01.png".into()),
+            alt: "Um  *gráfico*".into(),
+        }];
+        o.images_dir = Some("a b/".into());
+        let out = render(&pages, &[], &o).markdown;
+        assert!(out.starts_with("<!-- pdfsift: source=x.pdf pages=1/1 images=a b/ -->\n"));
+        assert_eq!(
+            body(&out),
+            vec![
+                "Primeiro parágrafo que termina aqui.",
+                r"![Um \*gráfico\*](<a b/p001-01.png>)",
+                "Segundo parágrafo.",
+            ]
+        );
+        // --no-images: the alt text only, or nothing.
+        o.images[0].dest = None;
+        assert!(
+            render(&pages, &[], &o)
+                .markdown
+                .contains("\n\\[image: Um \\*gráfico\\*\\]\n")
+        );
+        o.images[0].alt.clear();
+        assert_eq!(body(&render(&pages, &[], &o).markdown).len(), 2);
     }
 
     /// The blocks of the output, without the metadata comment and page markers.

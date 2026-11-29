@@ -10,10 +10,12 @@ macro_rules! outln {
     };
 }
 
+mod assets;
 mod blocks;
 mod convert;
 mod dump;
 mod engine;
+mod images;
 mod layout;
 mod markdown;
 mod scanned;
@@ -31,6 +33,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 ///   pdfsift report.pdf -o report.md
 ///   pdfsift book.pdf --pages 10-12 | head -50
 ///   pdfsift book.pdf --no-page-markers
+///   pdfsift paper.pdf -o paper.md --assets figures/
 ///
 /// Running headers, footers and page numbers are removed, columns are read in order,
 /// line-end hyphens are undone, and headings come from the outline, the tags or the
@@ -57,6 +60,16 @@ struct Cli {
     /// Do not emit the `<!-- page: N -->` comments.
     #[arg(long)]
     no_page_markers: bool,
+    /// Directory for the extracted images. Default: `<out>_assets/` next to the `-o`
+    /// file (relative links), or `<tmp>/pdfsift/<name>-<hash>/` on stdout (absolute links).
+    #[arg(long, value_name = "DIR", conflicts_with = "no_images")]
+    assets: Option<PathBuf>,
+    /// Do not write image files; only the images' alt text (when tagged) is emitted.
+    #[arg(long)]
+    no_images: bool,
+    /// Debug: print image counts (found, written, deduplicated, skipped) to stderr.
+    #[arg(long, hide = true)]
+    image_stats: bool,
     /// Suppress warnings on stderr.
     #[arg(short, long)]
     quiet: bool,
@@ -131,6 +144,8 @@ fn main() -> Result<()> {
                 output: cli.output,
                 page_markers: !cli.no_page_markers,
                 quiet: cli.quiet,
+                images: (!cli.no_images).then_some(cli.assets),
+                image_stats: cli.image_stats,
                 heading_source: match cli.heading_source {
                     Headings::Auto => markdown::HeadingSource::Auto,
                     Headings::Outline => markdown::HeadingSource::Outline,

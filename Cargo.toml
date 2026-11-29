@@ -17,7 +17,11 @@ include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE-*", 
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4", features = ["derive"] }
-pdfium-render = "0.9.6"
+# Without "image_latest": pdfsift reads pixels through the raw C API (src/tags.rs), so the
+# `image` crate and its JPEG decoder are not needed (achado 015, rule 7).
+pdfium-render = { version = "0.9.6", default-features = false, features = ["pdfium_latest", "thread_safe"] }
+# PNG encoder for decoded images and rendered scanned pages (achados 016, 017).
+png = "0.18.1"
 
 # The profile that 'dist' will build with
 [profile.dist]

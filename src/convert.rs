@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use pdfium_render::prelude::*;
 
+use crate::assets::{Assets, Target};
+use crate::images::{self, Stats};
+
 use crate::markdown::{self, HeadingSource, OutlineEntry, ScanNote};
 use crate::{engine, layout, scanned, tags};
 
@@ -19,6 +22,10 @@ pub struct Options {
     pub page_markers: bool,
     pub quiet: bool,
     pub heading_source: HeadingSource,
+    /// Write images (`Some`, with an optional `--assets` directory) or not (`--no-images`).
+    pub images: Option<Option<PathBuf>>,
+    /// Debug: print image counts to stderr (hidden `--image-stats`).
+    pub image_stats: bool,
 }
 
 /// Outline depth guard: a malicious outline can be arbitrarily deep or cyclic.
@@ -58,13 +65,13 @@ fn outline(doc: &PdfDocument) -> Vec<OutlineEntry> {
 }
 
 /// Classifies the selected pages (achado 017) and renders the scanned ones through
-/// `sink`. A page whose only visible text is page furniture (a stamped page number on a
+/// `sink` (None with `--no-images`). A page whose only visible text is page furniture (a stamped page number on a
 /// scan: [`scanned::PageKind::Mixed`] with no body block) is a scan too.
 fn scan_notes(
     doc: &PdfDocument,
     pages: &[layout::Page],
     selected: Option<&BTreeSet<usize>>,
-    sink: &mut dyn scanned::AssetSink,
+    mut sink: Option<&mut dyn scanned::AssetSink>,
 ) -> (BTreeMap<usize, ScanNote>, Vec<String>) {
     use scanned::PageKind;
     let mut notes = BTreeMap::new();
@@ -83,6 +90,10 @@ fn scan_notes(
             PageKind::Text | PageKind::Mixed => Some(ScanNote::NotScanned),
         };
         let note = note.unwrap_or_else(|| {
+            // --no-images: the page is reported, not rendered.
+            let Some(sink) = sink.as_deref_mut() else {
+                return ScanNote::Scanned { image: None };
+            };
             let image = scanned::render_page_png(&page)
                 .and_then(|png| sink.write(&scanned::page_image_name(p.number), &png));
             match image {
@@ -114,8 +125,48 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
             .map(|i| i + 1)
             .collect()
     });
-    let mut sink = scanned::TempAssets::new(file, opts.output.as_deref());
-    let (scans, mut warnings) = scan_notes(&doc, &pages, selected.as_ref(), &mut sink);
+    let mut warnings = Vec::new();
+    let mut assets = match &opts.images {
+        None => None,
+        Some(dir) => {
+            let target = match &opts.output {
+                Some(p) => Target::File(p),
+                None => Target::Stdout,
+            };
+            Some(Assets::resolve(file, target, dir.as_deref())?)
+        }
+    };
+    let (scans, scan_warnings) = scan_notes(
+        &doc,
+        &pages,
+        selected.as_ref(),
+        assets.as_mut().map(|a| a as &mut dyn scanned::AssetSink),
+    );
+    warnings.extend(scan_warnings);
+    let (found, report) = collect_images(
+        raw_doc.as_ref(),
+        &pages,
+        selected.as_ref(),
+        &scans,
+        assets.as_mut(),
+        &mut warnings,
+    );
+    if opts.image_stats {
+        let s = &report.stats;
+        eprintln!(
+            "images: found={} placed={} written={} reused={} skipped_small={} failed={} \
+             capped={} jpeg={} png={}",
+            s.found,
+            report.placed,
+            assets.as_ref().map_or(0, Assets::written),
+            report.reused,
+            s.skipped_small,
+            s.failed,
+            s.capped,
+            report.jpeg,
+            report.png,
+        );
+    }
     let mopts = markdown::Options {
         source_name: file
             .file_name()
@@ -124,6 +175,11 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         pages: selected,
         page_markers: opts.page_markers,
         heading_source: opts.heading_source,
+        images_dir: assets
+            .as_ref()
+            .filter(|a| a.written() > 0)
+            .map(|a| a.display_dir().to_string()),
+        images: found,
         scans,
     };
     let out = markdown::render(&pages, &outline(&doc), &mopts);
@@ -138,6 +194,135 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
             .with_context(|| format!("cannot write {}", path.display())),
         None => write_stdout(out.markdown.as_bytes()),
     }
+}
+
+/// What image export did, for `--image-stats` and the tests.
+#[derive(Default)]
+struct ImageReport {
+    stats: Stats,
+    /// Images placed in the Markdown (each reference counts).
+    placed: usize,
+    /// References to data already written (same [`images::Key`]).
+    reused: usize,
+    jpeg: usize,
+    png: usize,
+}
+
+/// Finds, writes and names the images of the selected pages (achado 016). Names follow
+/// the reading order of the page (`p003-01` is the first image read on page 3); the same
+/// data drawn again (achado 015, rule 4) refers to the file already written. Scanned
+/// pages are skipped: the page itself is rendered (achado 017).
+fn collect_images(
+    raw: Option<&tags::RawDoc>,
+    pages: &[layout::Page],
+    selected: Option<&BTreeSet<usize>>,
+    scans: &BTreeMap<usize, ScanNote>,
+    mut assets: Option<&mut Assets>,
+    warnings: &mut Vec<String>,
+) -> (Vec<markdown::Image>, ImageReport) {
+    let mut report = ImageReport::default();
+    let mut out = Vec::new();
+    let Some(raw) = raw else {
+        return (out, report);
+    };
+    let mut budget = images::MAX_IMAGES;
+    let mut written: BTreeMap<images::Key, String> = BTreeMap::new();
+    for (i, lp) in pages.iter().enumerate() {
+        let number = lp.number;
+        if selected.is_some_and(|s| !s.contains(&number))
+            || matches!(
+                scans.get(&number),
+                Some(ScanNote::Scanned { .. } | ScanNote::OcrLayer)
+            )
+        {
+            continue;
+        }
+        let Some(rp) = PdfPageIndex::try_from(i).ok().and_then(|i| raw.page(i)) else {
+            continue;
+        };
+        let found = images::candidates(raw, &rp, (lp.width, lp.height), &mut report.stats);
+        if found.is_empty() {
+            continue;
+        }
+        // Images of one figure form are placed together, at the form's bounds.
+        let rects: Vec<layout::Rect> = found
+            .iter()
+            .map(|f| f.figure.map_or(f.rect, |(_, r)| r))
+            .collect();
+        let slots = markdown::place_images(lp, &rects);
+        let mut order: Vec<usize> = (0..found.len()).collect();
+        order.sort_by(|&a, &b| {
+            slots[a]
+                .cmp(&slots[b])
+                .then(rects[a].top.total_cmp(&rects[b].top))
+                .then(rects[a].left.total_cmp(&rects[b].left))
+                .then(found[a].rect.top.total_cmp(&found[b].rect.top))
+                .then(found[a].rect.left.total_cmp(&found[b].rect.left))
+        });
+        let mut n = 0;
+        let mut prev: Option<(usize, String)> = None;
+        for &k in &order {
+            let c = &found[k];
+            let dest = match assets.as_deref_mut() {
+                None => None,
+                Some(_) if written.contains_key(&c.key) => {
+                    report.reused += 1;
+                    written.get(&c.key).cloned()
+                }
+                Some(a) => {
+                    if budget == 0 {
+                        report.stats.capped += 1;
+                        continue;
+                    }
+                    let Some((format, bytes)) = images::encode(raw, &rp, c) else {
+                        report.stats.failed += 1;
+                        warnings.push(format!(
+                            "page {number}: an image could not be decoded and was skipped"
+                        ));
+                        continue;
+                    };
+                    budget -= 1;
+                    n += 1;
+                    let name = format!("p{number:03}-{n:02}.{}", format.ext());
+                    match a.write(&name, &bytes) {
+                        Ok(link) => {
+                            match format {
+                                images::Format::Jpeg => report.jpeg += 1,
+                                images::Format::Png => report.png += 1,
+                            }
+                            written.insert(c.key, link.clone());
+                            Some(link)
+                        }
+                        Err(e) => {
+                            warnings.push(format!("page {number}: image not written: {e:#}"));
+                            continue;
+                        }
+                    }
+                }
+            };
+            // Several images of one figure share its alt text: say it once.
+            let mut alt = c.alt.clone().unwrap_or_default();
+            let key = c.figure.map(|(g, _)| (g, alt.clone()));
+            if key.is_some() && key == prev {
+                alt.clear();
+            }
+            prev = key;
+            report.placed += 1;
+            out.push(markdown::Image {
+                page: number,
+                rect: rects[k],
+                dest,
+                alt,
+            });
+        }
+    }
+    if budget == 0 {
+        warnings.push(format!(
+            "more than {} images: the rest were not written",
+            images::MAX_IMAGES
+        ));
+    }
+    (out, report)
 }
 
 /// One line to stdout for the streaming debug commands (see the `outln!` macro). These

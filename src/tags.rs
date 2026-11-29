@@ -93,20 +93,191 @@ impl RawDoc<'_> {
     /// what PDFium can tell about it. Debug view for `dump --images` (achado 015): it also
     /// rasterizes each image with its mask, so it is slow on image-heavy pages.
     pub fn page_images(&self, page: &RawPage) -> Vec<ImageInfo> {
+        self.walk_images(page, true)
+    }
+
+    /// Same walk as [`Self::page_images`] without the debug-only work (no rasterization,
+    /// no decoded length, no bitmap format): what image export needs (achado 016).
+    pub fn page_image_objects(&self, page: &RawPage) -> Vec<ImageInfo> {
+        self.walk_images(page, false)
+    }
+
+    fn walk_images(&self, page: &RawPage, debug: bool) -> Vec<ImageInfo> {
         let mut walk = ImageWalk {
             b: self.b,
             doc: self.doc,
             page: page.page,
+            debug,
+            form_bounds: None,
             out: Vec::new(),
         };
         unsafe {
             let n = self.b.FPDFPage_CountObjects(page.page).max(0);
             for i in 0..n {
                 let obj = self.b.FPDFPage_GetObject(page.page, i);
+                walk.form_bounds = if is_form(self.b, obj) {
+                    content_bounds(self.b, obj, 0)
+                } else {
+                    None
+                };
                 walk.visit(obj, vec![i as usize], -1, 0);
             }
         }
         walk.out
+    }
+
+    /// The stored stream of the image object at `path` (filters not applied).
+    pub fn image_raw_data(&self, page: &RawPage, path: &[usize]) -> Vec<u8> {
+        let b = self.b;
+        unsafe {
+            match object_at(b, page.page, path) {
+                Some(obj) if b.FPDFPageObj_GetType(obj) == PAGEOBJ_IMAGE => {
+                    sized_bytes(|buf, len| b.FPDFImageObj_GetImageDataRaw(obj, buf, len))
+                }
+                _ => Vec::new(),
+            }
+        }
+    }
+
+    /// Pixels of the image object at `path` from FPDFImageObj_GetBitmap: native size,
+    /// colour space converted, no mask, no matrix (achado 015, item 2). None when PDFium
+    /// cannot decode it or it has more than `max_pixels` pixels.
+    pub fn image_pixels(
+        &self,
+        page: &RawPage,
+        path: &[usize],
+        max_pixels: u64,
+    ) -> Option<NativePixels> {
+        let b = self.b;
+        unsafe {
+            let obj = object_at(b, page.page, path)?;
+            if b.FPDFPageObj_GetType(obj) != PAGEOBJ_IMAGE {
+                return None;
+            }
+            let (mut pw, mut ph) = (0u32, 0u32);
+            if b.FPDFImageObj_GetImagePixelSize(obj, &mut pw, &mut ph) == 0
+                || u64::from(pw) * u64::from(ph) > max_pixels
+            {
+                return None;
+            }
+            let bm = b.FPDFImageObj_GetBitmap(obj);
+            if bm.is_null() {
+                return None;
+            }
+            let px = bitmap_pixels(b, bm);
+            b.FPDFBitmap_Destroy(bm);
+            px
+        }
+    }
+}
+
+/// Decoded pixels, packed rows, 8 bits per channel: 1 = grey, 3 = RGB, 4 = RGBA.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NativePixels {
+    pub width: u32,
+    pub height: u32,
+    pub channels: u8,
+    pub data: Vec<u8>,
+}
+
+/// Copies a PDFium bitmap (BGR-ordered, `stride` bytes per row) into packed RGB/RGBA/grey.
+unsafe fn bitmap_pixels(b: &dyn PdfiumLibraryBindings, bm: FPDF_BITMAP) -> Option<NativePixels> {
+    unsafe {
+        let (w, h) = (b.FPDFBitmap_GetWidth(bm), b.FPDFBitmap_GetHeight(bm));
+        let (w, h) = (usize::try_from(w).ok()?, usize::try_from(h).ok()?);
+        let stride = usize::try_from(b.FPDFBitmap_GetStride(bm)).ok()?;
+        let (src, dst) = match b.FPDFBitmap_GetFormat(bm) {
+            BITMAP_GRAY => (1, 1),
+            BITMAP_BGR => (3, 3),
+            BITMAP_BGRX => (4, 3),
+            BITMAP_BGRA => (4, 4),
+            _ => return None,
+        };
+        if w == 0 || h == 0 || stride < w * src {
+            return None;
+        }
+        let buf = b.FPDFBitmap_GetBuffer_as_slice(bm);
+        if buf.len() < stride * (h - 1) + w * src {
+            return None;
+        }
+        let mut data = Vec::with_capacity(w * h * dst);
+        for row in 0..h {
+            let line = &buf[row * stride..row * stride + w * src];
+            for px in line.chunks_exact(src) {
+                match dst {
+                    1 => data.push(px[0]),
+                    3 => data.extend_from_slice(&[px[2], px[1], px[0]]),
+                    _ => data.extend_from_slice(&[px[2], px[1], px[0], px[3]]),
+                }
+            }
+        }
+        Some(NativePixels {
+            width: u32::try_from(w).ok()?,
+            height: u32::try_from(h).ok()?,
+            channels: dst as u8,
+            data,
+        })
+    }
+}
+
+/// The object at `path` (`[i]` top level, `[i, j, …]` inside forms).
+unsafe fn object_at(
+    b: &dyn PdfiumLibraryBindings,
+    page: FPDF_PAGE,
+    path: &[usize],
+) -> Option<FPDF_PAGEOBJECT> {
+    unsafe {
+        let (&first, rest) = path.split_first()?;
+        let mut obj = b.FPDFPage_GetObject(page, c_int::try_from(first).ok()?);
+        for &j in rest {
+            if obj.is_null() || !is_form(b, obj) {
+                return None;
+            }
+            obj = b.FPDFFormObj_GetObject(obj, c_ulong::try_from(j).ok()?);
+        }
+        (!obj.is_null()).then_some(obj)
+    }
+}
+
+/// Union of the bounds of a form's descendants that have an area. An empty child form
+/// stretches PDFium's bounds of the USGS map form to the page corner (achado 015,
+/// item 5): `x=0 y=792 w=0 h=0` against children at x 141–569, y 508–757.
+unsafe fn content_bounds(
+    b: &dyn PdfiumLibraryBindings,
+    obj: FPDF_PAGEOBJECT,
+    depth: usize,
+) -> Option<[f32; 4]> {
+    if obj.is_null() {
+        return None;
+    }
+    unsafe {
+        if is_form(b, obj) {
+            if depth >= MAX_DEPTH {
+                return None;
+            }
+            let mut acc: Option<[f32; 4]> = None;
+            for j in 0..b.FPDFFormObj_CountObjects(obj).max(0) {
+                let child = b.FPDFFormObj_GetObject(obj, j as c_ulong);
+                if let Some(r) = content_bounds(b, child, depth + 1) {
+                    acc = Some(match acc {
+                        None => r,
+                        Some(a) => [
+                            a[0].min(r[0]),
+                            a[1].min(r[1]),
+                            a[2].max(r[2]),
+                            a[3].max(r[3]),
+                        ],
+                    });
+                }
+            }
+            return acc;
+        }
+        let (mut l, mut bo, mut r, mut t) = (0f32, 0f32, 0f32, 0f32);
+        if b.FPDFPageObj_GetBounds(obj, &mut l, &mut bo, &mut r, &mut t) == 0 {
+            return None;
+        }
+        (r - l > 0.0 && t - bo > 0.0 && [l, bo, r, t].iter().all(|v| v.is_finite()))
+            .then_some([l, bo, r, t])
     }
 }
 
@@ -285,6 +456,9 @@ pub struct ImageInfo {
     /// FPDFImageObj_GetRenderedBitmap (mask and matrix applied): format, size, and the
     /// number of pixels with alpha < 255 and with alpha == 0 (BGRA only).
     pub rendered: Option<(&'static str, i32, i32, usize, usize)>,
+    /// For an image inside a top-level form XObject: that form's content bounds (PDF
+    /// user space, left, bottom, right, top), children without area ignored.
+    pub form_bounds: Option<[f32; 4]>,
 }
 
 fn bitmap_format(f: c_int) -> &'static str {
@@ -345,6 +519,10 @@ struct ImageWalk<'w> {
     b: &'w dyn PdfiumLibraryBindings,
     doc: FPDF_DOCUMENT,
     page: FPDF_PAGE,
+    /// Also the debug-only measures (decoded length, bitmap format, rendered bitmap).
+    debug: bool,
+    /// [`ImageInfo::form_bounds`] of the top-level object being walked.
+    form_bounds: Option<[f32; 4]>,
     out: Vec<ImageInfo>,
 }
 
@@ -421,9 +599,15 @@ impl ImageWalk<'_> {
                 })
                 .collect();
             let raw = sized_bytes(|buf, len| b.FPDFImageObj_GetImageDataRaw(obj, buf, len));
-            let decoded_len =
-                b.FPDFImageObj_GetImageDataDecoded(obj, std::ptr::null_mut(), 0) as usize;
-            let bitmap = {
+            let debug = self.debug;
+            let decoded_len = if debug {
+                b.FPDFImageObj_GetImageDataDecoded(obj, std::ptr::null_mut(), 0) as usize
+            } else {
+                0
+            };
+            let bitmap = if !debug {
+                None
+            } else {
                 let bm = b.FPDFImageObj_GetBitmap(obj);
                 (!bm.is_null()).then(|| {
                     let v = (
@@ -435,7 +619,9 @@ impl ImageWalk<'_> {
                     v
                 })
             };
-            let rendered = {
+            let rendered = if !debug {
+                None
+            } else {
                 let bm = b.FPDFImageObj_GetRenderedBitmap(self.doc, self.page, obj);
                 (!bm.is_null()).then(|| {
                     let (partial, clear) = alpha_counts(b, bm);
@@ -449,6 +635,11 @@ impl ImageWalk<'_> {
                     b.FPDFBitmap_Destroy(bm);
                     v
                 })
+            };
+            let form_bounds = if path.len() > 1 {
+                self.form_bounds
+            } else {
+                None
             };
             ImageInfo {
                 path,
@@ -467,6 +658,7 @@ impl ImageWalk<'_> {
                 transparency: b.FPDFPageObj_HasTransparency(obj) != 0,
                 bitmap,
                 rendered,
+                form_bounds,
             }
         }
     }

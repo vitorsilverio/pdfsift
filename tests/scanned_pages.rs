@@ -221,15 +221,18 @@ fn stdout_links_are_absolute_in_the_temp_dir() {
     let Some(run) = convert(&pdf, &[]) else {
         return;
     };
+    // The PDF stem is sanitized (assets::sanitize_stem): the space becomes `_`, so the
+    // link needs `<…>` only when the temp dir itself has a space.
     let link = run
         .stdout
         .lines()
-        .find_map(|l| l.strip_prefix("![page 1 (scanned)](<"))
-        .and_then(|l| l.strip_suffix(">)"))
-        .unwrap_or_else(|| panic!("no <…> link (the name has a space): {}", run.stdout));
+        .find_map(|l| l.strip_prefix("![page 1 (scanned)]("))
+        .and_then(|l| l.strip_suffix(')'))
+        .map(|l| l.trim_start_matches('<').trim_end_matches('>'))
+        .unwrap_or_else(|| panic!("no page link: {}", run.stdout));
     assert!(!link.contains('\\'), "{link}");
     assert!(link.ends_with("/p001-page.png"), "{link}");
-    assert!(link.contains("/pdfsift/only scan-"), "{link}");
+    assert!(link.contains("/pdfsift/only_scan-"), "{link}");
     assert!(Path::new(link).is_absolute(), "{link}");
     assert_eq!(png_size(&std::fs::read(link).unwrap()), (1240, 1754));
 }
