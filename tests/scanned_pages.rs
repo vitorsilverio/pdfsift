@@ -1,0 +1,325 @@
+//! Integration tests for scanned pages (achado 017): synthetic PDFs written at test time
+//! (a full-page image, with and without an invisible OCR layer, a blank page, a full-page
+//! image under visible text), and no false alarm on any corpus PDF.
+//!
+//! Needs PDFium (see `PDFSIFT_PDFIUM`); when the library is not found the tests are
+//! skipped with a message instead of failing.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+struct Run {
+    stdout: String,
+    stderr: String,
+}
+
+/// Runs `pdfsift <pdf> [args]`; `None` when PDFium is not available.
+fn convert(pdf: &Path, args: &[&str]) -> Option<Run> {
+    let out = Command::new(env!("CARGO_BIN_EXE_pdfsift"))
+        .arg(pdf)
+        .args(args)
+        .output()
+        .expect("failed to run pdfsift");
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    if !out.status.success() {
+        if stderr.contains("PDFium library not found") {
+            eprintln!("SKIPPED: PDFium not found (set PDFSIFT_PDFIUM to run this test)");
+            return None;
+        }
+        panic!("pdfsift failed on {}: {stderr}", pdf.display());
+    }
+    Some(Run {
+        stdout: String::from_utf8(out.stdout).expect("UTF-8"),
+        stderr,
+    })
+}
+
+// ---------------------------------------------------------------- synthetic PDFs
+
+/// A page of the synthetic document.
+#[derive(Clone, Copy)]
+enum Pg {
+    /// Visible text only.
+    Text,
+    /// A full-page image, nothing else (a scanner's output).
+    Scan,
+    /// A full-page image with the text in render mode 3 (ocrmypdf's layout).
+    ScanOcr,
+    /// A full-page image under a visible paragraph (a cover with a background).
+    ImageUnderText,
+    /// Nothing at all.
+    Blank,
+    /// A full-page image with a visible page number stamped at the bottom (Bates
+    /// numbering, scanner page counters): only page furniture is text.
+    ScanStamped,
+}
+
+const W: usize = 120;
+const H: usize = 170;
+
+/// Grey pixels: white paper with dark bars where the "lines of text" are.
+fn scan_pixels() -> Vec<u8> {
+    let mut px = vec![245u8; W * H];
+    for y in 0..H {
+        for x in 0..W {
+            let line = (y / 6) % 2 == 1 && (20..150).contains(&y);
+            if line && (12..108).contains(&x) && (x / 7) % 5 != 4 {
+                px[y * W + x] = 30;
+            }
+        }
+    }
+    px
+}
+
+/// A minimal, valid PDF (uncompressed streams, exact xref offsets).
+fn build_pdf(pages: &[Pg]) -> Vec<u8> {
+    // Objects: 1 catalog, 2 pages, 3 font, 4 image, then per page: page, content.
+    let mut objs: Vec<Vec<u8>> = Vec::new();
+    let n = pages.len();
+    let kids: Vec<String> = (0..n).map(|i| format!("{} 0 R", 5 + 2 * i)).collect();
+    objs.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
+    objs.push(format!("<< /Type /Pages /Kids [{}] /Count {n} >>", kids.join(" ")).into_bytes());
+    objs.push(
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+            .to_vec(),
+    );
+    let px = scan_pixels();
+    let mut img = format!(
+        "<< /Type /XObject /Subtype /Image /Width {W} /Height {H} /ColorSpace /DeviceGray \
+         /BitsPerComponent 8 /Length {} >>\nstream\n",
+        px.len()
+    )
+    .into_bytes();
+    img.extend(&px);
+    img.extend(b"\nendstream");
+    objs.push(img);
+    let image = "q 595 0 0 842 0 0 cm /Im1 Do Q\n";
+    let text = |mode: u8| {
+        format!(
+            "BT {mode} Tr /F1 12 Tf 72 760 Td (This page has a paragraph of text that a \
+             reader can see.) Tj 0 -16 Td (A second line keeps the block honest.) Tj ET\n"
+        )
+    };
+    for (i, pg) in pages.iter().enumerate() {
+        let content = match pg {
+            Pg::Text => text(0),
+            Pg::Scan => image.to_string(),
+            Pg::ScanOcr => format!("{image}{}", text(3)),
+            Pg::ImageUnderText => format!("{image}{}", text(0)),
+            Pg::Blank => String::new(),
+            Pg::ScanStamped => format!("{image}BT /F1 9 Tf 290 30 Td ({}) Tj ET\n", i + 1),
+        };
+        objs.push(
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font \
+                 << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents {} 0 R >>",
+                6 + 2 * i
+            )
+            .into_bytes(),
+        );
+        let mut s = format!("<< /Length {} >>\nstream\n", content.len()).into_bytes();
+        s.extend(content.as_bytes());
+        s.extend(b"\nendstream");
+        objs.push(s);
+    }
+    let mut out = b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend(format!("{} 0 obj\n", i + 1).as_bytes());
+        out.extend(o);
+        out.extend(b"\nendobj\n");
+    }
+    let xref = out.len();
+    out.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for off in offsets {
+        out.extend(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    out.extend(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objs.len() + 1
+        )
+        .as_bytes(),
+    );
+    out
+}
+
+fn write_pdf(name: &str, pages: &[Pg]) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("scanned_pages");
+    std::fs::create_dir_all(&dir).expect("create test dir");
+    let path = dir.join(name);
+    std::fs::write(&path, build_pdf(pages)).expect("write test PDF");
+    path
+}
+
+/// PNG width and height from IHDR.
+fn png_size(png: &[u8]) -> (u32, u32) {
+    assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n", "PNG signature");
+    assert_eq!(&png[12..16], b"IHDR");
+    let be = |i: usize| u32::from_be_bytes([png[i], png[i + 1], png[i + 2], png[i + 3]]);
+    (be(16), be(20))
+}
+
+#[test]
+fn scanned_page_is_rendered_and_reported() {
+    let pdf = write_pdf("mixed-doc.pdf", &[Pg::Text, Pg::Scan, Pg::ScanOcr]);
+    let dir = pdf.parent().unwrap();
+    let md = dir.join("mixed-doc.md");
+    let assets = dir.join("mixed-doc_assets");
+    let _ = std::fs::remove_dir_all(&assets);
+    let Some(run) = convert(&pdf, &["-o", md.to_str().unwrap()]) else {
+        return;
+    };
+    let out = std::fs::read_to_string(&md).expect("markdown written");
+    // Page 1: text, no note.
+    assert!(out.contains("This page has a paragraph"), "{out}");
+    assert!(!out.contains("page 1 has no text"), "{out}");
+    // Page 2: the scan, as a relative link next to the .md.
+    assert!(
+        out.contains(
+            "<!-- page: 2 -->\n<!-- pdfsift: page 2 has no text layer (scanned); run OCR if \
+             its text is needed -->\n![page 2 (scanned)](mixed-doc_assets/p002-page.png)\n"
+        ),
+        "{out}"
+    );
+    assert!(
+        run.stderr.contains(
+            "warning: page 2 has no text layer (scanned?): rendered to \
+             mixed-doc_assets/p002-page.png; run OCR if its text is needed"
+        ),
+        "{}",
+        run.stderr
+    );
+    let png = std::fs::read(assets.join("p002-page.png")).expect("page image written");
+    assert_eq!(png_size(&png), (1240, 1754));
+    assert_eq!(png[25], 0, "a grey scan stays grey");
+    // Page 3: the invisible OCR text is the page text, with a note; no image.
+    assert!(
+        out.contains(
+            "<!-- pdfsift: page 3 is a scan; its text comes from an OCR layer -->\n\
+             This page has a paragraph"
+        ),
+        "{out}"
+    );
+    assert!(!assets.join("p003-page.png").exists());
+    assert!(
+        run.stderr
+            .contains("page 3 is a scan: its text comes from an OCR layer")
+    );
+    assert_eq!(run.stderr.matches("warning:").count(), 2, "{}", run.stderr);
+
+    // Deterministic: same Markdown and same bytes on a second run.
+    convert(&pdf, &["-o", md.to_str().unwrap()]).unwrap();
+    assert_eq!(std::fs::read_to_string(&md).unwrap(), out);
+    assert_eq!(std::fs::read(assets.join("p002-page.png")).unwrap(), png);
+}
+
+#[test]
+fn stdout_links_are_absolute_in_the_temp_dir() {
+    let pdf = write_pdf("only scan.pdf", &[Pg::Scan]);
+    let Some(run) = convert(&pdf, &[]) else {
+        return;
+    };
+    let link = run
+        .stdout
+        .lines()
+        .find_map(|l| l.strip_prefix("![page 1 (scanned)](<"))
+        .and_then(|l| l.strip_suffix(">)"))
+        .unwrap_or_else(|| panic!("no <…> link (the name has a space): {}", run.stdout));
+    assert!(!link.contains('\\'), "{link}");
+    assert!(link.ends_with("/p001-page.png"), "{link}");
+    assert!(link.contains("/pdfsift/only scan-"), "{link}");
+    assert!(Path::new(link).is_absolute(), "{link}");
+    assert_eq!(png_size(&std::fs::read(link).unwrap()), (1240, 1754));
+}
+
+#[test]
+fn blank_page_and_image_under_text_are_not_scans() {
+    let pdf = write_pdf("not-scans.pdf", &[Pg::Blank, Pg::ImageUnderText]);
+    let Some(run) = convert(&pdf, &[]) else {
+        return;
+    };
+    assert!(
+        run.stdout.contains("<!-- pdfsift: page 1 has no text -->"),
+        "{}",
+        run.stdout
+    );
+    assert!(run.stdout.contains("This page has a paragraph"));
+    assert!(!run.stdout.contains("scanned"), "{}", run.stdout);
+    assert!(!run.stdout.contains("OCR"), "{}", run.stdout);
+    assert!(!run.stderr.contains("warning"), "{}", run.stderr);
+}
+
+#[test]
+fn pages_option_renders_only_selected_scans() {
+    let pdf = write_pdf("select.pdf", &[Pg::Scan, Pg::Text]);
+    let dir = pdf.parent().unwrap();
+    let md = dir.join("select.md");
+    let assets = dir.join("select_assets");
+    let _ = std::fs::remove_dir_all(&assets);
+    let Some(_) = convert(&pdf, &["--pages", "2", "-o", md.to_str().unwrap()]) else {
+        return;
+    };
+    assert!(!assets.exists(), "page 1 was not selected");
+}
+
+#[test]
+fn scan_with_only_a_stamped_page_number_is_a_scan() {
+    let pdf = write_pdf(
+        "stamped.pdf",
+        &[Pg::ScanStamped, Pg::ScanStamped, Pg::ScanStamped],
+    );
+    let Some(run) = convert(&pdf, &[]) else {
+        return;
+    };
+    for n in 1..=3 {
+        assert!(
+            run.stdout.contains(&format!("![page {n} (scanned)](")),
+            "{}",
+            run.stdout
+        );
+    }
+}
+
+// ---------------------------------------------------------------- corpus
+
+fn pdfs_under(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            pdfs_under(&p, out);
+        } else if p.extension().is_some_and(|e| e == "pdf") {
+            out.push(p);
+        }
+    }
+}
+
+/// No corpus page is a scan (achado 017, table 1: highest image coverage 0.177, USGS
+/// p. 2, photos), so no corpus output may mention one.
+#[test]
+fn no_false_alarm_on_the_corpus() {
+    let mut pdfs = Vec::new();
+    pdfs_under(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus"),
+        &mut pdfs,
+    );
+    pdfs.sort();
+    assert!(pdfs.len() >= 18, "corpus not found");
+    for pdf in pdfs {
+        let Some(run) = convert(&pdf, &[]) else {
+            return;
+        };
+        for bad in ["(scanned", "OCR layer", "has no text"] {
+            assert!(
+                !run.stdout.contains(bad) && !run.stderr.contains(bad),
+                "{}: {bad}\n{}",
+                pdf.display(),
+                run.stderr
+            );
+        }
+    }
+}

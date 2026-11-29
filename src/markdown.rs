@@ -10,7 +10,7 @@
 //! the outline, then `H1`..`H6` tags, then typography. Only one source is used per
 //! document, so two sources never disagree inside one output. When unsure, a paragraph.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::layout::group::{
     ALIGN_TOL, BASELINE_TOL, LINE_SPLIT_GAP, SCRIPT_MAX_RATIO, SIZE_TOL, WORD_GAP, is_marker,
@@ -48,6 +48,21 @@ pub struct Options {
     pub pages: Option<BTreeSet<usize>>,
     pub page_markers: bool,
     pub heading_source: HeadingSource,
+    /// Scan classification by 1-based page (achado 017). A page missing here was not
+    /// classified (an empty one is then reported as possibly scanned).
+    pub scans: BTreeMap<usize, ScanNote>,
+}
+
+/// What the scanned-page stage found on a page (achado 017, [`crate::scanned`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ScanNote {
+    /// Not a scan: an empty page is only blank (or holds drawings).
+    NotScanned,
+    /// Page-sized image(s), no text layer; the page was rendered to this image link
+    /// (None when it could not be rendered or written).
+    Scanned { image: Option<String> },
+    /// The text comes from an invisible OCR layer under the page image.
+    OcrLayer,
 }
 
 /// The Markdown text and the warnings for stderr.
@@ -800,6 +815,17 @@ fn escape_block_start(s: &str) -> String {
     t
 }
 
+/// A link destination: forward slashes, and `<…>` when it has a space or parentheses
+/// (CommonMark; ADR 0004).
+fn link_dest(path: &str) -> String {
+    let p = path.replace('\\', "/");
+    if p.contains([' ', '(', ')', '<', '>']) {
+        format!("<{}>", p.replace('<', "%3C").replace('>', "%3E"))
+    } else {
+        p
+    }
+}
+
 /// HTML comments must not contain `--`.
 fn comment_safe(s: &str) -> String {
     let mut out = s.replace("--", "- -");
@@ -814,6 +840,12 @@ fn comment_safe(s: &str) -> String {
 enum Item<'a> {
     PageMarker(usize),
     NoText(usize),
+    /// Blank page (classified, not a scan).
+    Blank(usize),
+    /// Scanned page and the link to its rendered image (achado 017).
+    Scanned(usize, Option<String>),
+    /// The page's text comes from an invisible OCR layer.
+    OcrLayer(usize),
     /// Level, lines, and (page, baseline of the last line, size) to rejoin a heading
     /// cut in two on one line.
     Heading(u8, Vec<Seg<'a>>, (usize, f32, f32)),
@@ -960,12 +992,40 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         if opts.page_markers {
             items.push(Item::PageMarker(p.number));
         }
+        match opts.scans.get(&p.number) {
+            Some(ScanNote::Scanned { image }) => {
+                items.push(Item::Scanned(p.number, image.clone()));
+                warnings.push(match image {
+                    Some(path) => format!(
+                        "page {} has no text layer (scanned?): rendered to {path}; run OCR \
+                         if its text is needed",
+                        p.number
+                    ),
+                    None => format!(
+                        "page {} has no text layer (scanned?); run OCR if its text is needed",
+                        p.number
+                    ),
+                });
+            }
+            Some(ScanNote::OcrLayer) if !p.blocks.is_empty() => {
+                items.push(Item::OcrLayer(p.number));
+                warnings.push(format!(
+                    "page {} is a scan: its text comes from an OCR layer and may contain \
+                     recognition errors",
+                    p.number
+                ));
+            }
+            Some(_) if p.blocks.is_empty() => items.push(Item::Blank(p.number)),
+            None if p.blocks.is_empty() => {
+                items.push(Item::NoText(p.number));
+                warnings.push(format!(
+                    "page {} has no text layer (scanned?); run OCR if its text is needed",
+                    p.number
+                ));
+            }
+            _ => {}
+        }
         if p.blocks.is_empty() {
-            items.push(Item::NoText(p.number));
-            warnings.push(format!(
-                "page {} has no text layer (scanned?); run OCR if its text is needed",
-                p.number
-            ));
             continue;
         }
         // Tables first: their blocks are replaced by one item (achado 013). Headings,
@@ -1103,6 +1163,19 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
             Item::NoText(n) => {
                 out.push_str(&format!("<!-- pdfsift: page {n} has no text layer -->\n"))
             }
+            Item::Blank(n) => out.push_str(&format!("<!-- pdfsift: page {n} has no text -->\n")),
+            Item::Scanned(n, image) => {
+                out.push_str(&format!(
+                    "<!-- pdfsift: page {n} has no text layer (scanned); run OCR if its text \
+                     is needed -->\n"
+                ));
+                if let Some(path) = image {
+                    out.push_str(&format!("![page {n} (scanned)]({})\n", link_dest(path)));
+                }
+            }
+            Item::OcrLayer(n) => out.push_str(&format!(
+                "<!-- pdfsift: page {n} is a scan; its text comes from an OCR layer -->\n"
+            )),
             Item::Heading(l, segs, _) => {
                 let mut t = escape_inline(&join_lines(segs, &ev));
                 if t.ends_with('#') {
@@ -1158,7 +1231,11 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
             }
         }
         prev_list = is_list;
-        prev_marker = is_marker || matches!(it, Item::NoText(_));
+        prev_marker = is_marker
+            || matches!(
+                it,
+                Item::NoText(_) | Item::Blank(_) | Item::OcrLayer(_) | Item::Scanned(_, None)
+            );
     }
     if !out.ends_with('\n') {
         out.push('\n');
@@ -1415,6 +1492,7 @@ mod tests {
             pages,
             page_markers,
             heading_source: HeadingSource::Auto,
+            scans: BTreeMap::new(),
         }
     }
 
