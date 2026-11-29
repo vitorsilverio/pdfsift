@@ -1,0 +1,124 @@
+//! `pdfsift blocks`: debug view of the layout stages (characters → words → lines → blocks).
+
+use std::path::Path;
+
+use anyhow::{Context, Result};
+use pdfium_render::prelude::*;
+
+use crate::engine;
+use crate::layout::{self, Block, Char, extract};
+
+pub struct Options {
+    /// 0-based page indices; None = all.
+    pub pages: Option<Vec<PdfPageIndex>>,
+    /// Also print every line with its words and gaps.
+    pub words: bool,
+    /// Print the raw characters instead of blocks.
+    pub chars: bool,
+}
+
+pub fn run(file: &Path, opts: &Options) -> Result<()> {
+    let pdfium = engine::load()?;
+    let doc = pdfium
+        .load_pdf_from_file(file, None)
+        .with_context(|| format!("cannot open {}", file.display()))?;
+    println!("== document: {}", file.display());
+    let indices: Vec<PdfPageIndex> = match &opts.pages {
+        Some(p) => p.clone(),
+        None => (0..doc.pages().len()).collect(),
+    };
+    for idx in indices {
+        let Ok(page) = doc.pages().get(idx) else {
+            println!("\n== page {} does not exist", idx + 1);
+            continue;
+        };
+        let (w, h) = (page.width().value, page.height().value);
+        println!("\n== page {} ({w:.0} x {h:.0} pt)", idx + 1);
+        if opts.chars {
+            print_chars(&extract::page_chars(&page));
+            continue;
+        }
+        let analyzed = layout::analyze_page(&page, usize::try_from(idx).map_or(0, |i| i + 1));
+        let mut prev_base = None;
+        for (i, b) in analyzed.blocks.iter().enumerate() {
+            print_block(i, b, opts.words, &mut prev_base);
+        }
+    }
+    Ok(())
+}
+
+fn print_chars(chars: &[Char]) {
+    for c in chars {
+        println!(
+            "{:?}{} x={:.1}..{:.1} y={:.1}..{:.1} base={:.1} {:.1}pt {} {}",
+            c.ch,
+            if c.generated { " (gen)" } else { "" },
+            c.bbox.left,
+            c.bbox.right,
+            c.bbox.top,
+            c.bbox.bottom,
+            c.baseline,
+            c.size,
+            c.style.label(),
+            c.font
+        );
+    }
+}
+
+fn print_block(i: usize, b: &Block, words: bool, prev_base: &mut Option<f32>) {
+    let r = &b.bbox;
+    println!(
+        "[{i:>3}] x={:>5.1} y={:>5.1} w={:>5.1} h={:>5.1}  {} line{}  {:.1}pt {}",
+        r.left,
+        r.top,
+        r.width(),
+        r.height(),
+        b.lines.len(),
+        if b.lines.len() == 1 { "" } else { "s" },
+        b.size,
+        b.style.label()
+    );
+    let text: Vec<String> = b.lines.iter().map(|l| l.text()).collect();
+    println!("      {}", text.join(" ⏎ "));
+    if words {
+        for l in &b.lines {
+            let parts: Vec<String> = l
+                .words
+                .iter()
+                .map(|w| {
+                    format!(
+                        "{}{:?}@{:.1}{}",
+                        if w.glued { "+" } else { "" },
+                        w.text,
+                        w.bbox.left,
+                        if w.style == l.style && (w.size - l.size).abs() < 0.1 {
+                            String::new()
+                        } else {
+                            format!("[{:.1}pt {}]", w.size, w.style.label())
+                        }
+                    )
+                })
+                .collect();
+            // Step from the previous printed line (blocks are in top-to-bottom order of
+            // their first line, so across blocks this is only indicative) and the widest
+            // gap between two words of the line, both in em.
+            let step = prev_base.map_or(String::from("-"), |p: f32| {
+                format!("{:.2}", (l.baseline - p) / l.size.max(0.1))
+            });
+            *prev_base = Some(l.baseline);
+            let max_gap = l
+                .words
+                .windows(2)
+                .map(|w| w[1].bbox.left - w[0].bbox.right)
+                .fold(0.0f32, f32::max)
+                / l.size.max(0.1);
+            println!(
+                "        | x={:.1} base={:.1} {:.1}pt step={step}em gap={max_gap:.2}em: {}",
+                l.bbox.left,
+                l.baseline,
+                l.size,
+                parts.join(" ")
+            );
+        }
+    }
+}

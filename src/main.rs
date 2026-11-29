@@ -1,5 +1,7 @@
+mod blocks;
 mod dump;
 mod engine;
+mod layout;
 mod tags;
 
 use std::path::PathBuf;
@@ -31,6 +33,20 @@ enum Command {
         #[arg(long)]
         no_tags: bool,
     },
+    /// Debug: print the layout blocks (characters grouped into words, lines and blocks).
+    Blocks {
+        /// PDF file to inspect.
+        file: PathBuf,
+        /// Pages to show, 1-based (e.g. "1", "2-4"). Default: all.
+        #[arg(long)]
+        pages: Option<String>,
+        /// Also print each line with its words, positions and style changes.
+        #[arg(long)]
+        words: bool,
+        /// Print the raw characters (as PDFium reports them) instead of blocks.
+        #[arg(long)]
+        chars: bool,
+    },
 }
 
 fn main() -> Result<()> {
@@ -48,6 +64,19 @@ fn main() -> Result<()> {
                 tags: !no_tags,
             };
             dump::run(&file, &opts)
+        }
+        Command::Blocks {
+            file,
+            pages,
+            words,
+            chars,
+        } => {
+            let opts = blocks::Options {
+                pages: dump::parse_pages(pages.as_deref())?,
+                words,
+                chars,
+            };
+            blocks::run(&file, &opts)
         }
     }
 }
