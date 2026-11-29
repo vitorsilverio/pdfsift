@@ -87,9 +87,9 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
     let raw = tags::RawDoc::open(doc.bindings(), &file.to_string_lossy());
 
     // ---- document ----
-    println!("== document: {}", file.display());
-    println!("version:  {:?}", doc.version());
-    println!("pages:    {}", doc.pages().len());
+    outln!("== document: {}", file.display());
+    outln!("version:  {:?}", doc.version());
+    outln!("pages:    {}", doc.pages().len());
     for (label, tag) in [
         ("title", PdfDocumentMetadataTagType::Title),
         ("author", PdfDocumentMetadataTagType::Author),
@@ -97,19 +97,19 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         ("producer", PdfDocumentMetadataTagType::Producer),
     ] {
         if let Some(t) = doc.metadata().get(tag) {
-            println!("{label:<9} {:?}", t.value());
+            outln!("{label:<9} {:?}", t.value());
         }
     }
     let tagged = raw.as_ref().map(|r| r.is_tagged());
-    println!(
+    outln!(
         "tagged:   {}",
         tagged.map_or("unknown".into(), |t| t.to_string())
     );
 
-    println!("outline:");
+    outln!("outline:");
     match doc.bookmarks().root() {
         Some(root) => print_bookmarks(&root, 1),
-        None => println!("  (none)"),
+        None => outln!("  (none)"),
     }
 
     // ---- pages ----
@@ -121,7 +121,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         let page = match doc.pages().get(idx) {
             Ok(p) => p,
             Err(_) => {
-                println!("\n== page {} does not exist", idx + 1);
+                outln!("\n== page {} does not exist", idx + 1);
                 continue;
             }
         };
@@ -138,7 +138,7 @@ fn print_bookmarks(first: &PdfBookmark, depth: usize) {
             .destination()
             .and_then(|d| d.page_index().ok())
             .map_or("?".to_string(), |i| (i + 1).to_string());
-        println!(
+        outln!(
             "{}- {:?} (p{page})",
             "  ".repeat(depth),
             bm.title().unwrap_or_default()
@@ -164,7 +164,7 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
         .rotation()
         .map(|r| format!("{r:?}"))
         .unwrap_or_default();
-    println!("\n== page {} ({w:.0} x {h:.0} pt, rotation {rot})", idx + 1);
+    outln!("\n== page {} ({w:.0} x {h:.0} pt, rotation {rot})", idx + 1);
 
     let mcids = raw.map(|r| r.object_mcids()).unwrap_or_default();
     let marks = if opts.marks {
@@ -180,7 +180,7 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
         path_area: BTreeMap::new(),
     };
 
-    println!("-- objects (content-stream order; y measured from top)");
+    outln!("-- objects (content-stream order; y measured from top)");
     for (i, obj) in page.objects().iter().enumerate() {
         let mcid = mcids.get(i).copied().filter(|m| *m >= 0);
         dump_object(&obj, &format!("{i:>4}"), 0, mcid, marks.get(i), &mut ctx);
@@ -191,24 +191,24 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
             .iter()
             .map(|(k, v)| format!("{v} {k}"))
             .collect();
-        println!(
+        outln!(
             "     paths: {} total ({})  [use --paths to list]",
             ctx.path_count,
             sizes.join(", ")
         );
     }
     if opts.marks && !ctx.mark_values.is_empty() {
-        println!(
+        outln!(
             "-- marked-content text params (objects, incl. form children; mark/key = value: count)"
         );
         for ((name, key, value), n) in &ctx.mark_values {
-            println!("     {name}/{key} = {value}: {n}");
+            outln!("     {name}/{key} = {value}: {n}");
         }
     }
 
     let links: Vec<_> = page.links().iter().collect();
     if !links.is_empty() {
-        println!("-- links");
+        outln!("-- links");
         for link in links {
             let target = link
                 .action()
@@ -220,7 +220,7 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
                 })
                 .unwrap_or_else(|| "?".into());
             let r = link.rect().map(|r| fmt_rect(&r, h)).unwrap_or_default();
-            println!("     {r}  -> {target}");
+            outln!("     {r}  -> {target}");
         }
     }
 
@@ -237,7 +237,7 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
         if let Some(raw) = raw {
             let tree = raw.structure();
             if !tree.is_empty() {
-                println!("-- structure tree");
+                outln!("-- structure tree");
                 for e in &tree {
                     print_elem(e, 1);
                 }
@@ -295,7 +295,7 @@ fn dump_object(
             } else {
                 format!(" mode={mode:?}")
             };
-            println!(
+            outln!(
                 "{id} {indent}T {bbox}  {:.1}pt w{} {:?}{}{mode}{mc}  {:?}",
                 t.scaled_font_size().value,
                 weight.map_or("?".into(), |w| w.to_string()),
@@ -323,7 +323,7 @@ fn dump_object(
                 .bits_per_pixel()
                 .map(|b| b.to_string())
                 .unwrap_or_default();
-            println!(
+            outln!(
                 "{id} {indent}I {bbox}  {px} filters=[{}] colorspace={cs} bpp={bpp}{mc}",
                 filters.join(",")
             );
@@ -331,7 +331,7 @@ fn dump_object(
         PdfPageObjectType::Path => {
             ctx.path_count += 1;
             if ctx.opts.paths {
-                println!("{id} {indent}P {bbox}{mc}");
+                outln!("{id} {indent}P {bbox}{mc}");
             } else if let Ok(q) = obj.bounds() {
                 let r = q.to_rect();
                 let (w, h) = (r.width().value, r.height().value);
@@ -347,7 +347,7 @@ fn dump_object(
         }
         PdfPageObjectType::XObjectForm => {
             let form = obj.as_x_object_form_object().unwrap();
-            println!(
+            outln!(
                 "{id} {indent}F {bbox}  form xobject, {} objects{mc}",
                 form.len()
             );
@@ -363,7 +363,7 @@ fn dump_object(
                 );
             }
         }
-        other => println!("{id} {indent}? {bbox}  {other:?}{mc}"),
+        other => outln!("{id} {indent}? {bbox}  {other:?}{mc}"),
     }
 }
 
@@ -430,33 +430,36 @@ fn dump_chars(page: &PdfPage, page_h: f32, region: Option<Region>, marks: Option
     let text = match page.text() {
         Ok(t) => t,
         Err(e) => {
-            println!("-- chars: text layer unavailable ({e:?})");
+            outln!("-- chars: text layer unavailable ({e:?})");
             return;
         }
     };
     let chars = text.chars();
     let total = chars.len();
     match region {
-        Some(r) => println!(
+        Some(r) => outln!(
             "-- chars ({total} on page; region x={} y={} w={} h={}, by loose-box center)",
-            r.x, r.y, r.w, r.h
+            r.x,
+            r.y,
+            r.w,
+            r.h
         ),
-        None => println!("-- chars ({total} on page)"),
+        None => outln!("-- chars ({total} on page)"),
     }
     if let Some((objs, _)) = &marks {
         // The char -> object map comes from a second text page on the raw handle; it lines
         // up with this one only if both have the same chars.
         if objs.len() != total {
-            println!(
+            outln!(
                 "     (warning: raw text page has {} chars, not {total}; obj= may be off)",
                 objs.len()
             );
         }
-        println!(
+        outln!(
             "     (--marks: obj= is the source object, '-' = none, e.g. generated; text params from its innermost marks)"
         );
     }
-    println!(
+    outln!(
         "     idx  char      g  loose: x      y     w     h | tight x0-x1   | orig x  base y | size font                   | gapL  gapT  gapL/size"
     );
     let mut prev: Option<PrevChar> = None;
@@ -464,7 +467,7 @@ fn dump_chars(page: &PdfPage, page_h: f32, region: Option<Region>, marks: Option
     // Iterate by index: the crate's iterator stops at the first char it fails to read.
     for i in 0..total {
         let Ok(c) = chars.get(i) else {
-            println!("  {i:>6}  (unreadable)");
+            outln!("  {i:>6}  (unreadable)");
             continue;
         };
         let generated = c.is_generated().unwrap_or(false);
@@ -569,7 +572,7 @@ fn dump_chars(page: &PdfPage, page_h: f32, region: Option<Region>, marks: Option
         if !c.has_unicode_map_error().unwrap_or(true) {
             extra.push("unicode-map-error".into());
         }
-        println!(
+        outln!(
             "  {i:>6}  {ch:<8}  {}  {loose_s} | {tight_s} | {origin_s} | {size:>4.1} {:<22} | {gap_s}{}",
             if generated { "G" } else { "." },
             truncate(strip_subset(&c.font_name()), 22),
@@ -581,7 +584,7 @@ fn dump_chars(page: &PdfPage, page_h: f32, region: Option<Region>, marks: Option
         );
     }
     if region.is_some() {
-        println!("     ({shown} chars in region)");
+        outln!("     ({shown} chars in region)");
     }
 }
 
@@ -614,7 +617,7 @@ fn print_elem(e: &tags::Elem, depth: usize) {
     if let Some(a) = &e.expansion {
         line.push_str(&format!(" e={:?}", truncate(a, 60)));
     }
-    println!("{line}");
+    outln!("{line}");
     for c in &e.children {
         print_elem(c, depth + 1);
     }
