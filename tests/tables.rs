@@ -1,0 +1,244 @@
+//! Integration tests for tables in the Markdown output (achado 013): every pipe table of
+//! the generated corpus' `source.md` must come out as the same GFM table, cell by cell,
+//! for every producer; the merged-cell grid table must come out as a layout block (the
+//! grid is uncertain); prose must never become a table. Plus the tables of the
+//! third-party papers.
+//!
+//! Needs PDFium (see `PDFSIFT_PDFIUM`); when the library is not found the tests are
+//! skipped with a message instead of failing.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// Runs `pdfsift <pdf>`; `None` when PDFium is not available.
+fn convert(pdf: &Path) -> Option<String> {
+    let out = Command::new(env!("CARGO_BIN_EXE_pdfsift"))
+        .arg(pdf)
+        .output()
+        .expect("failed to run pdfsift");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    if !out.status.success() {
+        if stderr.contains("PDFium library not found") {
+            eprintln!("skipping: PDFium not found (set PDFSIFT_PDFIUM)");
+            return None;
+        }
+        panic!("pdfsift failed on {}: {stderr}", pdf.display());
+    }
+    Some(String::from_utf8(out.stdout).expect("output is UTF-8"))
+}
+
+fn corpus(sub: &str) -> Vec<PathBuf> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/corpus")
+        .join(sub);
+    let mut out: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|e| e == "pdf"))
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort();
+    out
+}
+
+type Table = Vec<Vec<String>>;
+
+/// Cells of a pipe-table row, unescaped (`\|` → `|`, other backslash escapes dropped).
+fn cells(line: &str) -> Vec<String> {
+    let inner = line.trim().trim_start_matches('|');
+    let inner = inner.strip_suffix('|').unwrap_or(inner);
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut esc = false;
+    for c in inner.chars() {
+        match c {
+            _ if esc => {
+                cur.push(c);
+                esc = false;
+            }
+            '\\' => esc = true,
+            '|' => out.push(std::mem::take(&mut cur).trim().to_string()),
+            _ => cur.push(c),
+        }
+    }
+    out.push(cur.trim().to_string());
+    out
+}
+
+fn is_delimiter(line: &str) -> bool {
+    line.contains('-') && line.chars().all(|c| matches!(c, '|' | '-' | ':' | ' '))
+}
+
+/// Pipe tables (header row first, delimiter row dropped), outside fenced blocks.
+fn pipe_tables(md: &str) -> Vec<Table> {
+    let mut out = Vec::new();
+    let mut cur: Table = Vec::new();
+    let mut fence = false;
+    for l in md.lines() {
+        if l.starts_with("```") {
+            fence = !fence;
+        }
+        if !fence && l.starts_with('|') {
+            if !is_delimiter(l) {
+                cur.push(cells(l));
+            }
+        } else if !cur.is_empty() {
+            out.push(std::mem::take(&mut cur));
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+/// Contents of the fenced blocks.
+fn fenced(md: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur: Option<String> = None;
+    for l in md.lines() {
+        if l.starts_with("```") {
+            match cur.take() {
+                Some(b) => out.push(b),
+                None => cur = Some(String::new()),
+            }
+        } else if let Some(b) = cur.as_mut() {
+            b.push_str(l);
+            b.push('\n');
+        }
+    }
+    out
+}
+
+fn source_tables(pdf: &Path) -> Vec<Table> {
+    let doc = pdf.parent().and_then(Path::parent).expect("corpus layout");
+    let src = std::fs::read_to_string(doc.join("source.md")).expect("source.md");
+    // Grid tables (`+---+` borders, the merged-cell table) are not pipe tables: drop
+    // their lines, up to the blank line that ends them.
+    let mut grid = false;
+    let pipe: Vec<&str> = src
+        .lines()
+        .filter(|l| {
+            grid = l.starts_with('+') || grid && !l.trim().is_empty();
+            !grid
+        })
+        .collect();
+    pipe_tables(&pipe.join("\n"))
+}
+
+/// Every pipe table of the source, exactly, in every producer. One known failure:
+/// Chrome splits hard-tables' "Células com várias linhas" across pages 2 and 3; the
+/// page-2 part (header and row 1, two logical rows) is below the 3-row minimum and comes
+/// out as a layout block, the page-3 part (repeated header, rows 2–4) as a grid.
+#[test]
+fn source_pipe_tables_come_out_cell_by_cell() {
+    let mut failures = Vec::new();
+    for doc in ["kitchen-sink", "hard-tables"] {
+        for pdf in corpus(&format!("generated/{doc}/out")) {
+            let Some(md) = convert(&pdf) else { return };
+            let got = pipe_tables(&md);
+            let split = doc == "hard-tables" && pdf.ends_with("chrome.pdf");
+            for want in source_tables(&pdf) {
+                let ok = if split && want[0][0] == "Etapa" {
+                    got.iter().any(|t| t[0] == want[0] && t[1..] == want[2..])
+                        && fenced(&md).iter().any(|b| b.contains("Levantamento"))
+                } else {
+                    got.contains(&want)
+                };
+                if !ok {
+                    failures.push(format!("{}: table {:?} not found", pdf.display(), want[0]));
+                }
+            }
+            let expected = source_tables(&pdf).len();
+            if got.len() != expected {
+                failures.push(format!(
+                    "{}: {} pipe tables, expected {expected}",
+                    pdf.display(),
+                    got.len()
+                ));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// hard-tables' merged-cell table (`colspan`, `rowspan`) has an uncertain grid: it must
+/// come out as a layout block with its numbers, never as a wrong grid. LaTeX breaks it
+/// across pages 1 and 2.
+#[test]
+fn merged_cells_become_a_layout_block() {
+    for pdf in corpus("generated/hard-tables/out") {
+        let Some(md) = convert(&pdf) else { return };
+        let blocks = fenced(&md);
+        let all = blocks.concat();
+        for v in ["1.240,5", "sem investimento", "22,1"] {
+            assert!(
+                all.contains(v),
+                "{}: {v} not in a layout block",
+                pdf.display()
+            );
+        }
+        assert!(
+            !pipe_tables(&md).iter().any(|t| t[0][0] == "Indicador"),
+            "{}",
+            pdf.display()
+        );
+    }
+}
+
+/// No table and no layout block in prose: two-columns has none, and the justified
+/// paragraphs around hard-tables' borderless table stay whole paragraphs.
+#[test]
+fn prose_never_becomes_a_table() {
+    for pdf in corpus("generated/two-columns/out") {
+        let Some(md) = convert(&pdf) else { return };
+        assert!(pipe_tables(&md).is_empty(), "{}", pdf.display());
+        assert!(fenced(&md).is_empty(), "{}", pdf.display());
+    }
+    for pdf in corpus("generated/hard-tables/out") {
+        let Some(md) = convert(&pdf) else { return };
+        let paragraphs: Vec<&str> = md.split("\n\n").collect();
+        for start in [
+            "Responsabilidades extraordinariamente",
+            "O texto continua depois",
+        ] {
+            assert!(
+                paragraphs
+                    .iter()
+                    .any(|p| p.lines().any(|l| l.starts_with(start) && l.len() > 200)),
+                "{}: paragraph {start:?} not whole",
+                pdf.display()
+            );
+        }
+    }
+}
+
+/// Third-party papers: the Word tables of arXiv 2509.09931 and Table 2 of the ICASSP
+/// paper are grids; Table 1 of the ICASSP paper (`table*`, a two-level header) is a
+/// layout block; the reference list next to it is not a table (achado 013).
+#[test]
+fn third_party_tables() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/third-party/arxiv");
+    let Some(word) = convert(&dir.join("2509.09931v1.pdf")) else {
+        return;
+    };
+    let t = pipe_tables(&word);
+    assert_eq!(t.len(), 2, "{t:?}");
+    assert_eq!(t[0][0][4], "Metro Station");
+    assert_eq!(t[0][2][0], "Device");
+    assert_eq!(t[1][0].len(), 11);
+
+    let Some(icassp) = convert(&dir.join("2509.23299v2.pdf")) else {
+        return;
+    };
+    let t = pipe_tables(&icassp);
+    assert_eq!(t.len(), 1, "{t:?}");
+    assert_eq!(t[0][0][0], "System");
+    assert_eq!(t[0].len(), 12);
+    assert_eq!(t[0][8], ["MeanFlowSE", "G", "8.5", "0.013", "40.7"]);
+    let blocks = fenced(&icassp);
+    assert_eq!(blocks.len(), 1, "{blocks:?}");
+    assert!(blocks[0].contains("With Reverb") && blocks[0].contains("3.681"));
+}
