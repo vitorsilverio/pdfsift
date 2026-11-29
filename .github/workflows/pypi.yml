@@ -1,0 +1,70 @@
+# Builds the PyPI wheels (pyproject.toml: maturin, bindings = "bin"), each with the
+# pinned PDFium for its platform, and optionally publishes them.
+#
+# Manual only: run it after the dist release, with `publish` checked to upload. Uploading
+# uses PyPI trusted publishing: configure the "pypi" environment and this workflow as a
+# trusted publisher on pypi.org first (no API token in the repository).
+#
+# No sdist: building from source cannot bundle PDFium, and `cargo install pdfsift`
+# already covers that path.
+name: PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Upload the wheels to PyPI"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  wheels:
+    name: wheel (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { runner: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
+          - { runner: macos-15-intel, target: x86_64-apple-darwin }
+          - { runner: macos-15, target: aarch64-apple-darwin }
+          - { runner: windows-2022, target: x86_64-pc-windows-msvc }
+          - { runner: windows-2022, target: aarch64-pc-windows-msvc }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Bundle PDFium
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/bundle-pdfium.sh "${{ matrix.target }}" pypi/pdfsift.data/data/share/pdfsift/pdfium
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          # glibc 2.17 baseline on Linux (the bundled PDFium needs 2.16)
+          manylinux: "2_17"
+          args: --release --out dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheel-${{ matrix.target }}
+          path: dist/*.whl
+
+  publish:
+    if: ${{ inputs.publish }}
+    needs: wheels
+    runs-on: ubuntu-22.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1

@@ -17,9 +17,10 @@ Preparação da primeira release **sem publicar nada**. Atualizado a cada commit
   - Attestations do GitHub para todos os arquivos; sem auto-updater.
 - [x] **Verificado localmente**: `dist plan`; `dist build` do `x86_64-pc-windows-msvc` (zip com `pdfium/`); `install.ps1` contra um servidor HTTP local, e o `pdfsift.exe` instalado converte um PDF sem `PDFSIFT_PDFIUM`. Linux x86_64 em Docker (`rust:1.93-bookworm`): binário + `bundle-pdfium.sh` num `.tar.xz` com o layout do dist, `install.sh` (via `file://`), conversão e `dump | head` funcionam; sem o `pdfium/`, aparece o erro acionável. O binário Linux exige glibc ≥ 2.34 (Ubuntu 22.04+, Debian 12+, RHEL 9+); o PDFium em si só pede 2.16.
 
+- [x] **PyPI** (`pyproject.toml`, maturin `bindings = "bin"`): o PDFium vai em `pdfsift-0.1.0.data/data/share/pdfsift/pdfium/`, que o instalador do wheel põe em `<prefix>/share/pdfsift/pdfium/` (o executável fica em `<prefix>/bin` ou `Scripts\`; o `engine.rs` procura `../share/pdfsift/pdfium`). Funciona igual em venv, `--user` e instalação de sistema, sem pôr uma `.so` no `bin/`. Workflow `.github/workflows/pypi.yml`, **só manual** (`workflow_dispatch`, com `publish` desmarcado por padrão), wheels para os 6 alvos, manylinux 2_17, publicação por trusted publishing. Sem sdist (não teria o PDFium). Verificado: `maturin build --release` no Windows gera `pdfsift-0.1.0-py3-none-win_amd64.whl` (4,9 MB); instalado num venv, o `pdfsift.exe` converte um PDF sem `PDFSIFT_PDFIUM`.
+
 ## Pendente (agente)
 
-- [ ] PyPI (maturin `bindings = "bin"`)
 - [ ] README em inglês; `llms.txt`
 - [ ] `THIRD_PARTY_LICENSES` com o PDFium
 
