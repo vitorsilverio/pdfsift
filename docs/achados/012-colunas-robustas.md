@@ -2,12 +2,28 @@
 
 ## Estado
 
-- **Feito:** 1. texto de figuras (form XObjects < 50 % da página) não abre faixas internas (Word p. 2 corrigida). 2. vizinha que é recuo de lista não limita a coluna (USGS p. 1: 3 colunas achadas; col. 3 ainda partida em 2 bandas, item 5).
-- **Em andamento:** 3. intrusão (`table*`, ICASSP p. 4).
-- **Próximo:** intrusão (`table*`, ICASSP p. 4); teste de integração sobre os PDFs de terceiros; 4. preenchimento só em prosa; 5. XY-cut (USGS p. 1).
+- **Feito:** itens 1 (texto de figuras), 2 (recuo de lista), 3 (intrusão + réguas + vizinhas por lado), 5 (XY-cut) e o teste de integração `tests/third_party_columns.rs`.
+- **Não feito:** item 4 (preenchimento só em prosa): nenhuma página do corpus depende dele hoje. Grade de autores do ACM p. 1 (falha conhecida no teste).
 
 - **Data:** 2026-11-29
 - **Fontes:** `tests/corpus/third-party/**` (achado 010) e `tests/corpus/generated/*/out/`.
+- **Ferramenta:** `pdfsift blocks [--words]`, `dump --paths` (PDFium chromium/8179). Antes/depois comparados com `blocks` em todos os 18 PDFs (14 gerados + 4 de terceiros) a cada passo.
+
+## Resumo (antes → depois)
+
+| PDF | Página | Antes (achado 010) | Depois | Item |
+|---|---|---|---|---|
+| 2509.23299 (LaTeX ICASSP) | 1–3, 5 | certo | igual | — |
+| | 4 | `table*` cortada na medianiz | tabela + legenda em banda total, depois 2 col. | 3 |
+| 2502.12447 (LaTeX ACM) | 1 | autores por coluna | igual (**falha conhecida**) | — |
+| | 2–6 | certo | igual | — |
+| 2509.09931 (Word) | 1, 3 | certo | igual | — |
+| | 2 | 1 região, col. 2 intercalada com rótulos | 2 col.; diagrama e legendas na col. 1 | 1 |
+| fs20243057 (InDesign) | 1 | col. 3 em 3 pedaços, intercalada | título → abertura → col. 1 → col. 2 → col. 3 inteira → rodapé (banda total) | 2, 3, 5 |
+| | 2 | certo | igual | — |
+| Corpus gerado (14 PDFs, 5 produtores) | todas | — | `blocks` idêntico byte a byte | — |
+
+Ordem da p. 1 conferida contra o `expected` do manifesto nos 4 PDFs (teste `third_party_columns_and_reading_order`), exceto a grade de autores do ACM. Restam erros que não são de colunas: lista seguida de parágrafo num bloco só (Word p. 1), a legenda da Figura 1 do USGS no fim da col. 1 (o gabarito a põe depois da col. 3), rótulos do mapa do USGS como blocos de 5 pt na col. 2.
 
 ## 1. Texto de figuras
 
@@ -34,3 +50,13 @@ Medido no 2509.23299 p. 4 (`blocks --words`, `dump --paths`): só a linha de cab
 - **Regra (`columns::xy_cut`):** dentro de uma caixa (linhas × faixa de x), corta pela medianiz que cobre mais linhas da caixa (empate: a mais à esquerda); decompõe na ordem: linhas acima, lado esquerdo, lado direito, linhas abaixo. Caixa sem medianiz = região. `Region::columns` = 1 + medianizes que cobrem a linha do meio da região; `band` = componentes de regiões com linhas sobrepostas.
 - Com medianizes sobre as mesmas linhas é exatamente o modelo de bandas do achado 005: no corpus gerado e nos três arXiv, a saída de `blocks` ficou **idêntica byte a byte**.
 - **Resultado:** USGS p. 1: título → abertura → col. 1 → col. 2 → col. 3 inteira (y = 165,7…509) → rodapé. Antes a col. 3 vinha em 2 pedaços (topo logo depois da abertura).
+
+## Falhas conhecidas e limites
+
+- **Grade de autores (ACM p. 1):** a medianiz começa logo abaixo do título e engole a grade 2 × 2; sai Singh, Guan, Taneja, Ghosh. Corrigir exigiria reconhecer a grade (blocos curtos centrados, sem prosa) antes da medianiz. Não tentado.
+- **Intrusão só pela esquerda:** uma tabela larga cujas células entram na medianiz pela coluna da direita não é detectada pela intrusão (só pelas réguas, se houver). Tabelas sem réguas e com linhas de dados terminando na borda (como a Tabela 1 sem booktabs) continuariam cortadas.
+- **Réguas:** só caminhos de topo (não os de dentro de forms); qualquer caminho fino ≥ 20 pt que cruze a medianiz corta, inclusive sublinhados longos (não observado).
+- **Figuras:** só forms de topo < 50 % da página; figuras desenhadas direto no conteúdo da página (sem form) ainda podem abrir faixas internas. Imagens não são usadas.
+- **Recuo de lista:** só à direita da medianiz (escrita da esquerda para a direita).
+- **XY-cut:** escolhe a medianiz mais longa; num layout com duas medianizes de mesmo comprimento e linhas diferentes, o desempate é a mais à esquerda (não observado).
+- **Não verificado:** PDFs girados ou com CropBox deslocado; artigos de matemática com colunas de equações (item 4).
