@@ -12,8 +12,9 @@
 
 use std::collections::BTreeSet;
 
-use crate::layout::group::{ALIGN_TOL, BASELINE_TOL, SIZE_TOL, is_marker};
+use crate::layout::group::{ALIGN_TOL, BASELINE_TOL, LINE_SPLIT_GAP, SIZE_TOL, is_marker};
 use crate::layout::hyphen::{self, Candidate, Decision, DocEvidence, HyphenSignals};
+use crate::layout::table::{self, Align, Body};
 use crate::layout::{Block, CharKind, Page, Word};
 
 /// One outline (bookmark) entry, flattened in document order.
@@ -624,6 +625,8 @@ enum Item<'a> {
         segs: Vec<Seg<'a>>,
     },
     Code(String),
+    /// A table (achado 013): a grid, or rows laid out by x when the grid is uncertain.
+    Table(&'a Page, table::Body),
     /// Labels drawn inside one figure (form XObject, achado 012), in reading order.
     FigureText((usize, u32), Vec<String>),
 }
@@ -756,7 +759,29 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
             ));
             continue;
         }
+        // Tables first: their blocks are replaced by one item (achado 013). Headings,
+        // figure text and code never take part.
+        let tables = table::detect(p, |bi| {
+            let b = &p.blocks[bi];
+            figure_of(b).is_none() && level_of((pi, bi)).is_none() && !b.style.mono
+        });
+        let mut in_table = vec![None; p.blocks.len()];
+        for (ti, t) in tables.iter().enumerate() {
+            for &bi in &t.blocks {
+                if let Some(x) = in_table.get_mut(bi) {
+                    *x = Some(ti);
+                }
+            }
+        }
+        let mut emitted = vec![false; tables.len()];
         for (bi, b) in p.blocks.iter().enumerate() {
+            if let Some(ti) = in_table[bi] {
+                if !emitted[ti] {
+                    emitted[ti] = true;
+                    items.push(Item::Table(p, tables[ti].body.clone()));
+                }
+                continue;
+            }
             let segs = |skip: bool| -> Vec<Seg> {
                 b.lines
                     .iter()
@@ -889,6 +914,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                 let t = comment_safe(&texts.join(" | "));
                 out.push_str(&format!("<!-- figure text: {t} -->\n"));
             }
+            Item::Table(page, body) => out.push_str(&table_text(page, body, &ev)),
             Item::Code(t) => {
                 let fence = if t.contains("```") { "````" } else { "```" };
                 out.push_str(&format!("{fence}\n{t}\n{fence}\n"));
@@ -933,6 +959,102 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         warnings,
         heading_source: Some(used),
     }
+}
+
+/// A table as Markdown: a GFM pipe table for a grid (header = first row, cell lines
+/// joined and de-hyphenated like a paragraph, `|` escaped, empty cells empty), or a
+/// fenced block with the words at their x position for an uncertain grid.
+fn table_text(page: &Page, body: &Body, ev: &DocEvidence) -> String {
+    match body {
+        Body::Grid { align, rows } => {
+            let mut out = String::new();
+            for (ri, row) in rows.iter().enumerate() {
+                out.push('|');
+                for cell in row {
+                    let segs: Vec<Seg> = cell
+                        .iter()
+                        .map(|l| Seg {
+                            page,
+                            words: l.as_slice(),
+                        })
+                        .collect();
+                    let t = escape_inline(&join_lines(&segs, ev)).replace('|', "\\|");
+                    out.push(' ');
+                    out.push_str(&t);
+                    out.push_str(if t.is_empty() { "|" } else { " |" });
+                }
+                out.push('\n');
+                if ri == 0 {
+                    out.push('|');
+                    for a in align {
+                        out.push_str(match a {
+                            Align::Left => "---|",
+                            Align::Right => "---:|",
+                            Align::Center => ":---:|",
+                        });
+                    }
+                    out.push('\n');
+                }
+            }
+            out
+        }
+        Body::Layout { rows } => {
+            let t = layout_text(rows);
+            let fence = if t.contains("```") { "````" } else { "```" };
+            format!("{fence}\n{t}\n{fence}\n")
+        }
+    }
+}
+
+/// Rows of words as pre-formatted text, like `pdftotext -layout`: a run of words closer
+/// than a cell gap (`LINE_SPLIT_GAP`) keeps single spaces, and each run starts at the
+/// column of its x position (median character advance), at least two spaces after the
+/// previous run so columns stay apart.
+fn layout_text(rows: &[Vec<Word>]) -> String {
+    let words = || rows.iter().flatten().filter(|w| w.len > 0);
+    let mut adv: Vec<f32> = words()
+        .map(|w| w.bbox.width() / w.len as f32)
+        .filter(|a| *a > 0.0)
+        .collect();
+    adv.sort_by(f32::total_cmp);
+    let (Some(&cw), Some(left)) = (
+        adv.get(adv.len() / 2),
+        words().map(|w| w.bbox.left).reduce(f32::min),
+    ) else {
+        return String::new();
+    };
+    let mut lines = Vec::new();
+    for row in rows {
+        let mut s = String::new();
+        let mut col = 0usize;
+        let mut prev: Option<&Word> = None;
+        for w in row {
+            let at = (((w.bbox.left - left) / cw).round().max(0.0) as usize).min(col + 200);
+            match prev {
+                None => {}
+                Some(p) if w.bbox.left - p.bbox.right <= LINE_SPLIT_GAP * w.size.max(p.size) => {
+                    if !w.glued {
+                        s.push(' ');
+                        col += 1;
+                    }
+                }
+                Some(_) => {
+                    let to = at.max(col + 2);
+                    s.push_str(&" ".repeat(to - col));
+                    col = to;
+                }
+            }
+            if prev.is_none() {
+                s.push_str(&" ".repeat(at));
+                col = at;
+            }
+            s.push_str(&w.text);
+            col += w.text.chars().count();
+            prev = Some(w);
+        }
+        lines.push(s.trim_end().to_string());
+    }
+    lines.join("\n")
 }
 
 /// A bullet glyph (as opposed to an enumerator like `a)`).
