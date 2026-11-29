@@ -15,6 +15,15 @@ Dois agentes `heuristic-implementer` em worktrees manuais (`.worktrees/<nome>`, 
 
 Os agentes fazem commits pequenos e frequentes e mantêm `docs/achados/<n>-*.md` atualizado com o progresso ("Estado" no topo).
 
+## Rodada em andamento (2026-11-29, alfa)
+
+| Branch | Tarefa | Achado |
+|---|---|---|
+| `agent/tabelas` | Tabelas mínimas no Markdown (pipe table quando confiável, senão bloco alinhado) | 013 |
+| `agent/empacotamento` | `dist` com PDFium por plataforma, configuração de npm e PyPI (sem publicar), README com comparação, pânico de pipe em `dump`/`blocks` | — |
+
+Depois: o usuário verifica e **aprova antes de publicar** (crates.io, npm, PyPI, release no GitHub). Nada é publicado sem essa aprovação.
+
 ## Como retomar
 1. `git worktree list` e `git log --oneline main..agent/<nome>` para ver o que cada branch já tem.
 2. Ler o "Estado" no topo do achado de cada branch.
