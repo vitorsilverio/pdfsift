@@ -27,13 +27,14 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [x] Glifos → palavras → linhas → blocos (`src/layout`, `pdfsift blocks`, [achado 004](achados/004-agrupamento-linhas-blocos.md))
 - [ ] Usar as tags (`Note`, `LI`) quando a geometria não basta (ex.: chamada de nota no Typst)
 - [ ] Varrer marcadores vetoriais dentro de form XObjects
-- [ ] Ordem de leitura com detecção de colunas: faixas verticais vazias, detectadas **antes** da formação de linhas (achados 003 e 004)
+- [x] Ordem de leitura com detecção de colunas: medianizes como faixas verticais vazias, detectadas **antes** da formação de linhas; linha justificada não é cortada ([achado 005](achados/005-colunas-ordem-de-leitura.md))
+- [ ] Corpus: PDF real em duas colunas (arXiv com licença CC), layout com barra lateral, colunas de larguras diferentes e 3 colunas (limites não verificados do achado 005)
 - [x] Corpus com duas colunas, hifenização e ligaduras, mais saída LibreOffice com tags ([achado 003](achados/003-colunas-hifenizacao-ligaduras.md))
 - [ ] Tratar U+0002/U+00AD como especiais e normalizar U+FB00–FB06 na extração
 - [x] `dump --marks`: marcas de marked content e ActualText ([achado 007](achados/007-actualtext.md))
 - [ ] Extração: guardar por caractere o objeto de origem e suas marcas, e por página o mapa MCID → ActualText (sinais de hífen do achado 007)
 - [ ] Ler `/Artifact /Pagination /Header|/Footer` (o PDFium não expõe valores do tipo nome; achado 007) como sinal de cabeçalho/rodapé
-- [ ] Remoção de cabeçalhos, rodapés e números de página
+- [ ] Remoção de cabeçalhos, rodapés e números de página, inclusive dentro das bandas de colunas (no LaTeX o título corrente cai no topo da coluna 1 e o número da página no topo da coluna 2; achado 005)
 - [ ] Títulos (outline → tags → tipografia) com níveis
 - [ ] Parágrafos, hifenização (regra do achado 003, função pura após a ordem de leitura), fusão entre páginas e colunas
 - [ ] Ênfase inline e links
