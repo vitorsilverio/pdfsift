@@ -45,3 +45,9 @@ LibreOffice: `/c/Program Files/LibreOffice/program/soffice.exe` (version 7.2). C
 ## Layers 2 and 3: third-party files
 
 Only from sources with clear licenses listed in `docs/corpus.md` (veraPDF CC-BY-4.0, PDFium test resources BSD, US federal public domain, arXiv CC-BY or CC0; large sets like DocLayNet and olmOCR-bench go to the gitignored `corpus-cache/` and are never committed). Every committed third-party file gets an entry in `tests/corpus/MANIFEST.toml` (path, source URL, license, attribution, sha256, features). Treat third-party PDFs as untrusted input.
+
+Layer 2 exists since finding 010 (`tests/corpus/third-party/{arxiv,usgs}/`, `MANIFEST.toml` with extra `license_url`, `retrieved`, `producer`, `expected` fields, attributions in `THIRD_PARTY_LICENSES`). Lessons from selecting them:
+- Check the license on each arXiv abstract page, pin the version (`vN`) in URL and filename, and still **open the PDF**: a CC0-listed paper carried "© IEEE" and was rejected. Prefer CC BY 4.0 / CC0; no NC.
+- US government works: confirm the agency's public-domain policy and reject documents with "courtesy of" third-party images.
+- Some hosts (CDC) refuse curl with 403; pick another source rather than working around it.
+- No `source.md` exists for third-party files: the hand-verified `expected` (columns per page, first-page reading order) is the ground truth, and integration tests do not scan `third-party/` yet.

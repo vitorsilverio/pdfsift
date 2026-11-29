@@ -25,9 +25,17 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 
 9f. **Colspan só pela geometria:** quando o texto mesclado cruza a fronteira, a faixa vazia some. Dá para inferir o span sem tags nem fios? (Achado 006.)
 
+9g. **Mobília em página avulsa:** remover também números de rodapé cujo valor é o número da página (31/31 no corpus, 0 falsos) ou só o `1` isolado, como hoje? E o título corrente sem número na mesma linha? (Achado 008.)
+
+9h. **Ordem das tags:** quando confiar nela em vez da geométrica? No Word ela é a de leitura; no InDesign, não. (Achado 010.)
+
+9i. **Desifenização sem sinal (LaTeX):** as convenções por documento vêm de um produtor cada; testar em PDFs do Word, InDesign e Chrome com hifenização antes de confiar. Dicionário por idioma? (Achados 003, 009; ver também a 8.)
+
 ## Técnico
 10. **PDFium estático:** existe build estático confiável para todos os alvos (especialmente musl e Windows arm64)? Se não, qual é o plano B? (A ser respondido no spike.)
 11. **Tamanho do binário:** qual é o limite aceitável? (Estimativa: 10 a 20 MB.)
 12. ~~Corpus de testes~~: resolvido em [corpus.md](corpus.md).
-13. **Valores do tipo nome nas marcas** (`/Artifact <</Type /Pagination /Subtype /Header>>`): o PDFium não os expõe por nenhuma chamada. Ler o stream de conteúdo cru, ou abrir issue no PDFium? (Achado 007.)
+13. **Valores do tipo nome nas marcas** (`/Artifact <</Type /Pagination /Subtype /Header>>`): o PDFium não os expõe por nenhuma chamada. Ler o stream de conteúdo cru, ou abrir issue no PDFium? (Achado 007; o achado 009 infere paginação pela presença de `/Subtype`, ISO 32000-1 tabela 330, e deixa o campo `subtype` pronto.)
 14. **ActualText em PDFs de terceiros:** cobrindo vários objetos, vazio, ou dentro de form XObjects? O corpus atual não tem nenhum caso. (Achado 007.)
+15. **Texto Type3 dentro de forms com coordenadas erradas** (emojis do ICASSP caem no meio das colunas): a matriz do form não é aplicada? PDFium ou pdfium-render? O `dump` deveria mostrar objetos de forms em coordenadas da página. (Achado 010.)
+16. **Texto girado nas margens** (carimbo do arXiv): hoje só some porque o PDFium relata 0 pt. Tratar explicitamente pela rotação da matriz. (Achado 010.)

@@ -40,6 +40,8 @@ Use the most reliable signal available and fall back:
 - **Content-stream order happened to match reading order** in the 4 generated PDFs. Do not rely on it in general.
 - Images seen so far are `FlateDecode` raw pixels (they need re-encoding to PNG). JPEG (`DCTDecode`) can be copied as is.
 
+- Real third-party PDFs (finding 010): bold may lack "Bold" in the name (`NimbusRomNo9L-Medi`, `LinLibertineTB`/`TBO`), so use name suffixes and relative weight; Word tag order matches reading order but InDesign's does not; Type3 glyphs (emojis) inside form XObjects arrived in form-local coordinates (cause unverified); the rotated arXiv side stamp is reported with font size 0. Hard layouts seen: `table*` whose inner column gap sits on the page gutter, figures with many text labels, hanging-indent lists with a 0.70 em marker gap, nested 3-column layouts.
+
 ## Coordinates
 
 PDF user space has its origin at the **bottom-left**, in points (1/72 in). `pdfsift dump` prints `y` measured **from the top** (`page_height - top`). Keep this convention in anything you print. Account for page rotation and the CropBox.

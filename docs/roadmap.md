@@ -20,7 +20,7 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [ ] Relatar ao PDFium: `FPDFPageObjMark_GetParamStringValue` decodifica bytes crus como UTF-8 (achado 007; contorno: `GetParamBlobValue`)
 - [ ] Relatar ao pandoc: o writer ODT não escreve células cobertas e erra o alinhamento após rowspan (achado 006)
 - [ ] Verificar o link estático do PDFium nos alvos principais
-- [ ] Corpus inicial: ~10 PDFs gerados por nós a partir de fontes conhecidas, mais ~10 de terceiros com licença clara, com o manifesto ([corpus.md](corpus.md))
+- [ ] Corpus inicial: ~10 PDFs gerados por nós a partir de fontes conhecidas, mais ~10 de terceiros com licença clara, com o manifesto ([corpus.md](corpus.md)). Hoje: 3 gerados × 4–5 produtores; 4 de terceiros (arXiv CC BY, USGS), `MANIFEST.toml` e `THIRD_PARTY_LICENSES` ([achado 010](achados/010-colunas-pdfs-reais.md))
 - [ ] Analisar os dumps juntos e **revisar as heurísticas da arquitetura com base no que aparecer**
 
 ## Fase 2: texto estruturado (MVP)
@@ -28,15 +28,22 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [ ] Usar as tags (`Note`, `LI`) quando a geometria não basta (ex.: chamada de nota no Typst)
 - [ ] Varrer marcadores vetoriais dentro de form XObjects
 - [x] Ordem de leitura com detecção de colunas: medianizes como faixas verticais vazias, detectadas **antes** da formação de linhas; linha justificada não é cortada ([achado 005](achados/005-colunas-ordem-de-leitura.md))
-- [ ] Corpus: PDF real em duas colunas (arXiv com licença CC), layout com barra lateral, colunas de larguras diferentes e 3 colunas (limites não verificados do achado 005)
+- [x] Corpus: PDFs reais em 2 e 3 colunas (LaTeX IEEE/ACM, Word, InDesign; [achado 010](achados/010-colunas-pdfs-reais.md))
+- [ ] Colunas, correções do achado 010: cortar a medianiz onde o texto passa da borda dominante da coluna (`table*`; réguas confirmam); excluir da detecção as palavras de forms/figuras; recuo pendente de lista (< ~1,5 em só com marcadores) não limita a coluna; preenchimento medido só em linhas de prosa
+- [ ] Trocar as bandas globais por decomposição recursiva (XY-cut pela medianiz mais longa) para layouts aninhados (USGS)
+- [ ] Ordem das tags × ordem geométrica: comparar antes de preferir uma (Word confiável, InDesign não)
+- [ ] Corpus: barra lateral e colunas de larguras diferentes
 - [x] Corpus com duas colunas, hifenização e ligaduras, mais saída LibreOffice com tags ([achado 003](achados/003-colunas-hifenizacao-ligaduras.md))
-- [ ] Tratar U+0002/U+00AD como especiais e normalizar U+FB00–FB06 na extração
+- [x] Tratar U+0002/U+00AD como especiais e normalizar U+FB00–FB06 na extração ([achado 009](achados/009-extracao-sinais.md)); o hífen de fim de linha voltou ao texto
 - [x] `dump --marks`: marcas de marked content e ActualText ([achado 007](achados/007-actualtext.md))
-- [ ] Extração: guardar por caractere o objeto de origem e suas marcas, e por página o mapa MCID → ActualText (sinais de hífen do achado 007)
-- [ ] Ler `/Artifact /Pagination /Header|/Footer` (o PDFium não expõe valores do tipo nome; achado 007) como sinal de cabeçalho/rodapé
-- [ ] Remoção de cabeçalhos, rodapés e números de página, inclusive dentro das bandas de colunas (no LaTeX o título corrente cai no topo da coluna 1 e o número da página no topo da coluna 2; achado 005)
-- [ ] Títulos (outline → tags → tipografia) com níveis
-- [ ] Parágrafos, hifenização (regra do achado 003, função pura após a ordem de leitura), fusão entre páginas e colunas
+- [x] Extração: por caractere o objeto de origem, MCID, ActualText (marca e árvore) e artefato; por página o mapa MCID → ActualText (achado 009)
+- [x] `/Artifact` de paginação como sinal de mobília, inferido pela presença de `/Subtype` (o nome não é legível; achado 009)
+- [x] Remoção de cabeçalhos, rodapés e números de página, antes das colunas: 77/77 no corpus gerado, 0 remoções falsas ([achado 008](achados/008-cabecalhos-rodapes.md))
+- [ ] Mobília: cabeçalho de duas linhas, título corrente sem número, `twoside`, numeração romana → arábica (corpus e regra)
+- [ ] Títulos (outline → tags → tipografia) com níveis; negrito também por sufixos (`Medi`, `TB`, `TBO`) e peso relativo (achado 010)
+- [ ] `Word` carregar o intervalo dos seus caracteres e ligar `hyphen::decide` (achado 009: 0 erros no Typst, LibreOffice e Chrome; 5/64 no LaTeX) às linhas em ordem de leitura, depois da mobília
+- [ ] Idioma (`/Lang`) para ligar as pistas de português da desifenização
+- [ ] Parágrafos e fusão entre páginas e colunas
 - [ ] Ênfase inline e links
 - [ ] Marcadores de página; `--pages`
 - [ ] Testes de snapshot no corpus
