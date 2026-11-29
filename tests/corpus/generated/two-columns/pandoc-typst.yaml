@@ -1,0 +1,9 @@
+# Two columns on A5; the pandoc Typst template justifies text and sets `lang`,
+# which turns hyphenation on. The title block spans both columns.
+variables:
+  papersize: a5
+  columns: 2
+  fontsize: 10pt
+  margin:
+    x: 1.5cm
+    y: 1.5cm

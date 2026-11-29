@@ -1,0 +1,13 @@
+@page { size: A5; margin: 1.5cm; }
+/* Carlito (OFL) has fi/fl/ff/ffi/ffl ligatures; Chrome's default Times New Roman
+   produced none. hyphens: auto needs a hyphenation dictionary, which headless
+   Chrome on Windows did not have (no automatic hyphenation was observed). */
+html { font-size: 10pt; font-family: Carlito, sans-serif; }
+body {
+  max-width: none; margin: 0; padding: 0;
+  columns: 2; column-gap: 0.5cm;
+  text-align: justify; hyphens: auto;
+}
+/* Title, author and abstract span both columns, like LaTeX's \maketitle. */
+#title-block-header { column-span: all; }
+h1 { font-size: 1.3em; }
