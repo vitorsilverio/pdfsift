@@ -29,7 +29,7 @@
 
 use std::cmp::Ordering;
 
-use super::group::{BASELINE_TOL, MAX_LEADING};
+use super::group::{BASELINE_TOL, MAX_LEADING, is_marker};
 use super::{Rect, Word};
 
 /// Minimum width of a gutter, in em of the page's body size. Measured gutters, as the
@@ -98,6 +98,8 @@ pub struct Row {
     pub baseline: f32,
     /// Merged x-intervals covered by the words, left to right.
     pub spans: Vec<(f32, f32)>,
+    /// x-extents of the words that are list markers ([`is_marker`]), left to right.
+    pub markers: Vec<(f32, f32)>,
 }
 
 impl Row {
@@ -224,10 +226,16 @@ pub fn rows(words: &[Word]) -> Vec<Row> {
                     _ => spans.push((l, r)),
                 }
             }
+            let markers = c
+                .iter()
+                .filter(|&&i| is_marker(&words[i].text))
+                .map(|&i| (words[i].bbox.left, words[i].bbox.right))
+                .collect();
             Row {
                 baseline: words[c[0]].baseline,
                 words: c,
                 spans,
+                markers,
             }
         })
         .collect()
@@ -345,6 +353,47 @@ fn consistent(s: &Stripe, rows: &[Row], body: f32) -> Option<Stripe> {
     (left_rows >= MIN_ROWS && right_rows >= MIN_ROWS).then_some(Stripe { first: start, ..*s })
 }
 
+/// Widest slice between a gutter candidate and a neighbouring stripe that can be the
+/// marker column of a hanging-indent list, in em. InDesign (USGS fs20243057 p. 1,
+/// achado 010, finding 3): `•` 3.3 pt wide right after the gutter, then a 0.70 em
+/// marker -> text stripe (= `MIN_GUTTER`) that bounded column 3 to 0.4 em. Three-digit
+/// markers (`10.`) are about 1.2 em wide.
+pub const LIST_INDENT_MAX: f32 = 1.5;
+
+/// The neighbouring stripe `d` is the marker -> text gap of a hanging-indent list
+/// right next to `c`: the slice between them is narrower than [`LIST_INDENT_MAX`] and
+/// every word in it, over their common rows, is a list marker (at least one). Such a
+/// stripe does not bound the column on the right of `c`.
+fn hanging_indent(rows: &[Row], c: &Stripe, d: &Stripe, body: f32) -> bool {
+    // Only to the right of `c`: markers precede their text (left-to-right scripts).
+    // Applied to the left, the real gutter next to a marker column would stop bounding
+    // the marker -> text stripe, which then became a gutter itself (USGS p. 1).
+    if d.lo < c.hi {
+        return false;
+    }
+    let (lo, hi) = (c.hi, d.lo);
+    if hi - lo >= LIST_INDENT_MAX * body {
+        return false;
+    }
+    let (first, last) = (c.first.max(d.first), c.last.min(d.last));
+    if first > last {
+        return false;
+    }
+    let mut markers = 0;
+    for r in &rows[first..=last] {
+        let inside = |&(a, b): &(f32, f32)| a < hi && b > lo;
+        for sp in r.spans.iter().filter(|s| inside(s)) {
+            // Each covered span must be one marker word (a span merged from a marker
+            // and its text is not a marker column).
+            if !r.markers.iter().any(|m| m.0 <= sp.0 && m.1 >= sp.1) {
+                return false;
+            }
+            markers += 1;
+        }
+    }
+    markers > 0
+}
+
 /// Width and median fill of the text in `(lo, hi)` over the rows `first..=last`.
 fn column_shape(rows: &[Row], first: usize, last: usize, lo: f32, hi: f32) -> (f32, f32) {
     let extents: Vec<(f32, f32)> = rows[first..=last]
@@ -390,7 +439,7 @@ pub fn gutters(rows: &[Row], body: f32) -> Vec<Gutter> {
         let neighbours = all.iter().filter(|d| overlap(c, d) >= NEIGHBOR_OVERLAP * n);
         let mut lbound = f32::NEG_INFINITY;
         let mut rbound = f32::INFINITY;
-        for d in neighbours {
+        for d in neighbours.filter(|d| !hanging_indent(rows, c, d, body)) {
             if d.hi <= c.lo {
                 lbound = lbound.max(d.hi);
             } else if d.lo >= c.hi {
@@ -783,6 +832,26 @@ mod tests {
         ws.extend(two_columns(42.0, 160.0, 10.0, 340.0, 15));
         let order: Vec<(usize, usize)> = split(ws).iter().map(|p| (p.0.band, p.0.column)).collect();
         assert_eq!(order, [(0, 0), (0, 1), (1, 0), (2, 0), (2, 1)]);
+    }
+
+    #[test]
+    fn hanging_indent_list_next_to_the_gutter_does_not_cancel_it() {
+        // USGS p. 1: column 2 is a long list whose `•` sits on the column edge and
+        // whose text starts 0.7 em after it, so the marker -> text gap is empty in
+        // every row (≥ MIN_GUTTER) and used to bound column 2 to the marker.
+        let mut ws = Vec::new();
+        for r in 0..40 {
+            let base = 100.0 + r as f32 * 12.0;
+            ws.extend(justified(42.0, 202.0, base, 5, r));
+            if r % 5 == 0 {
+                ws.push(word("•", 222.0, 225.3, base));
+            }
+            ws.extend(justified(232.3, 382.0, base, 5, r + 60));
+        }
+        let parts = split(ws);
+        let cols: Vec<(usize, usize)> = parts.iter().map(|p| (p.0.column, p.0.columns)).collect();
+        assert_eq!(cols, [(0, 2), (1, 2)]);
+        assert!(parts[1].1.iter().any(|w| w.text == "•"));
     }
 
     #[test]
