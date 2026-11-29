@@ -1,0 +1,17 @@
+/* The scanned page: a named A4 page with zero margins, so Chrome prints neither its
+   header/footer nor any white border there, and the image covers the whole sheet.
+   The negative margin cancels pandoc's centred body (max-width 36em, padding 50px). */
+/* A4 like the other producers (Chrome's default is Letter); Chrome still prints its
+   header/footer on the other pages. */
+@page { size: A4; }
+@page digitalizada { size: A4; margin: 0; }
+.digitalizada {
+  page: digitalizada;
+  break-before: page;
+  width: 210mm;
+  margin-left: calc((100% - 210mm) / 2);
+}
+.digitalizada p { margin: 0; }
+.digitalizada img { display: block; width: 210mm; height: 297mm; max-width: none; }
+/* pandoc's 50px bottom padding would push an empty page after the scan. */
+body { padding-bottom: 0; }

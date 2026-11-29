@@ -1,0 +1,9 @@
+# chrome.css puts the scanned page on a named page with zero margins (no Chrome
+# header/footer there). document-css keeps pandoc's default CSS (see two-columns).
+default-image-extension: .svg
+filters:
+  - digitalizada.lua
+variables:
+  document-css: true
+css:
+  - chrome.css

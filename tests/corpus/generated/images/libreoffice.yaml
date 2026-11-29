@@ -1,0 +1,7 @@
+# The reference document adds the "Digitalizada" paragraph style (page break before
+# and after) used by digitalizada.lua for the scanned page; see
+# make-libreoffice-reference.py. LibreOffice reads the SVG chart.
+default-image-extension: .svg
+filters:
+  - digitalizada.lua
+reference-doc: libreoffice-reference.odt
