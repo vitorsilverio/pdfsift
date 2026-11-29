@@ -64,6 +64,14 @@ Microtarefas (agentes em paralelo):
 - [ ] Texto de figura: hoje é um comentário; decidir com as imagens (questão 6b)
 - [ ] Corpus: documento com imagens (raster, vetorial, decorativa, escaneada)
 
+Microtarefas, 1ª leva (agentes em paralelo):
+- [ ] **0.2.0-a** (`agent/corpus-imagens`, achado 014): documento `images` no corpus (raster JPEG e PNG, com transparência, figura vetorial, imagem decorativa, imagem repetida, página escaneada) nos 5 produtores
+- [ ] **0.2.0-b** (`agent/imagens-medidas`, achado 015): como cada produtor guarda imagens (filtros, máscaras, forms, repetição, `/Alt`, tamanho exibido × nativo, decorativas); `dump` mostra o que faltar
+- [ ] **0.2.0-c** (`agent/imagens-extracao`, achado 016): extração e gravação (JPEG sem recodificar, resto em PNG, deduplicação), caminhos da decisão 0004, `--assets`, `--no-images`, `![alt](…)` na posição de leitura
+- [ ] **0.2.0-d** (`agent/paginas-escaneadas`, achado 017): detectar página escaneada (imagem cobrindo a página, sem texto ou só com texto invisível de OCR), renderizar a página e avisar
+
+2ª leva (depois das medidas da 0.2.0-b): legenda como texto alternativo, filtro de decorativas, camada OCR invisível, texto de figura.
+
 ### 0.3.0: interface para agentes
 - [ ] `info` (metadados, páginas, se tem texto, se tem tags) e `toc` (sumário com páginas), para o agente ler só o que precisa com `--pages`
 - [ ] `--json` (espelho estruturado da saída)
