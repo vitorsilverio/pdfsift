@@ -49,6 +49,7 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 ## Fase 6: interface para agentes
 - [ ] `info`, `toc`, `--json`
 - [ ] Avisos acionáveis e códigos de saída
+- [ ] Tratar *broken pipe* sem pânico: agentes usam muito `pdfsift … | head`, e hoje o `println!` entra em pânico quando o pipe fecha
 - [ ] `--help` revisado com foco em LLMs
 - [ ] Modo `mcp`
 
