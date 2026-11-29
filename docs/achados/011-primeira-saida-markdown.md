@@ -102,11 +102,46 @@ O que muda para uma LLM:
 ## Falhas conhecidas
 - Tabelas: uma célula por parágrafo; células minúsculas podem até ser fundidas a um parágrafo anterior pela regra da minúscula.
 - Uma lista interrompida por nota de rodapé e quebra de página recomeça (`3.` sai como lista nova; o número é preservado, o aninhamento dos níveis internos se perde).
-- Marcadores de nota colados (`1Notas`, `frase.1`, Typst) e notas de rodapé como parágrafos comuns no fim da página.
+- ~~Marcadores de nota colados (`1Notas`, `frase.1`, Typst)~~: resolvido em 0.1.1-a (seção abaixo). Notas de rodapé continuam parágrafos comuns no fim da página.
 - Tipografia: um tamanho usado só no autor e numa subseção (LaTeX 12 pt) vira título; rótulos curtos em negrito no tamanho do corpo também.
 - Títulos numerados que o outline não tem e que o produtor desenha longe do número continuam juntados só quando são títulos.
 - Texto de figura em forms separados (emojis Type3 do arXiv 2509.23299) vira vários comentários `figure text` curtos.
 - Português detectado por palavras funcionais; o `/Lang` do catálogo seria melhor.
+
+## Marcadores sobrescritos (0.1.1-a, 2026-11-29)
+
+Problema: o marcador de chamada de nota saía colado (`frase.1`, `1Notas`, Typst) ou solto (`frase. 1`, LaTeX/LibreOffice/Chrome). Medido no kitchen-sink com `dump --chars`:
+
+| Produtor | Chamada | Nota | Sinal |
+|---|---|---|---|
+| pandoc-lualatex | `1` 7 pt, 3,6 pt acima da linha de 10 pt (0,36 em) | `1` 6 pt, 2,9 pt acima de 8 pt (0,36 em) | tamanho + base |
+| libreoffice | 7 pt, 4,7 pt acima de 12 pt (0,39 em) | `1` 10 pt **na base** (não é sobrescrito) | tamanho + base |
+| chrome | 10 pt, 5 pt acima de 12 pt (0,42 em) | lista `1.` na base | tamanho + base |
+| pandoc-typst | `1` **11 pt, na base**, no mesmo objeto/palavra que `frase.` | `1` 9,4 pt na base, mesma palavra que `Notas` (gap 0,05 em) | só a tinta: glifo sobrescrito da fonte, base da tinta 0,36 em acima da linha, altura 0,34 em (algarismo normal: ~0,62–0,70 em, apoiado na base) |
+
+Por isso o achado 004/skill dizia que o Typst não é detectável pela geometria: é, mas só pela caixa justa (`tight_bounds`), não pela caixa frouxa nem pelo tamanho. `Char` ganhou `ink: Option<Rect>` (extração).
+
+Regra (`markdown::superscript_line`, pura, roda no início de `render` sobre uma cópia das páginas; `Page::chars` e a desifenização não mudam):
+1. Palavra elevada: todos os chars com tamanho ≤ `SCRIPT_MAX_RATIO` (0,9) da linha e base ≥ `SCRIPT_RAISE` (0,2 em) acima da base da linha (medidos 0,36–0,42; `BASELINE_TOL` é 0,15). Palavras elevadas adjacentes (gap ≤ `WORD_GAP`) formam uma corrida; ela só é convertida se tiver algarismo e **todo** char tiver forma sobrescrita (algarismos, `+ − - = ( )`; `,` fica): `²,¹`, `⁻³`. Corrida com letra (`−(1−γ)`) fica como está, em vez de meio convertida.
+2. Tinta elevada (Typst): algarismo na base da linha com tinta de altura ≤ `INK_MAX_HEIGHT` (0,5 em) e base da tinta ≥ `INK_RAISE` (0,25 em) acima da base; convertido dentro da palavra.
+3. Marca convertida encostada na palavra anterior (gap ≤ `WORD_GAP`) é colada (`frase.¹`), e pontuação logo depois dela também (`Tan¹,`).
+4. Linha que começa com marca colada a uma letra ganha espaço (`¹ Notas`).
+Algarismos na base, `º`/`ª`, `*`, `†`, `∗`, subscritos e código (mono) não mudam.
+
+Antes/depois (todas as diferenças da saída em 14 PDFs gerados + 4 de terceiros; nenhuma não intencional):
+
+| PDF | Mudanças |
+|---|---|
+| kitchen-sink chrome, libreoffice | `frase. 1` → `frase.¹` |
+| kitchen-sink pandoc-lualatex | `frase. 1` → `frase.¹`; `1 Notas` → `¹ Notas` |
+| kitchen-sink pandoc-typst | `frase.1` → `frase.¹`; `1Notas` → `¹ Notas` |
+| arXiv 2509.09931 | autores `Tan 1 ,` → `Tan¹,` (×6); afiliação `1 Smart Nation` → `¹ Smart Nation` |
+| arXiv 2509.23299 | autores `Kang 2,1 †` → `Kang²,¹ †` etc. (×9) e afiliações `¹ ² ³`; `∥u∥ 2 2` → `∥u∥² 2` (sub fica); `(δ 2 +c)` → `(δ² +c)`; `10 −3` → `10⁻³` (×2); `[24] 1 ;` → `[24]¹;`, `[25] 2` → `[25]²`; nota `¹ https://…` `² https://…` |
+| hard-tables (5), two-columns (5), arXiv 2502.12447, USGS | nenhuma |
+
+Testes: `superscript_marks_become_unicode`, `baseline_digits_and_other_scripts_stay` (sintéticos) e `tests/markdown_output.rs::footnote_marks_are_superscripts` (todos os produtores; sem PDFium, pula).
+
+Limites: `*`, `†`, `‡` elevados não têm forma Unicode e ficam como estão (com espaço antes quando separados); um isótopo `²³⁵U` sairia `²³⁵ U`; duas notas no mesmo bloco seguem num parágrafo só (`¹ https://… ² https://…`); notas de rodapé completas (`[^n]`, ADR 0005) ficam para 0.4. Não verificado: fontes com algarismos sobrescritos em outros produtores (Word, InDesign) e caixas justas de fontes Type3.
 
 ## Mudanças fora dos módulos novos
 - `Word::chars` (intervalo em `Page::chars`) e `Page::chars` (`group.rs`, `mod.rs`); literais de teste de `columns.rs` e `furniture.rs` ganharam o campo.
