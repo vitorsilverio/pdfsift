@@ -45,3 +45,12 @@ CommonMark plus GFM pipe tables. It is consumed by LLMs first and humans second.
 ## Comparing against ground truth
 
 Generated corpus documents have `source.md`. Compare structurally (the heading list with levels, list items with depth, table cells, code blocks, image count), not by raw diff: line wrapping and producer-added text (Chrome header and footer, LaTeX running heads) legitimately differ.
+
+## Implementation (finding 011)
+
+- `src/markdown.rs` is pure: it classifies blocks and emits Markdown.
+- `src/convert.rs` is the PDFium side: outline, output and broken pipe.
+- The default command is `pdfsift <file.pdf>`, with `-o`, `--pages`, `--no-page-markers` and `-q`. The hidden `--heading-source` flag forces one heading source, for validation.
+- Headings come from **one source per document**: outline, then tags, then typography.
+- De-hyphenation runs on lines already in reading order, via `hyphen::decide`. Words carry their character range (`Word::chars` into `Page::chars`).
+- Text inside figures becomes a `<!-- figure text: … -->` comment.

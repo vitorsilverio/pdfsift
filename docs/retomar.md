@@ -5,12 +5,12 @@ Estado atual para retomar uma sessão interrompida. Atualize ao fim de cada roda
 ## Prioridade (definida pelo usuário em 2026-11-29)
 Não precisamos ser perfeitos: **bom o bastante para ser a melhor opção**. Primeiro, ser claramente melhor que `pdftotext` e publicar rápido (alfa 0.1.0); depois, subir versões com melhorias.
 
-## Rodada em andamento (2026-11-29)
+## Última rodada (2026-11-29, concluída)
 Dois agentes `heuristic-implementer` em worktrees manuais (`.worktrees/<nome>`, branch `agent/<nome>`; o isolamento de worktree do harness não funciona nesta máquina):
 
 | Branch | Tarefa | Achado |
 |---|---|---|
-| `agent/markdown` | Primeira saída Markdown: `pdfsift <arquivo.pdf>` → títulos, parágrafos (fusão entre colunas/páginas), desifenização ligada, listas simples; comparação com `pdftotext` | 011 |
+| ~~`agent/markdown`~~ | Feito: merge em main (achado 011). Primeira saída Markdown: `pdfsift <arquivo.pdf>` → títulos, parágrafos (fusão entre colunas/páginas), desifenização ligada, listas simples; comparação com `pdftotext` | 011 |
 | ~~`agent/colunas2`~~ | Feito: merge em main ([achado 012](achados/012-colunas-robustas.md)) | 012 |
 
 Os agentes fazem commits pequenos e frequentes e mantêm `docs/achados/<n>-*.md` atualizado com o progresso ("Estado" no topo).

@@ -10,6 +10,8 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 5. **Figuras vetoriais:** renderizar a região como PNG ou só emitir um marcador?
 6. **Notas de rodapé:** sintaxe `[^1]` do Markdown estendido, ou texto no fim da página?
 
+6b. **Texto de figura:** emitir como comentário `<!-- figure text: … -->` (hoje) ou omitir? (Achado 011.)
+
 ## Comportamento
 7. **Código de saída 4** (nenhum texto no documento): é erro ou sucesso com aviso? Um agente se beneficia de saber disso sem precisar ler o stderr.
 8. **Hifenização:** como tratar palavras com hífen legítimo que quebram no fim da linha? Usar um dicionário? Qual idioma?

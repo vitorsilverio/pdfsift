@@ -29,8 +29,8 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [ ] Varrer marcadores vetoriais dentro de form XObjects
 - [x] Ordem de leitura com detecção de colunas: medianizes como faixas verticais vazias, detectadas **antes** da formação de linhas; linha justificada não é cortada ([achado 005](achados/005-colunas-ordem-de-leitura.md))
 - [x] Corpus: PDFs reais em 2 e 3 colunas (LaTeX IEEE/ACM, Word, InDesign; [achado 010](achados/010-colunas-pdfs-reais.md))
-- [ ] Colunas, correções do achado 010: cortar a medianiz onde o texto passa da borda dominante da coluna (`table*`; réguas confirmam); excluir da detecção as palavras de forms/figuras; recuo pendente de lista (< ~1,5 em só com marcadores) não limita a coluna; preenchimento medido só em linhas de prosa
-- [ ] Trocar as bandas globais por decomposição recursiva (XY-cut pela medianiz mais longa) para layouts aninhados (USGS)
+- [x] Colunas robustas em PDFs reais: texto de figuras, recuo de lista, `table*` por intrusão e réguas ([achado 012](achados/012-colunas-robustas.md)). Pendentes: grade de autores (ACM), intrusão pela coluna da direita, réguas/marcadores dentro de forms, preenchimento só em linhas de prosa. Proposta original do achado 010: cortar a medianiz onde o texto passa da borda dominante da coluna (`table*`; réguas confirmam); excluir da detecção as palavras de forms/figuras; recuo pendente de lista (< ~1,5 em só com marcadores) não limita a coluna; preenchimento medido só em linhas de prosa
+- [x] Trocar as bandas globais por decomposição recursiva (XY-cut pela medianiz mais longa) para layouts aninhados (USGS)
 - [ ] Ordem das tags × ordem geométrica: comparar antes de preferir uma (Word confiável, InDesign não)
 - [ ] Corpus: barra lateral e colunas de larguras diferentes
 - [x] Corpus com duas colunas, hifenização e ligaduras, mais saída LibreOffice com tags ([achado 003](achados/003-colunas-hifenizacao-ligaduras.md))
@@ -40,12 +40,14 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [x] `/Artifact` de paginação como sinal de mobília, inferido pela presença de `/Subtype` (o nome não é legível; achado 009)
 - [x] Remoção de cabeçalhos, rodapés e números de página, antes das colunas: 77/77 no corpus gerado, 0 remoções falsas ([achado 008](achados/008-cabecalhos-rodapes.md))
 - [ ] Mobília: cabeçalho de duas linhas, título corrente sem número, `twoside`, numeração romana → arábica (corpus e regra)
-- [ ] Títulos (outline → tags → tipografia) com níveis; negrito também por sufixos (`Medi`, `TB`, `TBO`) e peso relativo (achado 010)
-- [ ] `Word` carregar o intervalo dos seus caracteres e ligar `hyphen::decide` (achado 009: 0 erros no Typst, LibreOffice e Chrome; 5/64 no LaTeX) às linhas em ordem de leitura, depois da mobília
+- [x] Títulos (outline → tags → tipografia) com níveis: 100 % no corpus gerado (achado 011). Pendente: negrito também por sufixos (`Medi`, `TB`, `TBO`) e peso relativo (achado 010)
+- [x] `Word` carregar o intervalo dos seus caracteres e ligar `hyphen::decide` (achado 009: 0 erros no Typst, LibreOffice e Chrome; 5/64 no LaTeX) às linhas em ordem de leitura, depois da mobília
 - [ ] Idioma (`/Lang`) para ligar as pistas de português da desifenização
-- [ ] Parágrafos e fusão entre páginas e colunas
+- [x] Primeira saída Markdown: `pdfsift <arquivo.pdf>`, parágrafos com fusão entre colunas e páginas, listas simples, código, texto de figura como comentário ([achado 011](achados/011-primeira-saida-markdown.md)); melhor que `pdftotext` em ordem de leitura, hífens, mobília e estrutura, pior em tabelas
 - [ ] Ênfase inline e links
-- [ ] Marcadores de página; `--pages`
+- [x] Marcadores de página; `--pages`, `-o`, `--no-page-markers`, `-q`
+- [ ] Tabelas mínimas (pipe table quando a regra de faixas do achado 002/006 for confiável), senão manter `-layout`-like em bloco de código: hoje é onde o `pdftotext -layout` ganha
+- [ ] `dump`/`blocks` sem pânico com pipe quebrado
 - [ ] Testes de snapshot no corpus
 - [ ] **Alfa 0.1.0:** publicar no crates.io, no npm e no PyPI (reservando o nome)
 
