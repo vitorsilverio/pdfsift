@@ -151,3 +151,11 @@ Vãos em em do tamanho da linha:
 1. Adicionar ao corpus um documento em **duas colunas** e com **colunas estreitas** (testa `LINE_SPLIT_GAP`, `MAX_LEADING` e a ordem de leitura).
 2. Usar as tags (Typst, Chrome) para a chamada de nota do Typst e para confirmar itens de lista.
 3. Começar a classificação (etapa 6) sobre `layout::Page`.
+
+## Validação posterior: documento `two-columns` (achado 003)
+
+Rodado depois do merge, com o `blocks` sobre `tests/corpus/generated/two-columns/out/*.pdf`:
+
+- No LaTeX (`twocolumn`, A5), o espaço entre colunas é de ≈ 0,8 em (fim de "seguinte." na coluna 1 → "são" em x=214,7 na coluna 2), **abaixo** do `LINE_SPLIT_GAP` de 0,9 em. A última linha da coluna 1 foi unida à linha da coluna 2 na mesma altura, e o bloco resultante atravessa as duas colunas (w ≈ 333 pt, contra ≈ 164 pt de uma coluna). Acontece em vários blocos nas duas páginas.
+- Isso confirma a questão aberta 9c: **um limite fixo de distância não separa colunas**. O achado 003 mediu espaços de palavras em linhas justificadas de 20 a 31 pt, maiores que os próprios espaços entre colunas (10,5 a 14,8 pt).
+- **Consequência:** a detecção de colunas (faixa vertical vazia contínua ao longo de muitas linhas, como nos achados 002 e 003) precisa rodar **antes** da formação de linhas, e nenhuma linha pode atravessar uma faixa detectada. É a próxima etapa da fase 2.

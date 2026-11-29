@@ -31,7 +31,7 @@ Entry point: `layout::analyze_page(&PdfPage, number) -> Page`. Types (`layout/mo
 | `BASELINE_TOL` | 0.15 | baseline clustering |
 | `SIZE_TOL` | 5% | same-size test |
 | `CORE` / `SCRIPT_OVERLAP` / `SCRIPT_MAX_RATIO` | 0.6 / 30% / 0.9 | superscripts merge into their line; loose boxes (1.41 em tall) cannot be used |
-| `LINE_SPLIT_GAP` | 0.9 (mono 3.0) | prose gaps ≤ 0.60, table columns ≥ 1.00. **Thin margin**, unvalidated on narrow or two-column text |
+| `LINE_SPLIT_GAP` | 0.9 (mono 3.0) | prose gaps ≤ 0.60, table columns ≥ 1.00. **Fails on two-column text**: the LaTeX A5 gutter is ≈ 0.8 em, so lines get merged across columns |
 | `MAX_LEADING` / `LEADING_GROWTH` | 1.45 / 1.3× | Chrome line with a superscript grows 1.12 → 1.40 |
 | `ALIGN_TOL` / `MAX_FIRST_INDENT` | 0.5 / 3.0 | block alignment, first-line indent |
 | `PATH_MARKER_MIN/MAX/GAP` | 0.15 / 0.6 / 1.5 | Chrome draws bullets as small vector paths, not glyphs |
@@ -46,6 +46,8 @@ When you change a tolerance: rerun `cargo test` (the corpus integration test che
 - Table detection must work on **lines and words**, not on blocks. LibreOffice's right-aligned number column sits only 0.35 em from the next column, and wrapped cells merge into neighbouring blocks. Use the shared-empty-x-range rule from finding 002.
 
 ## Known gaps (as of finding 004)
+
+- **Columns are not detected yet.** Lines can cross a column gutter (see "Validação posterior" in finding 004). Fix: detect column gutters (vertical white stripes continuous over many lines) per page **before** `lines()`, and forbid lines from crossing them. Do not just tune `LINE_SPLIT_GAP`: justified word gaps (20–31 pt) exceed real gutters (8–15 pt). Validate on `tests/corpus/generated/two-columns/`.
 
 - Typst footnote markers have body size and baseline, so geometry cannot detect them (`frase.1`). Use the `Note` tag from the structure tree.
 - Bullet paths inside form XObjects are not scanned.

@@ -32,6 +32,9 @@ Use the most reliable signal available and fall back:
 - **Group lines by baseline**, not by box overlap: LaTeX loose boxes are taller (14.1pt for 10pt text) than the line pitch (11.95pt).
 - Chrome's mid-word object splits are kerning seams (no generated space). They vanish at char level.
 - Chrome **does** emit table tags (`Table > TR > TH/TD`).
+- **Hyphens (finding 003).** PDFium turns *every* line-final hyphen after a letter into **U+0002** (`FPDFText_IsHyphen`), whatever the producer wrote. That includes real compound hyphens (`segunda-feira`, `disse-lhe`), but not hyphens after a digit. Deleting every U+0002 is wrong. Producer evidence that survives: LibreOffice-tagged wraps typesetter hyphens in `Span` with ActualText U+00AD; Typst repeats the hyphen at the start of the next line for compound words (PDFium drops it: empty text object); untagged LibreOffice puts typesetter hyphens in separate text objects. LaTeX gives no signal. The de-hyphenation rule is in finding 003 and runs **after** reading order and header/footer removal.
+- **Ligatures in text**: Chrome maps fi/fl/ff/ffi/ffl to U+FB00–FB04 plus ActualText, so always NFKC-normalize U+FB00–FB06. Carlito (LibreOffice/Chrome) also ligates `ti`, `tí`, `ft`, `fí`, which have no Unicode form; PDFium returns separate letters with the same origin.
+- **Two columns**: all producers wrote column 1 fully, then column 2, in the content stream. Gutters are 8–15 pt, smaller than justified word gaps (20–31 pt). Detect columns as continuous vertical white stripes, never by a gap threshold. Words hyphenate across column and page boundaries, and tagged `P` elements can span pages.
 - **Content-stream order happened to match reading order** in the 4 generated PDFs. Do not rely on it in general.
 - Images seen so far are `FlateDecode` raw pixels (they need re-encoding to PNG). JPEG (`DCTDecode`) can be copied as is.
 

@@ -39,7 +39,7 @@ CommonMark plus GFM pipe tables. It is consumed by LLMs first and humans second.
 - **Deterministic**: the same input and version give byte-identical output. Sort with stable keys, never iterate hash maps for output order, and keep timestamps and absolute paths out of the output.
 - **Escape** Markdown-significant characters that appear in plain text (`*`, `_`, `` ` ``, `[`, `]`, `<`, and a leading `#`, `>`, `-`, `+`, or `1.` at line start) so source text is never reinterpreted as structure.
 - **No invented content.** When unsure about structure, emit a plain paragraph. Report the uncertainty as a warning, not as made-up structure.
-- **Token economy**: drop running headers/footers and page numbers, undo end-of-line hyphenation, collapse whitespace, use a single blank line between blocks, and end the file with one trailing newline.
+- **Token economy**: drop running headers/footers and page numbers, undo end-of-line hyphenation with the rule in `docs/achados/003-colunas-hifenizacao-ligaduras.md` (never by simply deleting U+0002), collapse whitespace, use a single blank line between blocks, and end the file with one trailing newline.
 - Normalize ligatures (`ﬁ` → `fi`, `ﬂ` → `fl`, …) and use NFC Unicode.
 
 ## Comparing against ground truth

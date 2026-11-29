@@ -25,10 +25,13 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [x] Glifos → palavras → linhas → blocos (`src/layout`, `pdfsift blocks`, [achado 004](achados/004-agrupamento-linhas-blocos.md))
 - [ ] Usar as tags (`Note`, `LI`) quando a geometria não basta (ex.: chamada de nota no Typst)
 - [ ] Varrer marcadores vetoriais dentro de form XObjects
-- [ ] Ordem de leitura com detecção de colunas
+- [ ] Ordem de leitura com detecção de colunas: faixas verticais vazias, detectadas **antes** da formação de linhas (achados 003 e 004)
+- [x] Corpus com duas colunas, hifenização e ligaduras, mais saída LibreOffice com tags ([achado 003](achados/003-colunas-hifenizacao-ligaduras.md))
+- [ ] Tratar U+0002/U+00AD como especiais e normalizar U+FB00–FB06 na extração
+- [ ] `dump`: mostrar o ActualText de marked content (necessário para os sinais de hífen do Typst e do LibreOffice com tags)
 - [ ] Remoção de cabeçalhos, rodapés e números de página
 - [ ] Títulos (outline → tags → tipografia) com níveis
-- [ ] Parágrafos, hifenização, fusão entre páginas
+- [ ] Parágrafos, hifenização (regra do achado 003, função pura após a ordem de leitura), fusão entre páginas e colunas
 - [ ] Ênfase inline e links
 - [ ] Marcadores de página; `--pages`
 - [ ] Testes de snapshot no corpus

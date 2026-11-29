@@ -24,6 +24,8 @@ tests/corpus/generated/<name>/
   - `libreoffice.pdf`: pandoc → .odt → LibreOffice headless (untagged by default, fonts not embedded)
   - `chrome.pdf`: pandoc → standalone HTML → headless Chrome (tagged, no outline, keeps Chrome's date/title/URL header and footer on purpose)
 - Each document should target **specific features** (e.g. two narrow columns for hyphenation; borderless tables). Name it after the feature: `two-columns`, `borderless-tables`…
+- **Per-document options are implemented**: `<producer>.yaml` (a pandoc `--defaults` file for `pandoc-lualatex`, `pandoc-typst`, `libreoffice` (.odt step), `chrome` (.html step)) plus any files it references (e.g. `chrome.css`, `libreoffice-reference.odt`). `libreoffice-tagged.xcu` adds an extra `libreoffice-tagged.pdf` through a throwaway profile (LibreOffice 7.2 ignores JSON filter options on `--convert-to`). See `tests/corpus/generated/two-columns/` as the template.
+- Producer limits learned: headless Chrome does **not hyphenate** (no dictionary). With Times New Roman, Chrome and LibreOffice emit **no ligatures**, so force a ligature-rich font (Carlito, OFL) when ligatures matter. LibreOffice does not embed it.
 - If a document needs producer-specific options (LaTeX class options, a Typst template, LibreOffice export filters), keep them next to the source (e.g. `<name>/latex-header.tex`, `<name>/template.typ`) and teach `gen-corpus.sh` to pick them up **only when present**, so other documents are unaffected.
 - Images: create them ourselves (e.g. a small Python stdlib script). Do not download images.
 - Keep PDFs small. The committed corpus total should stay well under 50 MB.

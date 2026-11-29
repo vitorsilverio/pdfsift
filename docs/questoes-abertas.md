@@ -17,7 +17,7 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 
 9b. **Tabela ou layout de duas colunas?** As duas formam uma faixa vazia, persistente e alinhada. Que sinais as distinguem? Candidatos: o número de linhas por célula, o comprimento dos trechos, o fato de o texto continuar de uma coluna para a outra, tags e linhas vetoriais. (Levantada no achado 002.)
 
-9c. **`LINE_SPLIT_GAP` de 0.9 em resiste a colunas estreitas e justificadas?** A margem é pequena: os espaços de prosa chegam a 0.60 e as colunas de tabela começam em 1.00. O `\columnsep` padrão do LaTeX é ≈ 1 em. (Achado 004.)
+9c. ~~**`LINE_SPLIT_GAP` de 0.9 em resiste a colunas estreitas e justificadas?**~~ **Não**: o espaço entre colunas do LaTeX em A5 é ≈ 0,8 em (achado 004, validação posterior). As colunas precisam ser detectadas antes da formação de linhas. A margem é pequena: os espaços de prosa chegam a 0.60 e as colunas de tabela começam em 1.00. O `\columnsep` padrão do LaTeX é ≈ 1 em. (Achado 004.)
 
 ## Técnico
 10. **PDFium estático:** existe build estático confiável para todos os alvos (especialmente musl e Windows arm64)? Se não, qual é o plano B? (A ser respondido no spike.)
