@@ -20,9 +20,9 @@ Os agentes fazem commits pequenos e frequentes e mantêm `docs/achados/<n>-*.md`
 | Branch | Tarefa | Achado |
 |---|---|---|
 | ~~`agent/tabelas`~~ | Feito, merge em main. Tabelas mínimas no Markdown (pipe table quando confiável, senão bloco alinhado) | 013 |
-| `agent/empacotamento` | `dist` com PDFium por plataforma, configuração de npm e PyPI (sem publicar), README com comparação, pânico de pipe em `dump`/`blocks` | — |
+| ~~`agent/empacotamento`~~ | Feito, merge em main; checklist em [release-0.1.0.md](release-0.1.0.md) | `dist` com PDFium por plataforma, configuração de npm e PyPI (sem publicar), README com comparação, pânico de pipe em `dump`/`blocks` | — |
 
-Depois: o usuário verifica e **aprova antes de publicar** (crates.io, npm, PyPI, release no GitHub). Nada é publicado sem essa aprovação.
+**Situação:** tudo em main, nada publicado. Nomes livres em crates.io, npm e PyPI em 2026-11-29. Próximo: o usuário verifica e **aprova antes de publicar** (crates.io, npm, PyPI, release no GitHub). Nada é publicado sem essa aprovação.
 
 ## Como retomar
 1. `git worktree list` e `git log --oneline main..agent/<nome>` para ver o que cada branch já tem.
