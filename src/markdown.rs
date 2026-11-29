@@ -87,6 +87,17 @@ enum Kind {
     /// The list marker is the first word of the first line.
     ListItem,
     Code,
+    /// Text drawn inside a figure: (page number, form object).
+    Figure((usize, u32)),
+}
+
+/// The figure (form object) every word of the block is drawn in.
+fn figure_of(b: &Block) -> Option<u32> {
+    let mut words = b.lines.iter().flat_map(|l| &l.words);
+    let first = words.next()?.figure?;
+    words
+        .all(|w| w.figure.is_some_and(|f| f.object == first.object))
+        .then_some(first.object)
 }
 
 /// Index of a block: (page index in `pages`, block index in `Page::blocks`).
@@ -613,6 +624,8 @@ enum Item<'a> {
         segs: Vec<Seg<'a>>,
     },
     Code(String),
+    /// Labels drawn inside one figure (form XObject, achado 012), in reading order.
+    FigureText((usize, u32), Vec<String>),
 }
 
 /// A paragraph may continue in the next column or page: it does not end a sentence.
@@ -758,11 +771,12 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                     })
                     .collect()
             };
-            let kind = match level_of((pi, bi)) {
-                Some(l) => Kind::Heading(l),
-                None if b.style.mono => Kind::Code,
-                None if starts_with_list_marker(b) => Kind::ListItem,
-                None => Kind::Paragraph,
+            let kind = match (figure_of(b), level_of((pi, bi))) {
+                (Some(f), _) => Kind::Figure((p.number, f)),
+                (None, Some(l)) => Kind::Heading(l),
+                (None, None) if b.style.mono => Kind::Code,
+                (None, None) if starts_with_list_marker(b) => Kind::ListItem,
+                (None, None) => Kind::Paragraph,
             };
             match kind {
                 Kind::Heading(l) => {
@@ -782,6 +796,13 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                     items.push(Item::Heading(l, segs(false), (p.number, end, b.size)));
                 }
                 Kind::Code => items.push(Item::Code(code_text(b))),
+                Kind::Figure(f) => {
+                    let t = block_text(b);
+                    match items.last_mut() {
+                        Some(Item::FigureText(g, texts)) if *g == f => texts.push(t),
+                        _ => items.push(Item::FigureText(f, vec![t])),
+                    }
+                }
                 Kind::ListItem => {
                     let m = &b.lines[0].words[0];
                     items.push(Item::List {
@@ -861,6 +882,12 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
             Item::Paragraph { segs, .. } => {
                 out.push_str(&escape_block_start(&join_lines(segs, &ev)));
                 out.push('\n');
+            }
+            // Diagram labels and map legends are not prose: one comment keeps them for
+            // the reader without breaking the paragraphs around the figure.
+            Item::FigureText(_, texts) => {
+                let t = comment_safe(&texts.join(" | "));
+                out.push_str(&format!("<!-- figure text: {t} -->\n"));
             }
             Item::Code(t) => {
                 let fence = if t.contains("```") { "````" } else { "```" };
