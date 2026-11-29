@@ -42,8 +42,8 @@ use super::group::SIZE_TOL;
 use super::{Block, Word};
 
 /// Two words of an edge row separated by more than this (em of the larger size) are
-/// different segments. Chrome's header: date → title ≈ 25 em, LaTeX's running title →
-/// page number ≈ 20 em; word spaces are 0.17–0.6 em (finding 002) and justified gaps
+/// different segments. Chrome's header: date → title ≈ 29 em, LaTeX's running title →
+/// page number ≈ 21 em; word spaces are 0.17–0.6 em (finding 002) and justified gaps
 /// at most 3.7 em (Chrome, finding 005), but body rows never match anyway. A low
 /// value keeps `Page 3 of 10` or `29/11/2026, 08:54` (one space) in one segment.
 pub const SEGMENT_GAP: f32 = 2.0;
