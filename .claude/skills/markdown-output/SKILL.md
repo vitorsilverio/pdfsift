@@ -20,7 +20,7 @@ CommonMark plus GFM pipe tables. It is consumed by LLMs first and humans second.
 | Code block (mono lines) | fenced ```` ``` ````, indentation preserved, no language guessing |
 | Unordered list | `- ` items, nested by 2 spaces per level |
 | Ordered list | `1. ` items using the source's numbers when they are sequential |
-| Table | GFM pipe table with a header row; `\|` escaped in cells; complex merged cells: open question (HTML `<table>` is a candidate) |
+| Table | GFM pipe table: header = first logical row, delimiters `---` / `---:` / `:---:` from the measured column alignment, cell lines joined and de-hyphenated, `\|` escaped, empty cells empty. Uncertain grid (merged cells, a rejected column boundary): fenced block with the words laid out by x, like `pdftotext -layout` (finding 013). Merged cells are never rebuilt from geometry |
 | Image | `![alt](assets/p001-img01.png)`: alt from the caption, then the tag `/Alt`, then empty |
 | Link | `[text](uri)` from `/Link` annotations overlapping the text |
 | Block quote | `> ` |
@@ -54,3 +54,4 @@ Generated corpus documents have `source.md`. Compare structurally (the heading l
 - Headings come from **one source per document**: outline, then tags, then typography.
 - De-hyphenation runs on lines already in reading order, via `hyphen::decide`. Words carry their character range (`Word::chars` into `Page::chars`).
 - Text inside figures becomes a `<!-- figure text: … -->` comment.
+- Tables (finding 013): `src/layout/table.rs` (pure) finds side-by-side blocks (cells are already separate blocks), columns as empty x-stripes, logical rows by pitch mode, and validates boundaries with achado 006 variant C. A grid needs no rejected boundary and no cell hiding a cell gap; otherwise a layout block. Prose with split-off fragments is rejected because its splits do not fall in the empty stripes. Tags and rules are not used yet.
