@@ -17,6 +17,12 @@
 - **Trusted publishing** (2026-11-29): npm pelo job `publish-npm` do `release.yml` (edição manual, `allow-dirty = ["ci"]`), crates.io pelo `crates.yml` (environment `crates-io`, só `main`). O `NPM_TOKEN` fica como reserva até a 0.1.1 publicar sem ele; depois, apagar o segredo e o token no npm, e revogar o token local do crates.io (`cargo logout`).
 - **Pendências:** `cargo binstall`; atribuições das crates Rust. `CHANGELOG.md` criado.
 
+## 0.1.1 (2026-11-29)
+
+Primeira release sem tokens: npm e crates.io por trusted publishing, PyPI idem. Dois tropeços registrados:
+- **npm `E403 OIDC permission denied for this action`:** trusted publishers criados depois de 03/09/2026 só permitem `npm stage publish` por padrão; foi preciso marcar **Allow npm publish** em *Allowed actions*. O usuário também ativou "Require two-factor authentication and disallow bypass 2FA tokens". `NPM_TOKEN` apagado do repositório.
+- **Build local desatualizado:** depois do merge, o `cargo` considerou o binário da `main` atualizado e o teste novo falhou; `cargo clean -p pdfsift` resolveu. Antes de publicar, rodar os testes depois de um build limpo.
+
 ## Como publicar a próxima versão
 
 1. Subir a versão em `Cargo.toml` (e `pyproject.toml`, se ele fixar a versão), atualizar o `CHANGELOG.md`, commit na `main`.

@@ -46,14 +46,14 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 
 Cada versão tem um tema e é publicada quando todos os itens estão feitos e verificados no corpus (milestones no GitHub com o mesmo nome; a fonte da verdade é este arquivo). Critério geral: a LLM deve entender a informação sem interpretar a estrutura do PDF.
 
-### 0.1.1: correção
-- [ ] README certo nas páginas do crates.io, PyPI e npm (o da 0.1.0 diz "not released yet")
-- [ ] Primeira publicação por trusted publishing (npm e crates.io); depois apagar `NPM_TOKEN` e o token local do crates.io
+### 0.1.1: correção (publicada em 2026-11-29)
+- [x] README certo nas páginas do crates.io, PyPI e npm (o da 0.1.0 diz "not released yet")
+- [x] Primeira publicação por trusted publishing (npm e crates.io; 0.1.1 publicada em 2026-11-29); depois apagar `NPM_TOKEN` e o token local do crates.io
 - [x] Marcador de nota colado ao texto no Typst (`1Notas`), sem implementar notas ainda: separar a chamada
 
 Microtarefas (agentes em paralelo):
 - [x] **0.1.1-a** (`agent/nota-sobrescrito`): chamada de nota sobrescrita como dígitos sobrescritos Unicode (`frase.¹`) e início da nota separado (`¹ Notas…`); validação no corpus inteiro
-- [ ] **0.1.1-b** (coordenador): versão 0.1.1 no `Cargo.toml`/`pyproject.toml`, `CHANGELOG.md`, release por trusted publishing, conferir os canais, apagar os tokens antigos
+- [x] **0.1.1-b** (coordenador): versão 0.1.1 no `Cargo.toml`/`pyproject.toml`, `CHANGELOG.md`, release por trusted publishing, conferir os canais, apagar os tokens antigos
 
 ### 0.2.0: imagens
 - [ ] Extração nativa (JPEG sem recodificar, resto em PNG), deduplicação, filtro de decorativas
