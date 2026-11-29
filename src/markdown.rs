@@ -1043,6 +1043,7 @@ mod tests {
                     height: 800.0,
                     chars,
                     path_marks: Vec::new(),
+                    rules: Vec::new(),
                 }
             })
             .collect();

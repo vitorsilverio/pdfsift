@@ -476,6 +476,7 @@ mod tests {
             glued: false,
             len: text.chars().count(),
             chars: 0..0,
+            figure: None,
         }
     }
 

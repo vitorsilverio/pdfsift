@@ -89,6 +89,9 @@ pub fn words_with_hints(chars: &[Char]) -> (Vec<Word>, Vec<furniture::Hint>) {
             let same_font = c.font == w.font && c.style == w.style && same_size(c.size, w.size);
             last_left = c.bbox.left;
             if same_base && adjacent && same_font {
+                if w.figure != c.source.figure {
+                    w.figure = None;
+                }
                 w.text.push(c.ch);
                 w.bbox = w.bbox.union(&c.bbox);
                 w.len += 1;
@@ -113,6 +116,7 @@ pub fn words_with_hints(chars: &[Char]) -> (Vec<Word>, Vec<furniture::Hint>) {
             glued: !space_pending && !out.is_empty(),
             len: 1,
             chars: i..i + 1,
+            figure: c.source.figure,
         });
         space_pending = false;
         last_left = c.bbox.left;
@@ -405,6 +409,7 @@ pub fn attach_path_markers(lines: &mut [Line], marks: &[Rect]) {
                     len: 1,
                     // Drawn, not text: no chars.
                     chars: 0..0,
+                    figure: None,
                 },
             );
             l.bbox = l.bbox.union(m);
@@ -619,19 +624,24 @@ pub fn blocks_from_chars(chars: &[Char], path_marks: &[Rect]) -> Vec<Block> {
 /// Full layout grouping for one page taken alone (for tests): no furniture removal.
 #[cfg(test)]
 pub fn layout_from_chars(chars: &[Char], path_marks: &[Rect]) -> (Vec<Region>, Vec<Block>) {
-    layout_from_words(words(chars), path_marks)
+    layout_from_words(words(chars), path_marks, &[])
 }
 
 /// Layout grouping of one page's (body) words: regions (column detection,
 /// [`columns::split`]) → lines → blocks. Words are split into regions before lines
 /// are formed, so no line or block crosses a gutter. `path_marks` are bounding boxes
-/// of small vector paths that may be list bullets (see [`attach_path_markers`]).
+/// of small vector paths that may be list bullets (see [`attach_path_markers`]);
+/// `rules` are thin horizontal vector lines (table rules, achado 012).
 /// Returns the regions and the blocks, both in reading order; each block's `region`
 /// indexes the first vector.
-pub fn layout_from_words(ws: Vec<Word>, path_marks: &[Rect]) -> (Vec<Region>, Vec<Block>) {
+pub fn layout_from_words(
+    ws: Vec<Word>,
+    path_marks: &[Rect],
+    rules: &[Rect],
+) -> (Vec<Region>, Vec<Block>) {
     let mut regions = Vec::new();
     let mut out = Vec::new();
-    for (i, (region, ws)) in columns::split(ws).into_iter().enumerate() {
+    for (i, (region, ws)) in columns::split(ws, rules).into_iter().enumerate() {
         let mut ls = lines_in(ws, Some((region.rect.left, region.rect.right)));
         // A vector bullet only attaches to a line just right of it, so it cannot be
         // claimed by a line of another column.
@@ -652,6 +662,8 @@ pub struct PagePrimitives {
     pub height: f32,
     pub chars: Vec<Char>,
     pub path_marks: Vec<Rect>,
+    /// Thin horizontal vector lines ([`super::extract::page_rules`]).
+    pub rules: Vec<Rect>,
 }
 
 /// Layout of a whole document: characters → words per page; page furniture
@@ -694,7 +706,7 @@ pub fn layout_document(pages: Vec<PagePrimitives>) -> Vec<Page> {
                 }
             }
             furn.sort_by_key(|(r, _)| *r);
-            let (regions, blocks_) = layout_from_words(body, &p.path_marks);
+            let (regions, blocks_) = layout_from_words(body, &p.path_marks, &p.rules);
             let mut furniture: Vec<furniture::Furniture> = furn
                 .into_iter()
                 .flat_map(|(reason, ws)| {
@@ -1137,7 +1149,7 @@ mod tests {
                     width: 320.0,
                     height: 400.0,
                     chars: c,
-                    path_marks: Vec::new(),
+                    ..Default::default()
                 }
             })
             .collect();

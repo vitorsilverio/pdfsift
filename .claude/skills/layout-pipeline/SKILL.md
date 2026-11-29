@@ -34,14 +34,18 @@ Each `Char` has `kind: CharKind` and `source: CharSource`:
 
 **Design rule:** extraction is the only stage that touches PDFium. Every later stage is a pure function over these types and is unit-tested with synthetic data (see the tests in `group.rs` and `columns.rs`). New stages follow the same split.
 
-## Column detection (stage 4, finding 005)
+## Column detection (stage 4, findings 005 and 012)
 
-A gutter is an x-range that stays **empty in every page row** (words clustered by baseline across the whole page) over a run of rows, with text on both sides. A fixed gap threshold cannot work: justified word gaps (up to 3.7 em) exceed real gutters (0.75–1.42 em). The steps:
+A gutter is an x-range that stays **empty in every page row** (words clustered by baseline across the whole page) over a run of rows, with text on both sides. A fixed gap threshold cannot work: justified word gaps (up to 3.7 em) exceed real gutters (0.75–1.42 em generated, 1.7–2.5 em in real papers). The steps:
 
-1. Sweep the rows and keep the free x-intervals as stripes that narrow row by row. Every free interval starts a stripe unless an identical one is alive, so a live page margin does not hide a gutter.
-2. A stripe is consistent when it has `MIN_ROWS` rows with text on each side. Leading left-only rows more than `MAX_LEADING` above the first right-side row go to the band above (the short last line of a full-width abstract). Right-only leading rows **stay**: moving them up would read column 2 before column 1.
-3. A consistent stripe is a gutter when both of its columns are at least `MIN_COLUMN_WIDTH` wide with median fill of at least `MIN_FILL`. Columns are bounded by **any** other empty stripe covering `NEIGHBOR_OVERLAP` of its rows, which is what rejects tables. Overlapping gutters are merged.
-4. Rows covered by the same gutters form a band. Reading order is bands top to bottom, then columns left to right.
+1. Row spans for detection (`columns::occupied`): a word of a **figure** (`Word::figure`: all chars inside one top-level form XObject smaller than half the page, set by extraction) occupies the x-union of its figure's placed words, so diagram-internal gaps never become stripes; figure words outside their form (misplaced Type3 glyphs) occupy nothing.
+2. Sweep the rows and keep the free x-intervals as stripes that narrow row by row. Every free interval starts a stripe unless an identical one is alive, so a live page margin does not hide a gutter.
+3. A stripe is consistent when it has `MIN_ROWS` rows with text on each side. Leading left-only rows more than `MAX_LEADING` above the first right-side row go to the band above (the short last line of a full-width abstract). Right-only leading rows **stay**: moving them up would read column 2 before column 1.
+4. A consistent stripe is a gutter when both of its columns are at least `MIN_COLUMN_WIDTH` wide with median fill of at least `MIN_FILL` (`columns_of`). Columns are bounded by **any** other empty stripe covering `NEIGHBOR_OVERLAP` of the rows **with text on that side** (page rows also hold the other column's baselines), which is what rejects tables. A stripe right of the gutter separated from it by < `LIST_INDENT_MAX` (1.5 em) holding only list markers is a hanging-indent list and bounds nothing (InDesign marker gap 0.70 em).
+5. Cuts (`cut_intrusions`): rows whose text passes the justified right edge of the left column (most populated cluster of line ends, `EDGE_TOL` 0.05 em, ≥ `EDGE_SHARE` 30 %) by > `INTRUSION` (0.3 em), and horizontal rules (`extract::page_rules`) reaching `RULE_REACH` (2 em) into both columns, split the gutter; each piece is re-validated. Left column only: hanging reference labels cross the right column's left edge legitimately. Overlapping gutters are merged.
+6. Regions: recursive **XY-cut** along the longest gutter first (above, left, right, below). Same result as "bands top to bottom, columns left to right" when gutters share rows; on nested layouts (USGS: column 3 beside a lead paragraph over columns 1–2) the long column is read whole. `Region::columns` = 1 + gutters at the region's middle row; `band` = regions linked by overlapping rows.
+
+`tests/third_party_columns.rs` checks columns per page and page-1 reading order on the 4 real PDFs (known failure: the ACM author grid, read by column).
 
 Be conservative: when unsure, there are no columns (one region). A table must never become page columns: that is the table stage's job.
 
@@ -74,7 +78,8 @@ Furniture is removed **before** column detection, so it never opens a column reg
 | `MIN_ROWS` | 6 | Chrome rivers last ≤ 8 page rows (≈ 4 column lines); columns have 20–55 rows |
 | `MIN_COLUMN_WIDTH` | 10 | corpus columns 13.3–16.5 em; river halves ≤ 7.5 em |
 | `MIN_FILL` | 0.5 | prose 0.97–1.00; lowest 0.59 (LibreOffice p. 1, indented abstract) |
-| `NEIGHBOR_OVERLAP` | 0.5 | table cell stripes bound the columns, so tables are rejected |
+| `NEIGHBOR_OVERLAP` | 0.5 | table cell stripes bound the columns, so tables are rejected; counted on rows with text on the neighbour's side (finding 012) |
+| `LIST_INDENT_MAX` / `EDGE_TOL` / `EDGE_SHARE` / `INTRUSION` / `RULE_REACH` / `FIGURE_RECT_TOL` | 1.5 / 0.05 / 30% / 0.3 / 2.0 / 0.5 | finding 012 (list marker slice, justified edge, `table*` intrusion 0.58 em, booktabs rules, Type3 glyphs outside their form) |
 
 When you change a tolerance: rerun `cargo test` (the corpus integration tests check key structures for every producer, two-column reading order against `source.md`, and the column invariant on every corpus document) and record the reason in a finding.
 
@@ -92,7 +97,7 @@ When you change a tolerance: rerun `cargo test` (the corpus integration tests ch
 - Paragraphs that continue across a column or page boundary are two blocks. Join them after stage 5, together with de-hyphenation (finding 003).
 - Not validated: unequal column widths, sidebars narrower than 10 em (they are rejected, so text interleaves), real 3-column pages, real two-column papers (arXiv). A long list whose marker sits ≥ 0.7 em from its text, covering half a column, would cancel the page gutter.
 - Typst footnote markers have body size and baseline, so geometry cannot detect them (`frase.1`). Use the `Note` tag from the structure tree.
-- Bullet paths inside form XObjects are not scanned.
+- Bullet paths and rules inside form XObjects are not scanned. Figures drawn without a form XObject still shape gutters (finding 012).
 - Rotation and CropBox offsets are not handled.
 - `blocks` panics on a broken pipe (known issue).
 

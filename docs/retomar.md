@@ -11,7 +11,7 @@ Dois agentes `heuristic-implementer` em worktrees manuais (`.worktrees/<nome>`, 
 | Branch | Tarefa | Achado |
 |---|---|---|
 | `agent/markdown` | Primeira saída Markdown: `pdfsift <arquivo.pdf>` → títulos, parágrafos (fusão entre colunas/páginas), desifenização ligada, listas simples; comparação com `pdftotext` | 011 |
-| `agent/colunas2` | Colunas robustas nos PDFs reais (correções do achado 010; decomposição recursiva) | 012 |
+| ~~`agent/colunas2`~~ | Feito: merge em main ([achado 012](achados/012-colunas-robustas.md)) | 012 |
 
 Os agentes fazem commits pequenos e frequentes e mantêm `docs/achados/<n>-*.md` atualizado com o progresso ("Estado" no topo).
 
