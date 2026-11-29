@@ -18,6 +18,7 @@ pub mod extract;
 pub mod furniture;
 pub mod group;
 pub mod hyphen;
+pub mod table;
 
 pub use columns::Region;
 

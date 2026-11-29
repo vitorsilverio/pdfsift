@@ -19,7 +19,7 @@ Os agentes fazem commits pequenos e frequentes e mantêm `docs/achados/<n>-*.md`
 
 | Branch | Tarefa | Achado |
 |---|---|---|
-| `agent/tabelas` | Tabelas mínimas no Markdown (pipe table quando confiável, senão bloco alinhado) | 013 |
+| ~~`agent/tabelas`~~ | Feito, merge em main. Tabelas mínimas no Markdown (pipe table quando confiável, senão bloco alinhado) | 013 |
 | `agent/empacotamento` | `dist` com PDFium por plataforma, configuração de npm e PyPI (sem publicar), README com comparação, pânico de pipe em `dump`/`blocks` | — |
 
 Depois: o usuário verifica e **aprova antes de publicar** (crates.io, npm, PyPI, release no GitHub). Nada é publicado sem essa aprovação.

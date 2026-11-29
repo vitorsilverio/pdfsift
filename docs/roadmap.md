@@ -46,7 +46,8 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [x] Primeira saída Markdown: `pdfsift <arquivo.pdf>`, parágrafos com fusão entre colunas e páginas, listas simples, código, texto de figura como comentário ([achado 011](achados/011-primeira-saida-markdown.md)); melhor que `pdftotext` em ordem de leitura, hífens, mobília e estrutura, pior em tabelas
 - [ ] Ênfase inline e links
 - [x] Marcadores de página; `--pages`, `-o`, `--no-page-markers`, `-q`
-- [ ] Tabelas mínimas (pipe table quando a regra de faixas do achado 002/006 for confiável), senão manter `-layout`-like em bloco de código: hoje é onde o `pdftotext -layout` ganha
+- [x] Tabelas mínimas: GFM quando a grade é certa, bloco de layout quando incerta; 0 tabelas falsas ([achado 013](achados/013-tabelas-minimas.md))
+- [ ] Tabelas: spans das tags (`/ColSpan`, `/RowSpan`) por caractere, tabela que continua na página seguinte (cabeçalho repetido), réguas como confirmação, legenda ligada
 - [ ] `dump`/`blocks` sem pânico com pipe quebrado
 - [ ] Testes de snapshot no corpus
 - [ ] **Alfa 0.1.0:** publicar no crates.io, no npm e no PyPI (reservando o nome)
