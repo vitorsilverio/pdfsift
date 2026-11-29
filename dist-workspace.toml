@@ -12,7 +12,7 @@ ci = "github"
 # powershell installers copy just the executable (not pdfium/), so pdfsift ships its
 # own scripts/install.sh and scripts/install.ps1 as extra release files instead.
 installers = ["homebrew", "npm"]
-# PLACEHOLDER: tap repository to confirm (it must exist before the first release)
+# Tap repository (created 2026-11-29)
 tap = "vitorsilverio/homebrew-tap"
 # Publish jobs to run in CI (need the HOMEBREW_TAP_TOKEN and NPM_TOKEN secrets)
 publish-jobs = ["homebrew", "npm"]
@@ -27,6 +27,8 @@ include = ["pdfium/", "THIRD_PARTY_LICENSES"]
 github-attestations = true
 # No self-updater: updates go through the channel that installed pdfsift
 install-updater = false
+# TEMPORARY (release-check branch only): build every target on PRs and upload artifacts
+pr-run-mode = "upload"
 # Install scripts that keep PDFium next to the executable
 [[dist.extra-artifacts]]
 artifacts = ["scripts/install.sh", "scripts/install.ps1"]
