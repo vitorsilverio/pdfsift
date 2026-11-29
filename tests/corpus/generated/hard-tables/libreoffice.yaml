@@ -1,0 +1,3 @@
+# A4, 2 cm margins, pt-BR, justified body text (see make-libreoffice-reference.py).
+# pandoc's ODT writer keeps colspan/rowspan (table:number-columns-spanned / -rows-spanned).
+reference-doc: libreoffice-reference.odt

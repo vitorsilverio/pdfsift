@@ -1,0 +1,7 @@
+# Justified body text and a borderless last table (see chrome.css).
+css:
+  - chrome.css
+variables:
+  # pandoc drops its default document CSS (max-width body, table rules) when --css
+  # is given; this keeps it, so the other tables get the same rules as kitchen-sink.
+  document-css: true

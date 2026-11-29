@@ -1,0 +1,12 @@
+@page { size: A4; }
+/* Justified paragraphs, like the LaTeX, Typst and LibreOffice output. Headless
+   Chrome does not hyphenate, so justified lines keep wide word gaps. */
+p { text-align: justify; }
+/* pandoc's default CSS makes tables `display: block; overflow-x: auto`: the wide
+   table then overflows the 36em body and Chrome prints it clipped, with scrollbar
+   arrow glyphs. As a real table box it may grow past the body into the margin. */
+table { display: table; }
+/* The last table ("Material / Quantidade / Unidade") is the borderless one:
+   pandoc's default CSS draws rules on th, thead and tbody. */
+table:last-of-type, table:last-of-type thead, table:last-of-type tbody,
+table:last-of-type th, table:last-of-type td { border: none; }
