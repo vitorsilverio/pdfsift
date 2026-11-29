@@ -74,7 +74,7 @@ Forçando cada fonte (`--heading-source`, flag oculta):
 
 | fonte | acertos (títulos com nível certo, todos os 14 PDFs) | falhas |
 |---|---|---|
-| outline (padrão quando há) | 10/10 PDFs com outline, todos | – |
+| outline (padrão quando há) | 11/11 PDFs com outline, todos | – |
 | tags | Chrome 3/3, Typst 3/3, LibreOffice tagged 2/2 | os outros não têm tags |
 | tipografia | 11/14 PDFs perfeitos | LibreOffice kitchen-sink: H3 sai nível 2; LaTeX kitchen-sink: autor (12 pt, mesmo tamanho do `\subsection`) vira título nível 2; LaTeX two-columns: rótulo `Resumo` vira título |
 
