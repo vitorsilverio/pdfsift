@@ -20,11 +20,11 @@ CommonMark plus GFM pipe tables. It is consumed by LLMs first and humans second.
 | Code block (mono lines) | fenced ```` ``` ````, indentation preserved, no language guessing |
 | Unordered list | `- ` items, nested by 2 spaces per level |
 | Ordered list | `1. ` items using the source's numbers when they are sequential |
-| Table | GFM pipe table: header = first logical row, delimiters `---` / `---:` / `:---:` from the measured column alignment, cell lines joined and de-hyphenated, `\|` escaped, empty cells empty. Uncertain grid (merged cells, a rejected column boundary): fenced block with the words laid out by x, like `pdftotext -layout` (finding 013). Merged cells are never rebuilt from geometry |
-| Image | `![alt](assets/p001-img01.png)`: alt from the caption, then the tag `/Alt`, then empty |
+| Table | GFM pipe table: header = first logical row, delimiters `---` / `---:` / `:---:` from the measured column alignment, cell lines joined and de-hyphenated, `\|` escaped, empty cells empty. Uncertain grid (merged cells, a rejected column boundary): fenced block with the words laid out by x, like `pdftotext -layout` (finding 013). Merged cells are never rebuilt from geometry. Target for merged cells (ADR 0006, 0.5): flattened pipe table, value repeated in every covered cell, multi-level headers joined with ` / `; no HTML |
+| Image | `![alt](path/p001-01.png)`: absolute temp-dir path on stdout, relative `<out>_assets/` with `-o` (ADR 0004); forward slashes, `<…>` if the path has spaces; alt from the caption, then the tag `/Alt`, then empty |
 | Link | `[text](uri)` from `/Link` annotations overlapping the text |
 | Block quote | `> ` |
-| Footnote | open question (`[^n]` is a candidate) |
+| Footnote | `[^n]` at the call, `[^n]: text` at the end of the same page (before the next page marker); `[^p12-3]` if numbers repeat (ADR 0005) |
 
 ## Metadata and markers (HTML comments: invisible when rendered, visible to LLMs)
 
