@@ -98,6 +98,10 @@ enum Command {
         /// also the object and ActualText of each char.
         #[arg(long)]
         marks: bool,
+        /// List every image object (also inside forms): pixels, dpi, filters, data hash,
+        /// mask, MCID and its structure element; then the images repeated in the document.
+        #[arg(long)]
+        images: bool,
     },
     /// Debug: print the layout blocks (characters grouped into words, lines and blocks).
     Blocks {
@@ -144,6 +148,7 @@ fn main() -> Result<()> {
             chars,
             region,
             marks,
+            images,
         }) => {
             let opts = dump::Options {
                 pages: dump::parse_pages(pages.as_deref())?,
@@ -152,6 +157,7 @@ fn main() -> Result<()> {
                 chars,
                 region: dump::parse_region(region.as_deref())?,
                 marks,
+                images,
             };
             dump::run(&file, &opts)
         }
