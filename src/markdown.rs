@@ -533,7 +533,18 @@ fn escape_inline(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for (i, &c) in chars.iter().enumerate() {
         let escape = match c {
-            '\\' | '*' | '`' | '[' | ']' | '<' => true,
+            '\\' | '*' | '`' => true,
+            // A bracket pair is a link only when `]` is followed by `(`, `[` or `:` (our
+            // output has no reference definitions), so citations like `[14]` stay
+            // unescaped: that saves tokens on every reference of a paper.
+            '[' => false,
+            ']' => chars
+                .get(i + 1)
+                .is_some_and(|n| matches!(n, '(' | '[' | ':')),
+            // Only a `<` that could open an HTML tag or an autolink.
+            '<' => chars
+                .get(i + 1)
+                .is_some_and(|n| n.is_ascii_alphabetic() || matches!(n, '/' | '!' | '?')),
             // `snake_case` cannot open emphasis; only a word-boundary `_` can.
             '_' => {
                 let prev = i.checked_sub(1).and_then(|j| chars.get(j));
@@ -1206,8 +1217,8 @@ mod tests {
     #[test]
     fn escaping() {
         assert_eq!(
-            escape_inline("a*b* [c] <d> `e` x_y _z_"),
-            "a\\*b\\* \\[c\\] \\<d> \\`e\\` x_y \\_z\\_"
+            escape_inline("a*b* [c](d) [14] <d> a < b `e` x_y _z_"),
+            "a\\*b\\* [c\\](d) [14] \\<d> a < b \\`e\\` x_y \\_z\\_"
         );
         assert_eq!(escape_block_start("# não é título"), "\\# não é título");
         assert_eq!(escape_block_start("- não é lista"), "\\- não é lista");
