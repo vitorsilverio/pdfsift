@@ -69,12 +69,13 @@ fn scan_notes(
     use scanned::PageKind;
     let mut notes = BTreeMap::new();
     let mut warnings = Vec::new();
-    for (page, p) in doc.pages().iter().zip(pages) {
+    for (i, (page, p)) in doc.pages().iter().zip(pages).enumerate() {
         if selected.is_some_and(|s| !s.contains(&p.number)) {
             continue;
         }
-        let facts =
+        let mut facts =
             scanned::PageFacts::new(p.width, p.height, scanned::page_images(&page), &p.chars);
+        facts.content = scanned::content_area(pages, i);
         let note = match scanned::classify(&facts) {
             PageKind::Scanned => None,
             PageKind::Mixed if p.blocks.is_empty() => None,

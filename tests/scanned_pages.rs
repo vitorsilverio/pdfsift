@@ -328,3 +328,59 @@ fn no_false_alarm_on_the_corpus() {
         }
     }
 }
+
+/// The `images` document (achado 014) has a real scanned page 4 on every producer: the
+/// full sheet on LaTeX, Typst and Chrome, only the type area plus a visible page number
+/// on LibreOffice (achado 017, table 2). LaTeX page 5 is the same scan with an invisible
+/// OCR layer. No other page is flagged.
+#[test]
+fn real_scans_in_the_images_document() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/generated/images/out");
+    let producers = [
+        "chrome",
+        "libreoffice",
+        "libreoffice-tagged",
+        "pandoc-lualatex",
+        "pandoc-typst",
+    ];
+    for name in producers {
+        let pdf = dir.join(format!("{name}.pdf"));
+        assert!(pdf.exists(), "{} not found", pdf.display());
+        let Some(run) = convert(&pdf, &[]) else {
+            return;
+        };
+        let ctx = format!("{name}\n{}", run.stderr);
+        assert!(
+            run.stdout.contains("![page 4 (scanned)](") && run.stdout.contains("p004-page.png"),
+            "{ctx}"
+        );
+        assert!(
+            run.stderr
+                .contains("warning: page 4 has no text layer (scanned?)"),
+            "{ctx}"
+        );
+        let ocr = name == "pandoc-lualatex";
+        assert_eq!(
+            run.stdout
+                .contains("<!-- pdfsift: page 5 is a scan; its text comes from an OCR layer -->"),
+            ocr,
+            "{ctx}"
+        );
+        assert_eq!(
+            run.stderr
+                .contains("warning: page 5 is a scan: its text comes from an OCR layer"),
+            ocr,
+            "{ctx}"
+        );
+        // Exactly one scanned page, at most one OCR page, nothing else.
+        assert_eq!(run.stdout.matches("(scanned)").count(), 2, "{ctx}"); // comment + link
+        assert_eq!(run.stderr.matches("(scanned?)").count(), 1, "{ctx}");
+        assert_eq!(
+            run.stdout.matches("OCR layer").count(),
+            usize::from(ocr),
+            "{ctx}"
+        );
+        assert!(!run.stdout.contains("has no text -->"), "{ctx}");
+        assert!(!run.stderr.contains("cannot render"), "{ctx}");
+    }
+}
