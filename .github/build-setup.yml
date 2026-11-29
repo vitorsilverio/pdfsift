@@ -1,0 +1,11 @@
+# Inserted by dist into the build-local-artifacts job (github-build-setup in
+# dist-workspace.toml), before `dist build`: puts the pinned PDFium for the job's target
+# into pdfium/, which `include` then ships next to the executable.
+- name: Bundle PDFium
+  shell: bash
+  env:
+    GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  run: |
+    for target in ${{ join(matrix.targets, ' ') }}; do
+      scripts/bundle-pdfium.sh "$target" pdfium
+    done

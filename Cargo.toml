@@ -18,3 +18,8 @@ include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE-*", 
 anyhow = "1.0.105"
 clap = { version = "4", features = ["derive"] }
 pdfium-render = "0.9.6"
+
+# The profile that 'dist' will build with
+[profile.dist]
+inherits = "release"
+lto = "thin"

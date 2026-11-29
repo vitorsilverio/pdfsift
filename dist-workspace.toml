@@ -1,0 +1,33 @@
+[workspace]
+members = ["cargo:."]
+
+# Config for 'dist' (https://axodotdev.github.io/cargo-dist/). Regenerate the workflow
+# with `dist generate` after editing; see docs/release-0.1.0.md.
+[dist]
+# The preferred dist version to use in CI (Cargo.toml SemVer syntax)
+cargo-dist-version = "0.34.0"
+# CI backends to support
+ci = "github"
+# Only the installers that keep the whole archive, PDFium included. dist's shell and
+# powershell installers copy just the executable (not pdfium/), so pdfsift ships its
+# own scripts/install.sh and scripts/install.ps1 as extra release files instead.
+installers = ["homebrew", "npm"]
+# PLACEHOLDER: tap repository to confirm (it must exist before the first release)
+tap = "vitorsilverio/homebrew-tap"
+# Publish jobs to run in CI (need the HOMEBREW_TAP_TOKEN and NPM_TOKEN secrets)
+publish-jobs = ["homebrew", "npm"]
+# Target platforms to build apps for (Rust target-triple syntax). No musl yet: a static
+# musl executable cannot dlopen() libpdfium, and PDFium has no static builds.
+targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "aarch64-pc-windows-msvc", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
+# Downloads the pinned PDFium for the job's target into pdfium/ before building
+github-build-setup = "../build-setup.yml"
+# PDFium (library + its licenses) next to the executable, in pdfium/
+include = ["pdfium/", "THIRD_PARTY_LICENSES"]
+# Build provenance for every archive (`gh attestation verify`)
+github-attestations = true
+# No self-updater: updates go through the channel that installed pdfsift
+install-updater = false
+# Install scripts that keep PDFium next to the executable
+[[dist.extra-artifacts]]
+artifacts = ["scripts/install.sh", "scripts/install.ps1"]
+build = ["true"]

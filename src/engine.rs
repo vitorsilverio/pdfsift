@@ -3,9 +3,10 @@
 //! For now PDFium is loaded dynamically (no static builds exist, see decision 0002).
 //! Search order:
 //! 1. `PDFSIFT_PDFIUM` (path to the library file or to its directory)
-//! 2. next to the executable, both as invoked and with symlinks resolved (Homebrew and
-//!    npm put a symlink on the PATH), then `../lib` and `../share/pdfsift` relative to
-//!    it (Homebrew installs extra archive files into `share/<name>`)
+//! 2. next to the executable or in `pdfium/` beside it (the release archive layout),
+//!    both as invoked and with symlinks resolved (Homebrew and the install scripts put
+//!    a symlink on the PATH); then `../lib` and `../share/pdfsift[/pdfium]` relative to
+//!    it (Homebrew installs the extra archive files into `share/<name>`)
 //! 3. debug builds only: `.pdfium/<platform>/{bin,lib}` in the current directory (dev
 //!    setup, `scripts/fetch-pdfium.sh`)
 //! 4. the system library search path, except on Windows
@@ -53,9 +54,12 @@ fn candidates() -> Vec<PathBuf> {
         for exe in std::iter::once(exe).chain(resolved) {
             if let Some(dir) = exe.parent() {
                 dirs.push(dir.to_path_buf());
+                dirs.push(dir.join("pdfium"));
                 if let Some(prefix) = dir.parent() {
+                    let share = prefix.join("share").join("pdfsift");
                     dirs.push(prefix.join("lib"));
-                    dirs.push(prefix.join("share").join("pdfsift"));
+                    dirs.push(share.join("pdfium"));
+                    dirs.push(share);
                 }
             }
         }
