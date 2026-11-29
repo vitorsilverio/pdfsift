@@ -1,0 +1,91 @@
+# Third-party files of the pdfsift test corpus (docs/corpus.md, layers 2 and 3).
+# Every committed file outside tests/corpus/generated/ has one [[file]] entry.
+# Paths are relative to tests/corpus/. Attribution texts are repeated in
+# THIRD_PARTY_LICENSES at the repository root.
+#
+# Third-party PDFs are untrusted input: open them only with pdfsift or PDFium.
+#
+# Fields beyond the docs/corpus.md minimum:
+#   license_url  exact license link (for arXiv, the one on the abstract page)
+#   retrieved    download date
+#   producer     /Creator and /Producer of the file, as `pdfsift dump` shows them
+#   expected     hand-verified ground truth (no source.md exists for these files):
+#                columns per page and the reading order of page 1. Checked with
+#                `pdfsift dump`/`blocks` and a PDFium rendering (finding 010).
+
+[[file]]
+path = "third-party/arxiv/2509.23299v2.pdf"
+source = "https://arxiv.org/abs/2509.23299v2"
+license = "CC-BY-4.0"
+license_url = "http://creativecommons.org/licenses/by/4.0/"
+attribution = "Yike Zhu, Boyi Kang, Ziqian Wang, Xingchen Li, Zihan Zhang, Wenjie Li, Longshuai Xiao, Wei Xue, Lei Xie. \"MeanFlowSE: One-Step Generative Speech Enhancement via MeanFlow\", arXiv:2509.23299v2, 2025. Unmodified."
+retrieved = "2026-11-29"
+sha256 = "e1f8f91e9d38b5d964a7ecbd72ecb772969de4b0ede893a7e0a9d1105a09360b"
+producer = "arXiv GenPDF (tex2pdf) / pikepdf 8.15.1 (LaTeX, ICASSP template); untagged"
+features = ["two-columns", "latex", "full-width-title", "full-width-figure", "full-width-table", "booktabs-rules", "equations", "footnotes", "references", "form-xobject-figure", "arxiv-stamp", "untagged"]
+expected = """
+Letter, 5 pages. Gutter x=298.2..315.1 (16.9 pt).
+p1: full-width title + authors/affiliations, then 2 columns.
+p2: full-width Figure 1 (vector form XObject with text labels) + caption, then 2 columns.
+p3: 2 columns.
+p4: full-width Table 1 (table*, 9 numeric columns, horizontal rules across the gutter) with its caption above, then 2 columns (Table 2 inside column 1).
+p5: 2 columns (references).
+Reading order p1: title > authors > affiliations > ABSTRACT > Index Terms > 1. INTRODUCTION (col 1) > footnotes (col 1 bottom) > continuation (col 2).
+Rotated arXiv stamp in the left margin of p1 (font size 0 for PDFium).
+"""
+
+[[file]]
+path = "third-party/arxiv/2502.12447v3.pdf"
+source = "https://arxiv.org/abs/2502.12447v3"
+license = "CC-BY-4.0"
+license_url = "http://creativecommons.org/licenses/by/4.0/"
+attribution = "Anjali Singh, Karan Taneja, Zhitong Guan, Avijit Ghosh. \"Protecting Human Cognition in the Age of AI\", arXiv:2502.12447v3, 2025. Unmodified."
+retrieved = "2026-11-29"
+sha256 = "64abac91182a2891a4c2bf51513abe9dcdad726084077949df773ca41a253e60"
+producer = "arXiv GenPDF (tex2pdf) / pikepdf 8.15.1 (LaTeX, ACM acmart sigconf, Linux Libertine); untagged"
+features = ["two-columns", "latex", "acm-sigconf", "author-grid", "running-headers", "run-in-headings", "numbered-list", "bullet-list", "image-figure", "references", "outline", "arxiv-stamp", "untagged"]
+expected = """
+Letter, 6 pages. Gutter x=295.7..317.6 (21.9 pt).
+p1: full-width title, author grid of 2 x 2 (Singh | Taneja, Guan | Ghosh), then 2 columns; venue note at the bottom of column 1.
+p2-p6: 2 columns, running header with parts on both sides of the gutter (alternating venue / title / authors).
+p3: Figure 1 (image) at the top of column 2, bullet list in column 2.
+p5-p6: references at 7 pt; p6 columns end mid-page.
+Reading order p1: title > authors (row-wise: Singh, Taneja, Guan, Ghosh) > Abstract > 1 Introduction (col 1) > venue note > col 2 > 2 Emerging Cognitive Challenges > Knowledge Acquisition (run-in heading).
+"""
+
+[[file]]
+path = "third-party/arxiv/2509.09931v1.pdf"
+source = "https://arxiv.org/abs/2509.09931v1"
+license = "CC-BY-4.0"
+license_url = "http://creativecommons.org/licenses/by/4.0/"
+attribution = "Ee-Leng Tan, Jun Wei Yeow, Santi Peksi, Haowen Li, Ziyi Yang, Woon-Seng Gan. \"Acoustic Scene Classification Using CNN-GRU Model Without Knowledge Distillation\", arXiv:2509.09931v1, 2025. Unmodified."
+retrieved = "2026-11-29"
+sha256 = "9c41db6c759cd16e79fa0231ba02a7d54880a4cef115f5bbd832a0f58d3739dd"
+producer = "Microsoft Word for Microsoft 365 (creator and producer); tagged (H1/H2/P/L/LI/Table); /Author metadata is the template's, not the paper's"
+features = ["two-columns", "word", "tagged", "running-headers", "full-width-title", "diagram-with-text-labels", "form-xobject-figure", "jpeg-figure", "full-width-tables", "bullet-list", "references", "single-column-last-page"]
+expected = """
+Letter, 3 pages. Gutter x=299.3..321.0 on p1 (21.7 pt), 291.0..313.8 on p2.
+p1: running header (left/right), full-width title, "Technical Report", authors, affiliation, e-mails; then 2 columns.
+p2: 2 columns. Column 1: Figure 1 (JPEG) + caption, Figure 2 (form XObject diagram with ~60 text labels) + caption, 6 lines of body text. Column 2: body text.
+p3: Tables I and II full width, then Acknowledgement and References in column 1 only (column 2 empty).
+Reading order p1: header > title > Technical Report > authors > affiliation > ABSTRACT > Index Terms > 1. INTRODUCTION > bullet list (2 items) > paragraph "Numerous CNN models..." (col 1) > col 2 ("The proposed model..." > 2. PROPOSED SYSTEM > 2.1 > 2.2).
+The structure tree gives this order (and the right one on p2).
+"""
+
+[[file]]
+path = "third-party/usgs/fs20243057.pdf"
+source = "https://doi.org/10.3133/fs20243057"
+license = "public-domain"
+license_url = "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+attribution = "Rodney R. Caldwell and Jason M. Fine, U.S. Geological Survey. \"U.S. Geological Survey National Groundwater Climate Response Network\", USGS Fact Sheet 2024-3057, January 2025. U.S. Government work (USGS-authored, U.S. public domain); photograph by Samuel Banas, USGS. Unmodified. Downloaded from https://pubs.usgs.gov/fs/2024/3057/fs20243057.pdf"
+retrieved = "2026-11-29"
+sha256 = "d7030293abe30b875f240b30eee4fa3ea210cf6f8137915ae2c023bafda820cb"
+producer = "Adobe InDesign 19.5 (Windows) / Adobe PDF Library 17.0; tagged (P/L/LI only, no H tags)"
+features = ["three-columns", "indesign", "tagged", "lead-paragraph", "text-wrap-around-figure", "shaded-sidebars", "full-width-map", "bullet-list", "hanging-indent-references", "footer", "outline"]
+expected = """
+Letter, 2 pages, 3 columns (x=36..198, 222..388, 408..576). Gutters 20-22 pt (col 1|2) and 18-20 pt (col 2|3).
+p1: banner (image), "Observing Systems Division", full-width title; a 13 pt lead paragraph across columns 1-2 next to the top of column 3; then columns 1 and 2 under the lead paragraph; column 1 lines shorten around the Alaska inset of the map; Figure 1 (map, form XObject with images and legend text) across the bottom; footer on both sides.
+p2: shaded box "Criteria..." across column 1 and part of column 2 (top left), Figure 3 (raster) top right across columns 2-3, Figure 2 photo + caption in column 1, shaded box "Tracking the Response..." in column 2, references flowing column 1 > 2 > 3, then byline, contact and colophon in column 3, ISSN/DOI footer.
+Reading order p1: Observing Systems Division > title > lead paragraph > col 1 (What is the U.S. Geological Survey National...; The Climate Response Network is Designed...; 2 bullets; The CRN provides...) > col 2 (Building on Decades of Monitoring) > col 3 (The Climate Response Network in 2024; 2 bullets) > Figure 1 caption > footer.
+The structure tree does NOT give this order (it starts with column 2, then column 3, then the title).
+"""
