@@ -2,7 +2,7 @@
 
 **PDF → structured Markdown, built for LLM agents.** Headings, paragraphs, lists and tables in reading order, with running headers, footers and line-end hyphens removed. Plain heuristics over what the PDF already contains: no AI model, no OCR, no network.
 
-> **Status: alpha (0.1.0, not released yet).** Text, headings, lists and simple tables work well on the test corpus. Images are not exported yet (see [Limitations](#limitations)).
+> **Status: alpha ([0.1.0](https://github.com/vitorsilverio/pdfsift/releases/tag/v0.1.0), 2026-11-29).** Text, headings, lists and simple tables work well on the test corpus. Images are not exported yet (see [Limitations](#limitations)).
 
 ```console
 $ pdfsift chrome.pdf          # two-column test document (in Portuguese)
@@ -23,19 +23,21 @@ A extração de texto de um arquivo PDF parece simples até o primeiro documento
 
 ## Install
 
-Available since 0.1.0 (alpha). Every channel ships the [PDFium](https://pdfium.googlesource.com/pdfium/) library (the PDF engine of Chrome) next to the executable; nothing is downloaded at run time.
+Every channel ships the [PDFium](https://pdfium.googlesource.com/pdfium/) library (the PDF engine of Chrome) next to the executable; nothing is downloaded at run time.
 
 | Channel | Command |
 |---|---|
 | npm (no install) | `npx @vitorsilverio/pdfsift file.pdf` |
+| npm (global) | `npm install -g @vitorsilverio/pdfsift`, then `pdfsift file.pdf` |
 | PyPI (no install) | `uvx pdfsift file.pdf` or `pipx run pdfsift file.pdf` |
+| PyPI (global) | `uv tool install pdfsift` or `pipx install pdfsift` |
 | Homebrew | `brew install vitorsilverio/tap/pdfsift` |
 | Shell (Linux, macOS) | `curl -LsSf https://github.com/vitorsilverio/pdfsift/releases/latest/download/install.sh \| sh` |
 | PowerShell (Windows) | `irm https://github.com/vitorsilverio/pdfsift/releases/latest/download/install.ps1 \| iex` |
 | Archives | `.tar.xz`/`.zip` with SHA-256 and build attestations on [GitHub Releases](https://github.com/vitorsilverio/pdfsift/releases) |
 | Cargo | `cargo install pdfsift`, then get PDFium (below) |
 
-Prebuilt for Linux (x86_64, aarch64; glibc 2.34+ for the archives, 2.17+ for the PyPI wheels), macOS (x86_64, arm64) and Windows (x86_64, arm64). No musl/Alpine build yet.
+Prebuilt for Linux (x86_64, aarch64; glibc 2.34+ for the archives, 2.17+ for the PyPI wheels), macOS (x86_64, arm64) and Windows (x86_64, arm64). No musl/Alpine build yet. On npm the package is scoped (`@vitorsilverio/pdfsift`, because the registry rejects the unscoped name as too close to `pdfkit`); the installed command is still `pdfsift`.
 
 **PDFium with `cargo install`:** crates.io carries only the source, so download `pdfium-<platform>.tgz` from [bblanchon/pdfium-binaries `chromium/8179`](https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8179) and put the library (`libpdfium.so`, `libpdfium.dylib` or `pdfium.dll`) next to the `pdfsift` executable, or point `PDFSIFT_PDFIUM` at it. If it is missing, pdfsift says where it looked.
 

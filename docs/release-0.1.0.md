@@ -1,6 +1,31 @@
-# Release 0.1.0 (alfa): checklist
+# Release 0.1.0 (alfa)
 
-Preparação da primeira release **sem publicar nada**. Atualizado a cada commit da branch `agent/empacotamento`, para que o trabalho possa ser retomado.
+**Publicada em 2026-11-29.** Este arquivo foi o checklist da preparação; abaixo do resumo fica o registro do que foi feito, útil como roteiro das próximas versões.
+
+## Publicado
+
+| Canal | Nome | Verificado depois de publicar |
+|---|---|---|
+| GitHub Release | [`v0.1.0`](https://github.com/vitorsilverio/pdfsift/releases/tag/v0.1.0): 6 arquivos com PDFium, `.sha256`, attestations, `install.sh`, `install.ps1` | zip Windows x64 e `.tar.xz` Linux x64 (no ensaio, mesmos builds) |
+| crates.io | `pdfsift` 0.1.0 (só o código; PDFium à parte) | página da crate |
+| PyPI | `pdfsift` 0.1.0, 6 wheels, por trusted publishing | wheel manylinux x64 em Docker (no ensaio) |
+| npm | **`@vitorsilverio/pdfsift`** 0.1.0 | `npx @vitorsilverio/pdfsift` no Windows x64 |
+| Homebrew | `vitorsilverio/tap/pdfsift` (fórmula gravada pelo workflow) | não testado (sem macOS) |
+
+- **Nome no npm:** o registro recusou `pdfsift` ("too similar to existing package pdfkit"). As próximas releases já publicam com escopo (`npm-scope = "@vitorsilverio"` no `dist-workspace.toml`); a 0.1.0 foi publicada pelo workflow avulso `npm-republish.yml`, que baixa o pacote npm da release e troca o nome. O npm mostrou `0.0.0-stage` por alguns minutos antes de liberar a `0.1.0`.
+- **Não testados em máquina real:** macOS (arquivos, Homebrew, wheels), Linux arm64, Windows arm64, `uvx`.
+- **Pendências:** trocar o `NPM_TOKEN` (vence ~2027-02-27) e o token do crates.io (30 dias) por trusted publishing; `CHANGELOG.md`; `cargo binstall`; atribuições das crates Rust.
+
+## Como publicar a próxima versão
+
+1. Subir a versão em `Cargo.toml` (e `pyproject.toml`, se ele fixar a versão), atualizar o `CHANGELOG.md`, commit na `main`.
+2. Ensaio opcional: PR com `pr-run-mode = "upload"` (+ `dist generate`), fechado sem merge.
+3. `git tag vX.Y.Z && git push origin vX.Y.Z`: GitHub Release, Homebrew e npm.
+4. Workflow "PyPI" manual na `main`, com `publish` marcado.
+5. `cargo publish`.
+6. Conferir cada canal.
+
+## Registro da preparação
 
 ## Feito
 
@@ -47,7 +72,7 @@ Preparação da primeira release **sem publicar nada**. Atualizado a cada commit
 - [x] crates.io: token de 30 dias (publish-new/update, só `pdfsift`) no `cargo login` local
 - [x] Ensaio na CI sem publicar (PR #1, fechado sem merge; `pypi.yml` com `publish` desmarcado): os 6 arquivos do dist e os 6 wheels compilaram, todos com o PDFium dentro (3,3–5,0 MB). Testados: zip Windows x64 (aqui, sem `PDFSIFT_PDFIUM`), `.tar.xz` Linux x64 e wheel manylinux x64 em Docker (`python:3.12-slim-bookworm`), inclusive `dump | head` com saída 0. Não testados em máquina real: macOS, Linux arm64, Windows arm64, `npx` e `uvx`.
 
-## O que o usuário precisa fazer para publicar
+## Passos usados na 0.1.0
 
 1. **Nomes** (não reservei nada): conferir se `pdfsift` está livre no crates.io (`cargo search pdfsift`), no npm (`npm view pdfsift`) e no PyPI (`pip index versions pdfsift` ou a página do projeto). Se algum estiver tomado, trocar `name` no `Cargo.toml`/`pyproject.toml` (o npm usa o nome da crate) e rodar `dist generate`.
 2. **Tap do Homebrew**: confirmar o nome (placeholder `vitorsilverio/homebrew-tap`, em `dist-workspace.toml` e no README como `vitorsilverio/tap/pdfsift`), criar o repositório, e rodar `dist generate` se mudar.

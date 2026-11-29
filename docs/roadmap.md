@@ -50,7 +50,7 @@ O nome **não** é reservado agora: ele só será publicado nos registros junto 
 - [ ] Tabelas: spans das tags (`/ColSpan`, `/RowSpan`) por caractere, tabela que continua na página seguinte (cabeçalho repetido), réguas como confirmação, legenda ligada
 - [ ] `dump`/`blocks` sem pânico com pipe quebrado
 - [ ] Testes de snapshot no corpus
-- [ ] **Alfa 0.1.0:** publicar no crates.io, no npm e no PyPI (reservando o nome)
+- [x] **Alfa 0.1.0:** publicada em 2026-11-29 no GitHub Releases, crates.io, PyPI, npm (`@vitorsilverio/pdfsift`) e Homebrew ([release-0.1.0.md](release-0.1.0.md))
 
 ## Fase 3: imagens
 - [ ] Extração nativa (JPEG direto, resto em PNG), deduplicação, filtro de decorativas
