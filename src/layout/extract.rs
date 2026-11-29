@@ -406,6 +406,36 @@ pub fn figure_forms(page: &PdfPage) -> Vec<Option<Rect>> {
         .collect()
 }
 
+/// Thin horizontal vector paths (rules): at most `MAX_THICK` pt tall and at least
+/// `MIN_LEN` pt long, top-level page objects only. Column detection uses the ones that
+/// cross a gutter to cut it (booktabs rules of a `table*`, achado 012). Filled thin
+/// rectangles count too: Word and LibreOffice draw table borders that way.
+pub fn page_rules(page: &PdfPage) -> Vec<Rect> {
+    // booktabs: 0.4–0.8 pt; a 3 pt bar is still a rule, a shaded box is not.
+    const MAX_THICK: f32 = 3.0;
+    const MIN_LEN: f32 = 20.0;
+    let page_h = page.height().value;
+    let mut out = Vec::new();
+    for obj in page.objects().iter() {
+        if obj.object_type() != PdfPageObjectType::Path {
+            continue;
+        }
+        let Ok(q) = obj.bounds() else { continue };
+        let r = q.to_rect();
+        let rect = Rect::new(
+            r.left().value,
+            page_h - r.top().value,
+            r.right().value,
+            page_h - r.bottom().value,
+        );
+        let (w, h) = (rect.width(), rect.height());
+        if w.is_finite() && h.is_finite() && h <= MAX_THICK && w >= MIN_LEN {
+            out.push(rect);
+        }
+    }
+    out
+}
+
 /// Strips the 6-uppercase-letter subset prefix (`JUNBRM+LMRoman10-Regular`).
 pub fn strip_subset(name: &str) -> &str {
     match name.split_once('+') {

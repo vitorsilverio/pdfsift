@@ -100,6 +100,8 @@ pub struct Row {
     pub spans: Vec<(f32, f32)>,
     /// x-extents of the words that are list markers ([`is_marker`]), left to right.
     pub markers: Vec<(f32, f32)>,
+    /// Some word of the row belongs to a figure ([`Word::figure`]).
+    pub figure: bool,
 }
 
 impl Row {
@@ -231,11 +233,13 @@ pub fn rows(words: &[Word]) -> Vec<Row> {
                 .filter(|&&i| is_marker(&words[i].text))
                 .map(|&i| (words[i].bbox.left, words[i].bbox.right))
                 .collect();
+            let figure = c.iter().any(|&i| words[i].figure.is_some());
             Row {
                 baseline: words[c[0]].baseline,
                 words: c,
                 spans,
                 markers,
+                figure,
             }
         })
         .collect()
@@ -416,7 +420,7 @@ fn column_shape(rows: &[Row], first: usize, last: usize, lo: f32, hi: f32) -> (f
 
 /// Detects the column gutters of a page. `rows` must come from [`rows`] on the same
 /// words; `body` is the body font size ([`body_size`]).
-pub fn gutters(rows: &[Row], body: f32) -> Vec<Gutter> {
+pub fn gutters(rows: &[Row], rules: &[Rect], body: f32) -> Vec<Gutter> {
     if rows.is_empty() || !body.is_finite() || body <= 0.0 {
         return Vec::new();
     }
@@ -426,39 +430,182 @@ pub fn gutters(rows: &[Row], body: f32) -> Vec<Gutter> {
         .filter(|s| s.last + 1 - s.first >= MIN_ROWS)
         .filter_map(|s| consistent(s, rows, body))
         .collect();
-    let overlap = |a: &Stripe, b: &Stripe| {
-        (a.last.min(b.last) + 1).saturating_sub(a.first.max(b.first)) as f32
-    };
     let mut out = Vec::new();
     for c in &cands {
-        let n = (c.last + 1 - c.first) as f32;
-        // Any empty stripe counts, not only consistent ones: inside a table the cell
-        // gaps are empty over all of its rows even when a column has fewer than
-        // MIN_ROWS filled cells (LibreOffice kitchen-sink table: 5 body rows). A
-        // stripe overlapping `c` in x is the same gutter and bounds nothing.
-        let neighbours = all.iter().filter(|d| overlap(c, d) >= NEIGHBOR_OVERLAP * n);
-        let mut lbound = f32::NEG_INFINITY;
-        let mut rbound = f32::INFINITY;
-        for d in neighbours.filter(|d| !hanging_indent(rows, c, d, body)) {
-            if d.hi <= c.lo {
-                lbound = lbound.max(d.hi);
-            } else if d.lo >= c.hi {
-                rbound = rbound.min(d.lo);
+        let Some((lbound, _)) = columns_of(c, &all, rows, body) else {
+            continue;
+        };
+        // Rows that intrude into the gutter (a `table*` whose cells pass the column
+        // edge) cut it; each remaining piece must stand as a gutter on its own.
+        let pieces = cut_intrusions(c, rows, lbound, rules, body);
+        let whole = pieces.len() == 1 && pieces[0] == *c;
+        for p in pieces {
+            let p = if whole {
+                Some(p)
+            } else {
+                consistent(&p, rows, body).filter(|p| columns_of(p, &all, rows, body).is_some())
+            };
+            if let Some(p) = p {
+                out.push(Gutter {
+                    left: p.lo,
+                    right: p.hi,
+                    first_row: p.first,
+                    last_row: p.last,
+                });
             }
-        }
-        let (lw, lf) = column_shape(rows, c.first, c.last, lbound, c.lo);
-        let (rw, rf) = column_shape(rows, c.first, c.last, c.hi, rbound);
-        let wide = lw >= MIN_COLUMN_WIDTH * body && rw >= MIN_COLUMN_WIDTH * body;
-        if wide && lf >= MIN_FILL && rf >= MIN_FILL {
-            out.push(Gutter {
-                left: c.lo,
-                right: c.hi,
-                first_row: c.first,
-                last_row: c.last,
-            });
         }
     }
     merge(out)
+}
+
+/// Bounds `(left, right)` of the two columns of candidate `c` when both look like
+/// prose (width and fill), None otherwise.
+fn columns_of(c: &Stripe, all: &[Stripe], rows: &[Row], body: f32) -> Option<(f32, f32)> {
+    let span = &rows[c.first..=c.last];
+    let has_left: Vec<bool> = span.iter().map(|r| r.left() < c.lo).collect();
+    let has_right: Vec<bool> = span.iter().map(|r| r.right() > c.hi).collect();
+    let (nl, nr) = (
+        has_left.iter().filter(|&&b| b).count(),
+        has_right.iter().filter(|&&b| b).count(),
+    );
+    // Rows of `c` with text on that side that `d` also covers.
+    let covered = |d: &Stripe, side: &[bool]| {
+        (d.first.max(c.first)..=d.last.min(c.last))
+            .filter(|&i| side[i - c.first])
+            .count() as f32
+    };
+    // Any empty stripe counts, not only consistent ones: inside a table the cell
+    // gaps are empty over all of its rows even when a column has fewer than
+    // MIN_ROWS filled cells (LibreOffice kitchen-sink table: 5 body rows). A
+    // stripe overlapping `c` in x is the same gutter and bounds nothing.
+    // The overlap is counted on the rows with text on the neighbour's side: page rows
+    // also hold the other column's baselines (a table in column 1 of arXiv 2509.23299
+    // p. 4 spans 29 page rows but 12 rows of column 1, achado 012).
+    let mut lbound = f32::NEG_INFINITY;
+    let mut rbound = f32::INFINITY;
+    for d in all {
+        if d.first > c.last || d.last < c.first {
+            continue;
+        }
+        if d.hi <= c.lo {
+            if covered(d, &has_left) >= NEIGHBOR_OVERLAP * nl as f32 {
+                lbound = lbound.max(d.hi);
+            }
+        } else if d.lo >= c.hi
+            && covered(d, &has_right) >= NEIGHBOR_OVERLAP * nr as f32
+            && !hanging_indent(rows, c, d, body)
+        {
+            rbound = rbound.min(d.lo);
+        }
+    }
+    let (lw, lf) = column_shape(rows, c.first, c.last, lbound, c.lo);
+    let (rw, rf) = column_shape(rows, c.first, c.last, c.hi, rbound);
+    let wide = lw >= MIN_COLUMN_WIDTH * body && rw >= MIN_COLUMN_WIDTH * body;
+    (wide && lf >= MIN_FILL && rf >= MIN_FILL).then_some((lbound, rbound))
+}
+
+/// Share of a column's rows that must end (or start) at the same x, within
+/// [`EDGE_TOL`], for that x to be the column's justified edge. Justified prose: most
+/// rows (paragraph last lines and headings are the exceptions); ragged-right text has
+/// no such edge and is never cut.
+pub const EDGE_SHARE: f32 = 0.3;
+
+/// Rows ending at the same justified edge agree within this many em: 0.1 pt on the
+/// arXiv papers (achado 010, finding 1), and ±0.05 pt on the generated corpus
+/// (finding 002).
+pub const EDGE_TOL: f32 = 0.05;
+
+/// A row intrudes into a gutter when its text passes the column's justified edge by
+/// more than this many em. arXiv 2509.23299 p. 4: the `table*` cells pass the edge of
+/// column 1 by 0.58 em (298.2 -> 304.0), where justified rows end within 0.01 em.
+/// Small enough to keep microtype's margin kerning (hanging punctuation, about 0.1–0.2
+/// em) inside the column.
+pub const INTRUSION: f32 = 0.3;
+
+/// The justified right edge of a column: the x where at least [`EDGE_SHARE`] of the
+/// rows (and [`MIN_ROWS`]) end, within [`EDGE_TOL`]. The most populated cluster wins
+/// (ties: the rightmost); its right end is the edge.
+fn justified_edge(mut xs: Vec<f32>, body: f32) -> Option<f32> {
+    xs.sort_by(|a, b| cmp(*a, *b));
+    let need = ((EDGE_SHARE * xs.len() as f32).ceil() as usize).max(MIN_ROWS);
+    let tol = EDGE_TOL * body;
+    // (count, edge) of the best window [xs[j], xs[i]] no wider than 2 tol.
+    let mut best: Option<(usize, f32)> = None;
+    let mut j = 0;
+    for i in 0..xs.len() {
+        while xs[i] - xs[j] > 2.0 * tol {
+            j += 1;
+        }
+        let n = i + 1 - j;
+        if n >= need && best.is_none_or(|(bn, _)| n >= bn) {
+            best = Some((n, xs[i]));
+        }
+    }
+    best.map(|b| b.1)
+}
+
+/// A horizontal rule cuts a gutter when it reaches this many em into both columns.
+/// arXiv 2509.23299 p. 4: the booktabs rules of the `table*` run x = 59…554 across a
+/// gutter at 298…315 (achado 010, finding 1); their data rows end exactly at the column
+/// edge, so only the rules (and the header row's intrusion) show the table.
+pub const RULE_REACH: f32 = 2.0;
+
+/// Splits candidate `c` at the rows whose text crosses the justified right edge of its
+/// left column (bounded by `lbound`) by more than [`INTRUSION`]. Prose never passes its
+/// own justified edge; a full-width table whose inner column gap happens to sit on the
+/// page gutter does (arXiv `table*`, achado 010, finding 1). A ragged column (no
+/// justified edge) cuts nothing.
+///
+/// The right column's left edge is not used: hanging reference labels (`[12]`, ACM
+/// p. 5–6), list markers and outdented headings legitimately start before the edge of
+/// most rows, and cutting there removed the columns of whole reference pages.
+///
+/// It is also split (without losing rows) between two rows separated by a horizontal
+/// `rules` line that crosses it ([`RULE_REACH`]).
+fn cut_intrusions(c: &Stripe, rows: &[Row], lbound: f32, rules: &[Rect], body: f32) -> Vec<Stripe> {
+    let span = &rows[c.first..=c.last];
+    // Figure rows carry the figure's extent, not a text edge (Word 2509.09931 p. 2: a
+    // diagram filling most of column 1 made its own right side the "edge").
+    let lefts: Vec<Option<(f32, f32)>> = span
+        .iter()
+        .map(|r| (!r.figure).then(|| r.extent_in(lbound, c.lo)).flatten())
+        .collect();
+    let edge = justified_edge(lefts.iter().flatten().map(|e| e.1).collect(), body);
+    let intrudes =
+        |k: usize| edge.is_some_and(|e| lefts[k].is_some_and(|x| x.1 > e + INTRUSION * body));
+    let reach = RULE_REACH * body;
+    let crossing: Vec<f32> = rules
+        .iter()
+        .filter(|r| r.left < c.lo - reach && r.right > c.hi + reach)
+        .map(|r| (r.top + r.bottom) / 2.0)
+        .collect();
+    // A rule between rows k - 1 and k breaks the stripe before row k.
+    let ruled = |k: usize| {
+        k > 0 && {
+            let (a, b) = (span[k - 1].baseline, span[k].baseline);
+            crossing.iter().any(|&y| y > a && y < b)
+        }
+    };
+    let mut out = Vec::new();
+    let mut start = c.first;
+    for k in 0..span.len() {
+        let i = c.first + k;
+        let cut = intrudes(k);
+        if cut || ruled(k) {
+            if i > start {
+                out.push(Stripe {
+                    first: start,
+                    last: i - 1,
+                    ..*c
+                });
+            }
+            start = if cut { i + 1 } else { i };
+        }
+    }
+    if start <= c.last {
+        out.push(Stripe { first: start, ..*c });
+    }
+    out
 }
 
 /// Stripes that start at different rows can narrow onto the same gutter (each row
@@ -487,9 +634,9 @@ fn merge(mut gs: Vec<Gutter>) -> Vec<Gutter> {
 /// its words (in their original relative order). A page without gutters is one
 /// full-width region. Words with non-finite geometry go to the last region, so
 /// nothing is lost.
-pub fn split(words: Vec<Word>) -> Vec<(Region, Vec<Word>)> {
+pub fn split(words: Vec<Word>, rules: &[Rect]) -> Vec<(Region, Vec<Word>)> {
     let rs = rows(&words);
-    let gs = gutters(&rs, body_size(&words));
+    let gs = gutters(&rs, rules, body_size(&words));
 
     // Band boundaries: every gutter start and end. A band's gutters are those that
     // cover all of its rows.
@@ -648,8 +795,8 @@ mod tests {
             ws.extend(justified(50.0, 210.0, 100.0 + r as f32 * 12.0, 3, r));
         }
         let rs = rows(&ws);
-        assert!(gutters(&rs, SIZE).is_empty());
-        let parts = split(ws);
+        assert!(gutters(&rs, &[], SIZE).is_empty());
+        let parts = split(ws, &[]);
         assert_eq!(parts.len(), 1);
         assert_eq!(parts[0].0.columns, 1);
     }
@@ -658,7 +805,7 @@ mod tests {
     fn two_columns_with_a_narrow_gutter_are_split() {
         // LaTeX A5: 16.5 em columns, 0.75 em gutter (below LINE_SPLIT_GAP = 0.9 em).
         let ws = two_columns(42.0, 165.0, 7.5, 100.0, 40);
-        let parts = split(ws);
+        let parts = split(ws, &[]);
         assert_eq!(parts.len(), 2);
         let (left, right) = (&parts[0], &parts[1]);
         assert_eq!((left.0.column, right.0.column), (0, 1));
@@ -677,7 +824,7 @@ mod tests {
         // Last line of the abstract: short, it stops before the gutter.
         ws.push(word("fim.", 42.0, 80.0, 138.0));
         ws.extend(two_columns(42.0, 160.0, 10.0, 170.0, 30));
-        let parts = split(ws);
+        let parts = split(ws, &[]);
         assert_eq!(columns_per_band(&parts), [1, 2]);
         // The abstract's last line stays in the full-width band, with its paragraph.
         assert_eq!(parts[0].1.len(), 1 + 4 * 9 + 1);
@@ -695,7 +842,7 @@ mod tests {
         let mut title = word("Titulo", 42.0, 150.0, 125.0);
         title.size = 28.0;
         ws.push(title);
-        let parts = split(ws);
+        let parts = split(ws, &[]);
         let regions: Vec<&Region> = parts.iter().map(|p| &p.0).collect();
         assert_eq!(parts.len(), 2, "{regions:?}");
         assert!(parts[1].1.iter().any(|w| w.baseline == 106.0));
@@ -709,7 +856,7 @@ mod tests {
             ws.extend(justified(42.0, 202.0, 100.0 + r as f32 * 12.7, 5, r));
             ws.extend(justified(216.0, 376.0, 106.0 + r as f32 * 12.7, 5, r + 9));
         }
-        assert_eq!(split(ws).len(), 2);
+        assert_eq!(split(ws, &[]).len(), 2);
     }
 
     #[test]
@@ -728,8 +875,8 @@ mod tests {
         }
         ws.push(word("Texto", 50.0, 500.0, 210.0));
         let rs = rows(&ws);
-        assert!(gutters(&rs, SIZE).is_empty());
-        assert_eq!(split(ws).len(), 1);
+        assert!(gutters(&rs, &[], SIZE).is_empty());
+        assert_eq!(split(ws, &[]).len(), 1);
     }
 
     #[test]
@@ -742,7 +889,7 @@ mod tests {
             ws.push(word("termo", 50.0, 50.0 + t, base));
             ws.extend(justified(210.0, 500.0, base, 8, r));
         }
-        assert!(gutters(&rows(&ws), SIZE).is_empty());
+        assert!(gutters(&rows(&ws), &[], SIZE).is_empty());
     }
 
     #[test]
@@ -756,7 +903,7 @@ mod tests {
             }
             ws.extend(justified(59.0, 300.0, base, 6, r));
         }
-        assert!(gutters(&rows(&ws), SIZE).is_empty());
+        assert!(gutters(&rows(&ws), &[], SIZE).is_empty());
     }
 
     #[test]
@@ -768,7 +915,7 @@ mod tests {
                 ws.extend(justified(x0, x0 + 115.0, base, 4, r * 3 + c));
             }
         }
-        let parts = split(ws);
+        let parts = split(ws, &[]);
         let cols: Vec<(usize, usize)> = parts.iter().map(|p| (p.0.column, p.0.columns)).collect();
         assert_eq!(cols, [(0, 3), (1, 3), (2, 3)]);
     }
@@ -780,7 +927,7 @@ mod tests {
         let mut ws = two_columns(42.0, 160.0, 10.0, 100.0, 15);
         ws.push(word("Figura", 42.0, 372.0, 290.0));
         ws.extend(two_columns(42.0, 160.0, 10.0, 310.0, 15));
-        let parts = split(ws);
+        let parts = split(ws, &[]);
         let order: Vec<(usize, usize)> = parts.iter().map(|p| (p.0.band, p.0.column)).collect();
         assert_eq!(order, [(0, 0), (0, 1), (1, 0), (2, 0), (2, 1)]);
         assert_eq!(parts[2].1[0].text, "Figura");
@@ -812,7 +959,7 @@ mod tests {
         }
         // A misplaced Type3 glyph of the figure, far outside its form, in column 2.
         ws.push(figure_word("*", 300.0, 305.0, 300.0, rect));
-        let parts = split(ws);
+        let parts = split(ws, &[]);
         let cols: Vec<(usize, usize, usize)> = parts
             .iter()
             .map(|p| (p.0.column, p.0.columns, p.1.len()))
@@ -830,7 +977,10 @@ mod tests {
             ws.push(figure_word("b", 340.0, 370.0, base, rect));
         }
         ws.extend(two_columns(42.0, 160.0, 10.0, 340.0, 15));
-        let order: Vec<(usize, usize)> = split(ws).iter().map(|p| (p.0.band, p.0.column)).collect();
+        let order: Vec<(usize, usize)> = split(ws, &[])
+            .iter()
+            .map(|p| (p.0.band, p.0.column))
+            .collect();
         assert_eq!(order, [(0, 0), (0, 1), (1, 0), (2, 0), (2, 1)]);
     }
 
@@ -848,10 +998,92 @@ mod tests {
             }
             ws.extend(justified(232.3, 382.0, base, 5, r + 60));
         }
-        let parts = split(ws);
+        let parts = split(ws, &[]);
         let cols: Vec<(usize, usize)> = parts.iter().map(|p| (p.0.column, p.0.columns)).collect();
         assert_eq!(cols, [(0, 2), (1, 2)]);
         assert!(parts[1].1.iter().any(|w| w.text == "•"));
+    }
+
+    /// arXiv `table*` (2509.23299 p. 4): a full-width table on top whose inner column
+    /// gap sits on the page gutter, rows ending exactly at the column edges, then two
+    /// justified columns.
+    fn table_star(header_intrudes: bool) -> Vec<Word> {
+        let mut ws = Vec::new();
+        for r in 0..8 {
+            let base = 100.0 + r as f32 * 12.0;
+            ws.push(word("System", 42.0, 90.0, base));
+            ws.push(word("1.234", 180.0, 202.0, base));
+            ws.push(word("2.345", 216.0, 238.0, base));
+            ws.push(word("3.456", 350.0, 372.0, base));
+        }
+        if header_intrudes {
+            // `OVRL ↑` passes the edge of column 1 by 0.58 em.
+            ws.push(word("OVRL", 180.0, 207.8, 88.0));
+            ws.push(word("SIG", 216.0, 236.0, 88.0));
+        }
+        ws.extend(two_columns(42.0, 160.0, 14.0, 210.0, 30));
+        ws
+    }
+
+    fn bands(parts: &[(Region, Vec<Word>)]) -> Vec<(usize, usize, usize)> {
+        parts
+            .iter()
+            .map(|p| (p.0.band, p.0.column, p.0.columns))
+            .collect()
+    }
+
+    #[test]
+    fn full_width_table_on_the_gutter_is_cut_by_its_rules() {
+        let ws = table_star(false);
+        // Without rules the table is split into the page columns (achado 010).
+        assert_eq!(bands(&split(ws.clone(), &[])), [(0, 0, 2), (0, 1, 2)]);
+        let rules: Vec<Rect> = [94.0, 106.0, 190.0]
+            .iter()
+            .map(|&y| Rect::new(42.0, y, 372.0, y + 0.8))
+            .collect();
+        let parts = split(ws, &rules);
+        assert_eq!(bands(&parts), [(0, 0, 1), (1, 0, 2), (1, 1, 2)]);
+        assert_eq!(parts[0].1.len(), 8 * 4);
+        // A rule inside one column does not cut the gutter.
+        let inner = [Rect::new(42.0, 300.0, 202.0, 300.8)];
+        assert_eq!(bands(&split(table_star(false), &inner)).len(), 2);
+    }
+
+    #[test]
+    fn text_passing_the_justified_edge_cuts_the_gutter() {
+        // Without rules, the intruding header row cuts the gutter and goes full
+        // width; the table rows below it end at the column edges and stay in the
+        // columns (on the real page the rules move them out too).
+        let parts = split(table_star(true), &[]);
+        assert_eq!(bands(&parts)[0], (0, 0, 1));
+        assert!(parts[0].1.iter().any(|w| w.text == "OVRL"));
+        // A justified two-column page is not cut.
+        let plain = two_columns(42.0, 160.0, 14.0, 100.0, 40);
+        assert_eq!(bands(&split(plain, &[])), [(0, 0, 2), (0, 1, 2)]);
+    }
+
+    #[test]
+    fn table_in_one_column_with_its_own_baselines_does_not_bound_it() {
+        // arXiv 2509.23299 p. 4, Table 2: cells in column 1 on baselines that column 2
+        // does not share, so the table covers many page rows but few column-1 rows.
+        let mut ws = Vec::new();
+        for r in 0..40 {
+            let base = 100.0 + r as f32 * 12.0;
+            ws.extend(justified(216.0, 376.0, base, 5, r + 30));
+            if !(10..16).contains(&r) {
+                ws.extend(justified(42.0, 202.0, base, 5, r));
+            }
+        }
+        for r in 0..6 {
+            // Six table rows between rows 10 and 16 of column 2, offset baselines,
+            // with 2 em gaps between cells.
+            let base = 100.0 + 10.0 * 12.0 + 6.0 + r as f32 * 13.0;
+            ws.push(word("a", 42.0, 90.0, base));
+            ws.push(word("1.0", 110.0, 140.0, base));
+            ws.push(word("2.0", 160.0, 202.0, base));
+        }
+        let parts = split(ws, &[]);
+        assert_eq!(bands(&parts), [(0, 0, 2), (0, 1, 2)]);
     }
 
     #[test]
@@ -862,15 +1094,15 @@ mod tests {
         ws.push(bad);
         ws.push(word("y", 10.0, 5.0, f32::NAN));
         let n = ws.len();
-        let parts = split(ws);
+        let parts = split(ws, &[]);
         assert_eq!(parts.iter().map(|p| p.1.len()).sum::<usize>(), n);
-        assert!(split(Vec::new()).is_empty());
-        assert!(gutters(&[], SIZE).is_empty());
+        assert!(split(Vec::new(), &[]).is_empty());
+        assert!(gutters(&[], &[], SIZE).is_empty());
     }
 
     #[test]
     fn deterministic() {
         let ws = two_columns(42.0, 160.0, 10.0, 100.0, 20);
-        assert_eq!(split(ws.clone()), split(ws));
+        assert_eq!(split(ws.clone(), &[]), split(ws, &[]));
     }
 }

@@ -43,6 +43,7 @@ pub fn analyze_document(doc: &PdfDocument, raw: Option<&RawDoc>) -> Vec<Page> {
                 height: page.height().value,
                 chars: extract::page_chars(&page, rp.as_ref()),
                 path_marks: extract::page_path_marks(&page),
+                rules: extract::page_rules(&page),
             }
         })
         .collect();
