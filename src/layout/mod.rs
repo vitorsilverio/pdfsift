@@ -7,30 +7,36 @@
 //!   they can be unit-tested with synthetic characters.
 //! - [`columns`] finds column gutters on the words (before lines are formed) and
 //!   splits the page into regions in reading order.
+//! - [`furniture`] finds running headers, footers and page numbers across pages and
+//!   takes them out before column detection.
 //!
 //! All coordinates are PDF points with the origin at the TOP-left of the page
 //! (y grows downwards), the same convention as `pdfsift dump`.
 
 pub mod columns;
 pub mod extract;
+pub mod furniture;
 pub mod group;
 
 pub use columns::Region;
 
-use pdfium_render::prelude::PdfPage;
+use pdfium_render::prelude::PdfDocument;
 
-/// Runs extraction and grouping for one page. `number` is 1-based.
-pub fn analyze_page(page: &PdfPage, number: usize) -> Page {
-    let chars = extract::page_chars(page);
-    let marks = extract::page_path_marks(page);
-    let (regions, blocks) = group::layout_from_chars(&chars, &marks);
-    Page {
-        number,
-        width: page.width().value,
-        height: page.height().value,
-        regions,
-        blocks,
-    }
+/// Runs extraction and grouping for every page of the document, with page
+/// furniture (running headers, footers, page numbers) detected across pages and
+/// kept apart in [`Page::furniture`].
+pub fn analyze_document(doc: &PdfDocument) -> Vec<Page> {
+    let pages = doc
+        .pages()
+        .iter()
+        .map(|page| group::PagePrimitives {
+            width: page.width().value,
+            height: page.height().value,
+            chars: extract::page_chars(&page),
+            path_marks: extract::page_path_marks(&page),
+        })
+        .collect();
+    group::layout_document(pages)
 }
 
 /// Axis-aligned rectangle, top-origin coordinates (`top <= bottom`, `left <= right`).
@@ -193,4 +199,7 @@ pub struct Page {
     pub regions: Vec<Region>,
     /// Blocks in reading order: region by region, top to bottom inside a region.
     pub blocks: Vec<Block>,
+    /// Running headers, footers and page numbers, taken out of `blocks` (stage 5,
+    /// [`furniture`]), top to bottom.
+    pub furniture: Vec<furniture::Furniture>,
 }

@@ -6,6 +6,7 @@ use anyhow::{Context, Result};
 use pdfium_render::prelude::*;
 
 use crate::engine;
+use crate::layout::furniture::Reason;
 use crate::layout::{self, Block, Char, Region, extract};
 
 pub struct Options {
@@ -27,30 +28,57 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         Some(p) => p.clone(),
         None => (0..doc.pages().len()).collect(),
     };
+    // Furniture detection compares pages, so the whole document is analysed even when
+    // only some pages are printed.
+    let analyzed = if opts.chars {
+        Vec::new()
+    } else {
+        layout::analyze_document(&doc)
+    };
     for idx in indices {
         let Ok(page) = doc.pages().get(idx) else {
-            println!("\n== page {} does not exist", idx + 1);
+            println!(
+                "
+== page {} does not exist",
+                idx + 1
+            );
             continue;
         };
         let (w, h) = (page.width().value, page.height().value);
-        println!("\n== page {} ({w:.0} x {h:.0} pt)", idx + 1);
+        println!(
+            "
+== page {} ({w:.0} x {h:.0} pt)",
+            idx + 1
+        );
         if opts.chars {
             print_chars(&extract::page_chars(&page));
             continue;
         }
-        let analyzed = layout::analyze_page(&page, usize::try_from(idx).map_or(0, |i| i + 1));
+        let Some(p) = usize::try_from(idx).ok().and_then(|i| analyzed.get(i)) else {
+            continue;
+        };
+        let mut n = 0;
         let mut prev_base = None;
         let mut region = None;
-        for (i, b) in analyzed.blocks.iter().enumerate() {
+        for b in &p.blocks {
             // Blocks are in reading order, region by region: announce each region.
             if region != Some(b.region) {
                 region = Some(b.region);
-                if let Some(r) = analyzed.regions.get(b.region) {
+                if let Some(r) = p.regions.get(b.region) {
                     print_region(b.region, r);
                 }
                 prev_base = None;
             }
-            print_block(i, b, opts.words, &mut prev_base);
+            print_block(n, b, opts.words, &mut prev_base, None);
+            n += 1;
+        }
+        if !p.furniture.is_empty() {
+            println!("-- furniture (out of the reading order)");
+            prev_base = None;
+            for f in &p.furniture {
+                print_block(n, &f.block, opts.words, &mut prev_base, Some(f.reason));
+                n += 1;
+            }
         }
     }
     Ok(())
@@ -89,10 +117,16 @@ fn print_region(i: usize, r: &Region) {
     );
 }
 
-fn print_block(i: usize, b: &Block, words: bool, prev_base: &mut Option<f32>) {
+fn print_block(
+    i: usize,
+    b: &Block,
+    words: bool,
+    prev_base: &mut Option<f32>,
+    furniture: Option<Reason>,
+) {
     let r = &b.bbox;
     println!(
-        "[{i:>3}] x={:>5.1} y={:>5.1} w={:>5.1} h={:>5.1}  {} line{}  {:.1}pt {}",
+        "[{i:>3}] x={:>5.1} y={:>5.1} w={:>5.1} h={:>5.1}  {} line{}  {:.1}pt {}{}",
         r.left,
         r.top,
         r.width(),
@@ -100,7 +134,8 @@ fn print_block(i: usize, b: &Block, words: bool, prev_base: &mut Option<f32>) {
         b.lines.len(),
         if b.lines.len() == 1 { "" } else { "s" },
         b.size,
-        b.style.label()
+        b.style.label(),
+        furniture.map_or(String::new(), |r| format!("  [furniture: {}]", r.label()))
     );
     let text: Vec<String> = b.lines.iter().map(|l| l.text()).collect();
     println!("      {}", text.join(" ⏎ "));
