@@ -1,0 +1,10 @@
+# The chart is included as grafico.pdf (vector Form XObject): LuaLaTeX cannot read SVG
+# without rsvg-convert or Inkscape. digitalizada.lua builds the scanned page and its
+# OCR-like twin, which need eso-pic and pdfrender.
+default-image-extension: .pdf
+filters:
+  - digitalizada.lua
+variables:
+  header-includes:
+    - \usepackage{eso-pic}
+    - \usepackage{pdfrender}

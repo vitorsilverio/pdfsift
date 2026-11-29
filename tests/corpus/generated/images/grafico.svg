@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="250" viewBox="0 0 400 250">
+<rect x="0" y="0" width="400" height="250" fill="#ffffff"/>
+<text x="50" y="24" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#222222">Páginas por segundo, por produtor</text>
+<line x1="50" y1="200" x2="380" y2="200" stroke="#333333" stroke-width="1"/>
+<line x1="50" y1="200" x2="50" y2="50" stroke="#333333" stroke-width="1"/>
+<line x1="46" y1="200.0" x2="50" y2="200.0" stroke="#333333" stroke-width="1"/>
+<text x="24" y="204.0" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#222222">0</text>
+<line x1="46" y1="125.0" x2="50" y2="125.0" stroke="#333333" stroke-width="1"/>
+<text x="24" y="129.0" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#222222">25</text>
+<line x1="46" y1="50.0" x2="50" y2="50.0" stroke="#333333" stroke-width="1"/>
+<text x="24" y="54.0" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#222222">50</text>
+<rect x="65" y="74.0" width="50" height="126.0" fill="#4e79a7"/>
+<text x="80" y="69.0" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#222222">42</text>
+<text x="65" y="216" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#222222">LaTeX</text>
+<rect x="150" y="95.0" width="50" height="105.0" fill="#f28e2b"/>
+<text x="165" y="90.0" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#222222">35</text>
+<text x="150" y="216" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#222222">Typst</text>
+<rect x="235" y="119.0" width="50" height="81.0" fill="#59a14f"/>
+<text x="250" y="114.0" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#222222">27</text>
+<text x="235" y="216" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#222222">LibreOffice</text>
+<rect x="320" y="143.0" width="50" height="57.0" fill="#e15759"/>
+<text x="335" y="138.0" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#222222">19</text>
+<text x="320" y="216" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#222222">Chrome</text>
+<text x="50" y="240" font-family="Helvetica, Arial, sans-serif" font-size="9" fill="#222222">Valores fictícios, só para o teste.</text>
+</svg>

@@ -1,0 +1,4 @@
+# Typst reads the SVG chart natively. digitalizada.lua builds the scanned page.
+default-image-extension: .svg
+filters:
+  - digitalizada.lua
