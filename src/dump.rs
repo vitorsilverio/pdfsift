@@ -24,6 +24,9 @@ pub struct Options {
     /// object, a per-page summary of ActualText/Alt/E values, and, with `chars`, the object
     /// and ActualText each char comes from.
     pub marks: bool,
+    /// List image objects with what PDFium reports about them (achado 015) and a
+    /// document-wide summary of repeated image data.
+    pub images: bool,
 }
 
 /// Axis-aligned rectangle in the dump's coordinates: x from the left, y from the TOP.
@@ -117,6 +120,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         Some(p) => p.clone(),
         None => (0..doc.pages().len()).collect(),
     };
+    let mut seen: Vec<SeenImage> = Vec::new();
     for idx in indices {
         let page = match doc.pages().get(idx) {
             Ok(p) => p,
@@ -127,6 +131,14 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         };
         let raw_page = raw.as_ref().and_then(|r| r.page(idx));
         dump_page(&page, idx, raw_page.as_ref(), opts);
+        if opts.images {
+            if let (Some(r), Some(rp)) = (raw.as_ref(), raw_page.as_ref()) {
+                dump_images(r, rp, idx, page.height().value, &mut seen);
+            }
+        }
+    }
+    if opts.images {
+        dump_image_summary(&seen);
     }
     Ok(())
 }
@@ -655,5 +667,185 @@ fn truncate(s: &str, max: usize) -> String {
         let mut t: String = s.chars().take(max).collect();
         t.push('…');
         t
+    }
+}
+
+/// One image object, for the document-wide repetition summary of `--images`.
+struct SeenImage {
+    page: PdfPageIndex,
+    path: String,
+    key: (u64, usize),
+    pixels: Option<(u32, u32)>,
+    size: (f32, f32),
+}
+
+const COLORSPACES: [&str; 12] = [
+    "Unknown",
+    "DeviceGray",
+    "DeviceRGB",
+    "DeviceCMYK",
+    "CalGray",
+    "CalRGB",
+    "Lab",
+    "ICCBased",
+    "Separation",
+    "DeviceN",
+    "Indexed",
+    "Pattern",
+];
+
+/// Innermost structure element that owns `mcid`, with the kinds of its ancestors.
+fn elem_for_mcid<'e>(
+    elems: &'e [tags::Elem],
+    mcid: i32,
+    trail: &mut Vec<&'e str>,
+) -> Option<&'e tags::Elem> {
+    for e in elems {
+        trail.push(&e.kind);
+        if let Some(found) = elem_for_mcid(&e.children, mcid, trail) {
+            return Some(found);
+        }
+        if e.mcids.contains(&mcid) {
+            return Some(e);
+        }
+        trail.pop();
+    }
+    None
+}
+
+fn dump_images(
+    raw: &tags::RawDoc,
+    page: &tags::RawPage,
+    idx: PdfPageIndex,
+    page_h: f32,
+    seen: &mut Vec<SeenImage>,
+) {
+    let images = raw.page_images(page);
+    if images.is_empty() {
+        return;
+    }
+    let marks = page.object_marks();
+    let tree = page.structure();
+    outln!(
+        "-- images ({}; y from top; dpi = native pixels / displayed inches; alpha = pixels with alpha < 255 / = 0 after FPDFImageObj_GetRenderedBitmap)",
+        images.len()
+    );
+    for im in &images {
+        let id: Vec<String> = im.path.iter().map(|n| n.to_string()).collect();
+        let id = id.join(".");
+        let (w, h) = im.bounds.map_or((0.0, 0.0), |[l, b, r, t]| (r - l, t - b));
+        let rect = im.bounds.map_or("?".into(), |[l, _, _, t]| {
+            format!("x={l:>5.1} y={:>5.1} w={w:>5.1} h={h:>5.1}", page_h - t)
+        });
+        let px = im
+            .pixels
+            .map_or("?px".into(), |(pw, ph)| format!("{pw}x{ph}px"));
+        let cs = COLORSPACES
+            .get(im.colorspace.max(0) as usize)
+            .copied()
+            .unwrap_or("?");
+        let magic: String = im.raw_magic.iter().map(|b| format!("{b:02x}")).collect();
+        outln!(
+            "  {id:<8} {rect}  {px} dpi={:.0}x{:.0} bpp={} cs={cs} filters=[{}]",
+            im.dpi.0,
+            im.dpi.1,
+            im.bits_per_pixel,
+            im.filters.join(",")
+        );
+        let matrix = im.matrix.map_or("?".into(), |m| {
+            let v: Vec<String> = m.iter().map(|x| format!("{x:.2}")).collect();
+            format!("[{}]", v.join(" "))
+        });
+        outln!(
+            "           data: raw={}B decoded={}B hash={:016x} magic={magic}  matrix={matrix}",
+            im.raw_len,
+            im.decoded_len,
+            im.raw_hash
+        );
+        let bitmap = im
+            .bitmap
+            .map_or("none".into(), |(f, bw, bh)| format!("{f} {bw}x{bh}"));
+        let rendered = im
+            .rendered
+            .map_or("none".into(), |(f, rw, rh, partial, clear)| {
+                let n = (rw.max(0) * rh.max(0)).max(1) as f32;
+                format!(
+                    "{f} {rw}x{rh} alpha={partial}/{clear} ({:.1}%/{:.1}%)",
+                    100.0 * partial as f32 / n,
+                    100.0 * clear as f32 / n
+                )
+            });
+        outln!(
+            "           bitmap: {bitmap}  rendered: {rendered}  transparency={}",
+            im.transparency
+        );
+        // Marks along the path: the object's own and those of the forms around it.
+        let mut names = Vec::new();
+        for depth in 1..=im.path.len() {
+            if let Some(m) = marks_at(&marks, &im.path[..depth]) {
+                names.extend(m.marks.iter().map(|mk| mk.name.clone()));
+            }
+        }
+        let mut line = format!(
+            "           marks=[{}] mcid={}",
+            names.join(" > "),
+            im.mcid.map_or("-".into(), |m| m.to_string())
+        );
+        if let Some(m) = im.mcid {
+            let mut trail = Vec::new();
+            if let Some(e) = elem_for_mcid(&tree, m, &mut trail) {
+                line.push_str(&format!(" struct={}", trail.join(">")));
+                if let Some(a) = &e.alt {
+                    line.push_str(&format!(" alt={:?}", truncate(a, 70)));
+                }
+            }
+        }
+        outln!("{line}");
+        seen.push(SeenImage {
+            page: idx,
+            path: id,
+            key: (im.raw_hash, im.raw_len),
+            pixels: im.pixels,
+            size: (w, h),
+        });
+    }
+}
+
+/// Image data drawn more than once (same stored bytes), across the dumped pages.
+fn dump_image_summary(seen: &[SeenImage]) {
+    let mut groups: BTreeMap<(u64, usize), Vec<&SeenImage>> = BTreeMap::new();
+    for s in seen {
+        groups.entry(s.key).or_default().push(s);
+    }
+    outln!(
+        "
+== images: {} objects, {} distinct data (hash of the stored stream bytes)",
+        seen.len(),
+        groups.len()
+    );
+    for ((hash, len), list) in &groups {
+        if list.len() < 2 {
+            continue;
+        }
+        let px = list[0]
+            .pixels
+            .map_or("?".into(), |(w, h)| format!("{w}x{h}px"));
+        let uses: Vec<String> = list
+            .iter()
+            .map(|s| {
+                format!(
+                    "p{}:{} {:.0}x{:.0}pt",
+                    s.page + 1,
+                    s.path,
+                    s.size.0,
+                    s.size.1
+                )
+            })
+            .collect();
+        outln!(
+            "  {hash:016x} {len}B {px} drawn {} times: {}",
+            list.len(),
+            uses.join(", ")
+        );
     }
 }

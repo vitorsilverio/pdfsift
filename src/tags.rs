@@ -88,6 +88,28 @@ impl<'a> RawDoc<'a> {
     }
 }
 
+impl RawDoc<'_> {
+    /// Every image object of `page` (top level and inside form XObjects, depth first), with
+    /// what PDFium can tell about it. Debug view for `dump --images` (achado 015): it also
+    /// rasterizes each image with its mask, so it is slow on image-heavy pages.
+    pub fn page_images(&self, page: &RawPage) -> Vec<ImageInfo> {
+        let mut walk = ImageWalk {
+            b: self.b,
+            doc: self.doc,
+            page: page.page,
+            out: Vec::new(),
+        };
+        unsafe {
+            let n = self.b.FPDFPage_CountObjects(page.page).max(0);
+            for i in 0..n {
+                let obj = self.b.FPDFPage_GetObject(page.page, i);
+                walk.visit(obj, vec![i as usize], -1, 0);
+            }
+        }
+        walk.out
+    }
+}
+
 impl Drop for RawDoc<'_> {
     fn drop(&mut self) {
         unsafe { self.b.FPDF_CloseDocument(self.doc) }
@@ -187,7 +209,13 @@ const MAX_DEPTH: usize = 64;
 
 // Values from PDFium's public headers (fpdf_edit.h / fpdfview.h). pdfium-render 0.9.6 does
 // not re-export these constants, and they are part of PDFium's stable C ABI.
+const PAGEOBJ_IMAGE: c_int = 3;
 const PAGEOBJ_FORM: c_int = 5;
+// FPDFBitmap_GetFormat values (fpdfview.h).
+const BITMAP_GRAY: c_int = 1;
+const BITMAP_BGR: c_int = 2;
+const BITMAP_BGRX: c_int = 3;
+const BITMAP_BGRA: c_int = 4;
 const OBJECT_BOOLEAN: c_int = 1;
 const OBJECT_NUMBER: c_int = 2;
 const OBJECT_STRING: c_int = 3;
@@ -221,6 +249,227 @@ unsafe fn index_objects(
         }
     }
     index.insert(obj as usize, path);
+}
+
+/// What PDFium reports about one image object (achado 015).
+#[derive(Clone, Debug)]
+pub struct ImageInfo {
+    /// Object path, as in [`RawPage::char_objects`].
+    pub path: Vec<usize>,
+    /// Bounds in PDF user space (bottom-left origin): left, bottom, right, top.
+    pub bounds: Option<[f32; 4]>,
+    /// Transformation matrix `[a b c d e f]` of the object as PDFium reports it (for a
+    /// form child, relative to the form).
+    pub matrix: Option<[f32; 6]>,
+    /// Native pixel size (FPDFImageObj_GetImagePixelSize).
+    pub pixels: Option<(u32, u32)>,
+    /// FPDFImageObj_GetImageMetadata: dpi (pixels over displayed size), bits per pixel and
+    /// FPDF_COLORSPACE_* code.
+    pub dpi: (f32, f32),
+    pub bits_per_pixel: u32,
+    pub colorspace: i32,
+    /// MCID of the object itself, or of the innermost enclosing form that has one.
+    pub mcid: Option<i32>,
+    pub filters: Vec<String>,
+    /// Length and FNV-1a 64 hash of the stream data as stored (FPDFImageObj_GetImageDataRaw).
+    pub raw_len: usize,
+    pub raw_hash: u64,
+    /// First bytes of the stored data (JPEG `ffd8ff`, JP2 `0000000c6a502020`).
+    pub raw_magic: Vec<u8>,
+    /// Length of FPDFImageObj_GetImageDataDecoded.
+    pub decoded_len: usize,
+    /// FPDFPageObj_HasTransparency.
+    pub transparency: bool,
+    /// FPDFImageObj_GetBitmap (no mask, no matrix): format, width, height.
+    pub bitmap: Option<(&'static str, i32, i32)>,
+    /// FPDFImageObj_GetRenderedBitmap (mask and matrix applied): format, size, and the
+    /// number of pixels with alpha < 255 and with alpha == 0 (BGRA only).
+    pub rendered: Option<(&'static str, i32, i32, usize, usize)>,
+}
+
+fn bitmap_format(f: c_int) -> &'static str {
+    match f {
+        BITMAP_GRAY => "Gray",
+        BITMAP_BGR => "BGR",
+        BITMAP_BGRX => "BGRx",
+        BITMAP_BGRA => "BGRA",
+        _ => "?",
+    }
+}
+
+/// FNV-1a 64: a stable content hash without a dependency (debug output only).
+pub fn fnv1a(data: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for &byte in data {
+        h ^= byte as u64;
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    h
+}
+
+/// Calls a "fill the buffer, return the needed length" function (FPDFImageObj_GetImageData*).
+fn sized_bytes(f: impl Fn(*mut c_void, c_ulong) -> c_ulong) -> Vec<u8> {
+    let needed = f(std::ptr::null_mut(), 0) as usize;
+    if needed == 0 {
+        return Vec::new();
+    }
+    let mut buf = vec![0u8; needed];
+    let got = f(buf.as_mut_ptr() as *mut c_void, needed as c_ulong) as usize;
+    buf.truncate(got.min(needed));
+    buf
+}
+
+/// Counts pixels with alpha < 255 and alpha == 0 in a BGRA bitmap.
+unsafe fn alpha_counts(b: &dyn PdfiumLibraryBindings, bm: FPDF_BITMAP) -> (usize, usize) {
+    unsafe {
+        let (w, h) = (b.FPDFBitmap_GetWidth(bm), b.FPDFBitmap_GetHeight(bm));
+        if b.FPDFBitmap_GetFormat(bm) != BITMAP_BGRA || w <= 0 || h <= 0 {
+            return (0, 0);
+        }
+        let stride = b.FPDFBitmap_GetStride(bm).max(0) as usize;
+        let buf = b.FPDFBitmap_GetBuffer_as_slice(bm);
+        let (mut partial, mut clear) = (0, 0);
+        for row in 0..h as usize {
+            for col in 0..w as usize {
+                if let Some(&a) = buf.get(row * stride + col * 4 + 3) {
+                    partial += usize::from(a < 255);
+                    clear += usize::from(a == 0);
+                }
+            }
+        }
+        (partial, clear)
+    }
+}
+
+struct ImageWalk<'w> {
+    b: &'w dyn PdfiumLibraryBindings,
+    doc: FPDF_DOCUMENT,
+    page: FPDF_PAGE,
+    out: Vec<ImageInfo>,
+}
+
+impl ImageWalk<'_> {
+    unsafe fn visit(
+        &mut self,
+        obj: FPDF_PAGEOBJECT,
+        path: Vec<usize>,
+        outer_mcid: i32,
+        depth: usize,
+    ) {
+        if obj.is_null() {
+            return;
+        }
+        let b = self.b;
+        unsafe {
+            let own = b.FPDFPageObj_GetMarkedContentID(obj);
+            let mcid = if own >= 0 { own } else { outer_mcid };
+            if is_form(b, obj) {
+                if depth < MAX_DEPTH {
+                    for j in 0..b.FPDFFormObj_CountObjects(obj).max(0) {
+                        let child = b.FPDFFormObj_GetObject(obj, j as c_ulong);
+                        let mut p = path.clone();
+                        p.push(j as usize);
+                        self.visit(child, p, mcid, depth + 1);
+                    }
+                }
+                return;
+            }
+            if b.FPDFPageObj_GetType(obj) != PAGEOBJ_IMAGE {
+                return;
+            }
+            let info = self.image(obj, path, mcid);
+            self.out.push(info);
+        }
+    }
+
+    unsafe fn image(&self, obj: FPDF_PAGEOBJECT, path: Vec<usize>, mcid: i32) -> ImageInfo {
+        let b = self.b;
+        unsafe {
+            let (mut l, mut bo, mut r, mut t) = (0f32, 0f32, 0f32, 0f32);
+            let bounds = (b.FPDFPageObj_GetBounds(obj, &mut l, &mut bo, &mut r, &mut t) != 0)
+                .then_some([l, bo, r, t]);
+            let mut m = FS_MATRIX {
+                a: 0.0,
+                b: 0.0,
+                c: 0.0,
+                d: 0.0,
+                e: 0.0,
+                f: 0.0,
+            };
+            let matrix = (b.FPDFPageObj_GetMatrix(obj, &mut m) != 0)
+                .then_some([m.a, m.b, m.c, m.d, m.e, m.f]);
+            let (mut pw, mut ph) = (0u32, 0u32);
+            let pixels =
+                (b.FPDFImageObj_GetImagePixelSize(obj, &mut pw, &mut ph) != 0).then_some((pw, ph));
+            let mut md = FPDF_IMAGEOBJ_METADATA {
+                width: 0,
+                height: 0,
+                horizontal_dpi: 0.0,
+                vertical_dpi: 0.0,
+                bits_per_pixel: 0,
+                colorspace: 0,
+                marked_content_id: -1,
+            };
+            b.FPDFImageObj_GetImageMetadata(obj, self.page, &mut md);
+            let filters = (0..b.FPDFImageObj_GetImageFilterCount(obj).max(0))
+                .map(|i| {
+                    let raw =
+                        sized_bytes(|buf, len| b.FPDFImageObj_GetImageFilter(obj, i, buf, len));
+                    String::from_utf8_lossy(&raw)
+                        .trim_end_matches('\0')
+                        .to_string()
+                })
+                .collect();
+            let raw = sized_bytes(|buf, len| b.FPDFImageObj_GetImageDataRaw(obj, buf, len));
+            let decoded_len =
+                b.FPDFImageObj_GetImageDataDecoded(obj, std::ptr::null_mut(), 0) as usize;
+            let bitmap = {
+                let bm = b.FPDFImageObj_GetBitmap(obj);
+                (!bm.is_null()).then(|| {
+                    let v = (
+                        bitmap_format(b.FPDFBitmap_GetFormat(bm)),
+                        b.FPDFBitmap_GetWidth(bm),
+                        b.FPDFBitmap_GetHeight(bm),
+                    );
+                    b.FPDFBitmap_Destroy(bm);
+                    v
+                })
+            };
+            let rendered = {
+                let bm = b.FPDFImageObj_GetRenderedBitmap(self.doc, self.page, obj);
+                (!bm.is_null()).then(|| {
+                    let (partial, clear) = alpha_counts(b, bm);
+                    let v = (
+                        bitmap_format(b.FPDFBitmap_GetFormat(bm)),
+                        b.FPDFBitmap_GetWidth(bm),
+                        b.FPDFBitmap_GetHeight(bm),
+                        partial,
+                        clear,
+                    );
+                    b.FPDFBitmap_Destroy(bm);
+                    v
+                })
+            };
+            ImageInfo {
+                path,
+                bounds,
+                matrix,
+                pixels,
+                dpi: (md.horizontal_dpi, md.vertical_dpi),
+                bits_per_pixel: md.bits_per_pixel,
+                colorspace: md.colorspace,
+                mcid: (mcid >= 0).then_some(mcid),
+                filters,
+                raw_len: raw.len(),
+                raw_hash: fnv1a(&raw),
+                raw_magic: raw.iter().take(8).copied().collect(),
+                decoded_len,
+                transparency: b.FPDFPageObj_HasTransparency(obj) != 0,
+                bitmap,
+                rendered,
+            }
+        }
+    }
 }
 
 unsafe fn read_obj_marks(
@@ -424,7 +673,14 @@ fn utf16_out(f: impl Fn(*mut u16, c_ulong, *mut c_ulong) -> FPDF_BOOL) -> Option
 
 #[cfg(test)]
 mod tests {
-    use super::decode_text_string;
+    use super::{decode_text_string, fnv1a};
+
+    #[test]
+    fn fnv1a_reference_values() {
+        // Published FNV-1a 64 test vectors.
+        assert_eq!(fnv1a(b""), 0xcbf2_9ce4_8422_2325);
+        assert_eq!(fnv1a(b"a"), 0xaf63_dc4c_8601_ec8c);
+    }
 
     #[test]
     fn text_string_utf16be_with_bom() {
