@@ -1406,4 +1406,67 @@ mod tests {
             "<!-- pdfsift: source=x.pdf pages=none/0 -->\n"
         );
     }
+
+    fn word(t: &str, x: f32, base: f32) -> Word {
+        Word {
+            text: t.into(),
+            bbox: crate::layout::Rect::new(
+                x,
+                base - 9.0,
+                x + 5.0 * t.chars().count() as f32,
+                base + 2.5,
+            ),
+            baseline: base,
+            size: 10.0,
+            font: "Serif".into(),
+            style: R,
+            glued: false,
+            len: t.chars().count(),
+            chars: 0..0,
+            figure: None,
+        }
+    }
+
+    #[test]
+    fn tables_as_pipe_tables_and_layout_blocks() {
+        let p = &doc(&[&[("x", 10.0, R, 0.0)]])[0];
+        let ev = DocEvidence::from_pages(&[], true);
+        let cell = |t: &str| vec![vec![word(t, 0.0, 0.0)]];
+        let grid = Body::Grid {
+            align: vec![Align::Left, Align::Right],
+            rows: vec![
+                vec![cell("Nome"), cell("Valor")],
+                vec![cell("a|b"), Vec::new()],
+                vec![
+                    vec![
+                        vec![word("dois", 0.0, 0.0)],
+                        vec![word("linhas", 0.0, 12.0)],
+                    ],
+                    cell("*3*"),
+                ],
+            ],
+        };
+        assert_eq!(
+            table_text(p, &grid, &ev),
+            r"| Nome | Valor |
+|---|---:|
+| a\|b | |
+| dois linhas | \*3\* |
+"
+        );
+        let layout = Body::Layout {
+            rows: vec![
+                vec![word("Ano", 50.0, 100.0), word("Total", 150.0, 100.0)],
+                vec![word("2023", 50.0, 112.0), word("12", 160.0, 112.0)],
+            ],
+        };
+        assert_eq!(
+            table_text(p, &layout, &ev),
+            "```
+Ano                 Total
+2023                  12
+```
+"
+        );
+    }
 }

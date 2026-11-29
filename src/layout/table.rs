@@ -45,9 +45,10 @@ pub const CORE_DESCENT: f32 = 0.2;
 pub const ROW_OVERLAP: f32 = 0.1;
 
 /// Two side-by-side groups are one table when the vertical gap between their cores is
-/// at most this (em). Single-line rows of a padded table are separate groups: core gap
-/// 0.60 em in Chrome (row pitch 18 pt at 12 pt), 0.85 em in Typst (19.24 pt at 11 pt),
-/// up to 1.08 em under Chrome's header rule (achado 013).
+/// at most this (em). Single-line rows of a padded table are separate groups. Measured
+/// on the corpus (achado 013): groups of one table are 0.18–0.85 em apart (Chrome
+/// 0.60–0.79, Typst 0.85, LaTeX 0.30–0.80, LibreOffice 0.25, Word 0.47–0.68), separate
+/// tables of a page 4.79 em or more.
 pub const MERGE_GAP: f32 = 1.5;
 
 /// A one-line block right below a table joins it as a wrapped cell's last line when
@@ -689,4 +690,289 @@ fn analyze(lines: &[(usize, &crate::layout::Line)]) -> Option<Body> {
     Some(Body::Layout {
         rows: rows.into_iter().map(|r| r.words).collect(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::layout::{Line, Rect, Region, Style};
+
+    const SIZE: f32 = 10.0;
+
+    /// Words of `text` from `x` on `base`: glyphs 0.5 em wide, spaces 0.25 em.
+    fn words(text: &str, x: f32, base: f32) -> Vec<Word> {
+        let mut out = Vec::new();
+        let mut x = x;
+        for t in text.split(' ') {
+            let w = 0.5 * SIZE * t.chars().count() as f32;
+            out.push(Word {
+                text: t.into(),
+                bbox: Rect::new(x, base - 0.9 * SIZE, x + w, base + 0.25 * SIZE),
+                baseline: base,
+                size: SIZE,
+                font: "Serif".into(),
+                style: Style::default(),
+                glued: false,
+                len: t.chars().count(),
+                chars: 0..0,
+                figure: None,
+            });
+            x += w + 0.25 * SIZE;
+        }
+        out
+    }
+
+    fn line(text: &str, x: f32, base: f32) -> Line {
+        let ws = words(text, x, base);
+        let bbox = ws.iter().skip(1).fold(ws[0].bbox, |a, w| a.union(&w.bbox));
+        Line {
+            words: ws,
+            bbox,
+            baseline: base,
+            size: SIZE,
+            style: Style::default(),
+        }
+    }
+
+    /// A block from (text, x, baseline) lines.
+    fn block(lines: &[(&str, f32, f32)]) -> Block {
+        let lines: Vec<Line> = lines.iter().map(|&(t, x, b)| line(t, x, b)).collect();
+        let bbox = lines
+            .iter()
+            .skip(1)
+            .fold(lines[0].bbox, |a, l| a.union(&l.bbox));
+        Block {
+            lines,
+            bbox,
+            size: SIZE,
+            style: Style::default(),
+            region: 0,
+        }
+    }
+
+    fn page(blocks: Vec<Block>) -> Page {
+        Page {
+            number: 1,
+            width: 600.0,
+            height: 800.0,
+            regions: vec![Region {
+                rect: Rect::new(50.0, 50.0, 550.0, 750.0),
+                band: 0,
+                column: 0,
+                columns: 1,
+            }],
+            blocks,
+            furniture: Vec::new(),
+            chars: Vec::new(),
+        }
+    }
+
+    fn texts(cell: &Cell) -> String {
+        cell.iter()
+            .flatten()
+            .map(|w| w.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    /// x of a right-aligned text ending at `right`.
+    fn r(text: &str, right: f32) -> f32 {
+        right - 0.5 * SIZE * text.chars().count() as f32
+    }
+
+    /// Rows 12 pt apart (1.2 em, the LaTeX pitch), from y = 100.
+    fn y(i: usize) -> f32 {
+        100.0 + 12.0 * i as f32
+    }
+
+    fn grid(t: &Table) -> (&[Align], Vec<Vec<String>>) {
+        match &t.body {
+            Body::Grid { align, rows } => (
+                align,
+                rows.iter()
+                    .map(|row| row.iter().map(texts).collect())
+                    .collect(),
+            ),
+            Body::Layout { .. } => panic!("expected a grid, got a layout"),
+        }
+    }
+
+    fn column(v: &[&str], x: impl Fn(&str) -> f32) -> Block {
+        let ls: Vec<(&str, f32, f32)> = v
+            .iter()
+            .enumerate()
+            .map(|(i, t)| (*t, x(t), y(i)))
+            .collect();
+        block(&ls)
+    }
+
+    #[test]
+    fn three_columns_left_right_left() {
+        // Name | number (right-aligned) | note, one block per column, as grouping
+        // makes them.
+        let p = page(vec![
+            column(&["Item", "Cimento", "Areia", "Brita", "Tijolo"], |_| 50.0),
+            column(&["Qtd", "120", "18", "22", "9.500"], |t| r(t, 200.0)),
+            column(&["Unidade", "sacos", "m3", "m3", "unidades"], |_| 220.0),
+        ]);
+        let ts = detect(&p, |_| true);
+        assert_eq!(ts.len(), 1);
+        assert_eq!(ts[0].blocks, vec![0, 1, 2]);
+        let (align, rows) = grid(&ts[0]);
+        assert_eq!(align, [Align::Left, Align::Right, Align::Left]);
+        assert_eq!(rows[0], ["Item", "Qtd", "Unidade"]);
+        assert_eq!(rows[4], ["Tijolo", "9.500", "unidades"]);
+    }
+
+    #[test]
+    fn justified_paragraph_is_not_a_table() {
+        let p = page(vec![block(&[
+            (
+                "Responsabilidades extraordinariamente desproporcionais",
+                50.0,
+                y(0),
+            ),
+            (
+                "inconstitucionalidades procedimentos administrativos",
+                50.0,
+                y(1),
+            ),
+            (
+                "otorrinolaringologista paralelepipedos desenvolvimento",
+                50.0,
+                y(2),
+            ),
+            ("superintendencia regional fundamentalmente", 50.0, y(3)),
+        ])]);
+        assert!(detect(&p, |_| true).is_empty());
+    }
+
+    #[test]
+    fn fragments_split_off_prose_lines_are_not_a_table() {
+        // Full lines with a word split off at a wide justified gap on three rows, at
+        // different x: the splits fall in no empty stripe (arXiv references).
+        let bs = vec![
+            block(&[
+                ("aaaa bbbb cccc dddd", 50.0, y(0)),
+                ("aaaa bbbb cccc dddd eeee ffff gggg hhhh", 50.0, y(1)),
+                ("aaaa bbbb", 50.0, y(2)),
+                ("aaaa bbbb cccc dddd eeee ffff gggg hhhh", 50.0, y(3)),
+                ("aaaa bbbb cccc", 50.0, y(4)),
+            ]),
+            block(&[("xx", 170.0, y(0))]),
+            block(&[("yy", 120.0, y(2))]),
+            block(&[("zz", 140.0, y(4))]),
+        ];
+        assert!(detect(&page(bs), |_| true).is_empty());
+    }
+
+    #[test]
+    fn continuation_rows_join_but_empty_first_cells_with_numbers_do_not() {
+        // Uniform pitch (LaTeX, LibreOffice). The `Goias` row has an empty first cell
+        // and a number: a row of its own. The `x` row only has text under a filled
+        // cell of the row above: a continuation.
+        let p = page(vec![
+            block(&[
+                ("Regiao", 50.0, y(0)),
+                ("Sul", 50.0, y(1)),
+                ("Norte", 50.0, y(4)),
+            ]),
+            block(&[
+                ("Estado", 120.0, y(0)),
+                ("Parana", 120.0, y(1)),
+                ("Goias", 120.0, y(2)),
+                ("Bahia", 120.0, y(4)),
+            ]),
+            block(&[
+                ("Total", r("Total", 260.0), y(0)),
+                ("10", r("10", 260.0), y(1)),
+                ("20", r("20", 260.0), y(2)),
+                ("40", r("40", 260.0), y(4)),
+            ]),
+            block(&[
+                ("Nota", 280.0, y(0)),
+                ("Documento de", 280.0, y(1)),
+                ("escritorio", 280.0, y(2)),
+                ("x", 280.0, y(3)),
+                ("fim", 280.0, y(4)),
+            ]),
+        ]);
+        let ts = detect(&p, |_| true);
+        assert_eq!(ts.len(), 1);
+        let (_, rows) = grid(&ts[0]);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[2], ["", "Goias", "20", "escritorio x"]);
+        assert_eq!(rows[3], ["Norte", "Bahia", "40", "fim"]);
+    }
+
+    #[test]
+    fn wrapped_cells_with_a_smaller_pitch_make_one_row() {
+        // Chrome: lines inside a cell 13.5 pt apart, rows 30 pt apart, the short cells
+        // centred vertically on the wrapped one (half a line off its baselines).
+        let first = block(&[
+            ("Etapa", 50.0, 100.0),
+            ("1", 50.0, 136.75),
+            ("2", 50.0, 170.0),
+            ("3", 50.0, 200.0),
+        ]);
+        let second = block(&[
+            ("Descricao", 100.0, 100.0),
+            ("Levantamento dos", 100.0, 130.0),
+            ("documentos antigos", 100.0, 143.5),
+            ("Digitalizacao", 100.0, 170.0),
+            ("Publicacao", 100.0, 200.0),
+        ]);
+        let third = block(&[
+            ("Prazo", 250.0, 100.0),
+            ("15 dias", 250.0, 136.75),
+            ("30 dias", 250.0, 170.0),
+            ("5 dias", 250.0, 200.0),
+        ]);
+        let ts = detect(&page(vec![first, second, third]), |_| true);
+        assert_eq!(ts.len(), 1);
+        let (_, rows) = grid(&ts[0]);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(
+            rows[1],
+            ["1", "Levantamento dos documentos antigos", "15 dias"]
+        );
+    }
+
+    #[test]
+    fn a_cell_spanning_a_boundary_gives_a_layout() {
+        // `sem investimento` covers the gutter between two number columns: that stripe
+        // is gone, and the other rows hide a cell gap inside one column.
+        let a = |t: &str| r(t, 150.0);
+        let b = |t: &str| r(t, 210.0);
+        let p = page(vec![
+            column(
+                &["Indicador", "Receita", "Despesa", "Investimento", "Margem"],
+                |_| 50.0,
+            ),
+            block(&[("2023", a("2023"), y(0)), ("1.240,5", a("1.240,5"), y(1))]),
+            block(&[("2024", b("2024"), y(0)), ("1.318,2", b("1.318,2"), y(1))]),
+            block(&[("980,1", a("980,1"), y(2))]),
+            block(&[("1.002,7", b("1.002,7"), y(2))]),
+            block(&[("sem investimento", b("sem investimento"), y(3))]),
+            block(&[("21,0", a("21,0"), y(4))]),
+            block(&[("23,9", b("23,9"), y(4))]),
+        ]);
+        let ts = detect(&p, |_| true);
+        assert_eq!(ts.len(), 1);
+        let Body::Layout { rows } = &ts[0].body else {
+            panic!("expected a layout");
+        };
+        assert_eq!(rows.len(), 5);
+        assert_eq!(ts[0].blocks.len(), 8);
+    }
+
+    #[test]
+    fn ineligible_blocks_are_left_alone() {
+        let p = page(vec![
+            column(&["a", "b", "c"], |_| 50.0),
+            column(&["1", "2", "3"], |_| 100.0),
+        ]);
+        assert_eq!(detect(&p, |_| true).len(), 1);
+        assert!(detect(&p, |i| i != 1).is_empty());
+    }
 }
