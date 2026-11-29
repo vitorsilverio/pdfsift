@@ -34,6 +34,8 @@ Use the most reliable signal available and fall back:
 - Chrome **does** emit table tags (`Table > TR > TH/TD`).
 - **Hyphens (finding 003).** PDFium turns *every* line-final hyphen after a letter into **U+0002** (`FPDFText_IsHyphen`), whatever the producer wrote. That includes real compound hyphens (`segunda-feira`, `disse-lhe`), but not hyphens after a digit. Deleting every U+0002 is wrong. Producer evidence that survives: LibreOffice-tagged wraps typesetter hyphens in `Span` with ActualText U+00AD; Typst repeats the hyphen at the start of the next line for compound words (PDFium drops it: empty text object); untagged LibreOffice puts typesetter hyphens in separate text objects. LaTeX gives no signal. The de-hyphenation rule is in finding 003 and runs **after** reading order and header/footer removal.
 - **Ligatures in text**: Chrome maps fi/fl/ff/ffi/ffl to U+FB00–FB04 plus ActualText, so always NFKC-normalize U+FB00–FB06. Carlito (LibreOffice/Chrome) also ligates `ti`, `tí`, `ft`, `fí`, which have no Unicode form; PDFium returns separate letters with the same origin.
+- **ActualText (finding 007).** PDFium's text layer already applies marked-content ActualText when it has letters (Chrome ligatures → `f`+`i`; Typst `-`; Typst letter+U+00AD), so never re-apply it. It **drops** ActualText that is a lone U+00AD or U+00A0 on an invisible glyph (Chrome soft hyphens, LibreOffice NBSP), Typst's repeated line-start hyphen (empty object, ActualText `-`), and line-final `-` becomes U+0002 anyway. Those survive only at object level, so hyphen signals must come from marks: Typst line-final U+0002 with ActualText `-` = real hyphen (3/3), without = typesetter hyphen (44/44); Chrome: empty object with ActualText U+00AD right before the hyphen object = soft hyphen; LibreOffice-tagged: ActualText U+00AD is on the **struct element** `Span` linked by MCID, not on the BDC (99/99). Each BDC ActualText covered exactly one object in the corpus, but the spec allows several.
+- **Artifacts**: Chrome marks running header/footer as `/Artifact <</Type /Pagination /Subtype /Header|/Footer>>`, Typst its footer as `/Subtype /Footer`; LibreOffice-tagged uses bare `/Artifact BMC`. Useful for header/footer removal.
 - **Two columns**: all producers wrote column 1 fully, then column 2, in the content stream. Gutters are 8–15 pt, smaller than justified word gaps (20–31 pt). Detect columns as continuous vertical white stripes, never by a gap threshold. Words hyphenate across column and page boundaries, and tagged `P` elements can span pages.
 - **Content-stream order happened to match reading order** in the 4 generated PDFs. Do not rely on it in general.
 - Images seen so far are `FlateDecode` raw pixels (they need re-encoding to PNG). JPEG (`DCTDecode`) can be copied as is.
@@ -47,6 +49,8 @@ PDF user space has its origin at the **bottom-left**, in points (1/72 in). `pdfs
 - Bind: `src/engine.rs` (`engine::load()`). The library is located through `PDFSIFT_PDFIUM`, the executable's directory, or `.pdfium/<platform>/bin`.
 - `PdfBookmark::iter_siblings()` **excludes the node itself**.
 - `PdfPage::structure_tree()` is an opaque stub, and object MCIDs are not exposed. Use `src/tags.rs` (raw C API through `doc.bindings()` on a second raw document handle). Keep all `unsafe` code there.
+- **`FPDFPageObjMark_GetParamStringValue` decodes the raw bytes as UTF-8** (PDFium chromium/8179): `<FEFF00AD>` comes back as `"\0"`. Read string params with `FPDFPageObjMark_GetParamBlobValue` and decode as a PDF text string (`tags::decode_text_string`). Name-typed params (`/Type /Pagination`) are readable by neither call.
+- `FPDFText_GetTextObject` maps a char to its page object (`tags::RawPage::char_objects`); generated chars have no object.
 - `PdfPageTextChars` iterator **stops at the first unreadable char**. Iterate by index (`chars().get(i)`) and skip failures.
 - `PdfPageTextChar::has_unicode_map_error()` is **inverted** in 0.9.6 (it reports true for every good char). Negate it, with a comment.
 - Char boxes: `loose_bounds()` (advance box, touches neighbours, includes line ascent/descent) for gaps and adjacency; `tight_bounds()` for ink extent.
@@ -57,6 +61,7 @@ PDF user space has its origin at the **bottom-left**, in points (1/72 in). `pdfs
 ```sh
 cargo run -q -- dump <file.pdf> [--pages 2-3] [--paths] [--no-tags]
 cargo run -q -- dump <file.pdf> --pages 2 --chars [--region x,y,w,h]   # character level, top-origin region
+cargo run -q -- dump <file.pdf> --marks [--chars]   # marked-content marks (MCID, ActualText, Alt, E) per object; with --chars, obj= and ActualText per char
 ```
 
 The `--chars` columns are: `g` = PDFium-generated char; loose box; tight x-extent; origin and baseline; `gapL`/`gapT` = gap to the previous visible char on the same baseline (loose/tight); `gapL/size`.

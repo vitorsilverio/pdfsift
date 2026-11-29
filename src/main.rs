@@ -38,6 +38,10 @@ enum Command {
         /// Restrict --chars to a region "x,y,w,h" in points, y measured from the top.
         #[arg(long, requires = "chars", allow_hyphen_values = true)]
         region: Option<String>,
+        /// Show marked-content marks (MCID, ActualText, Alt, E) per object; with --chars,
+        /// also the object and ActualText of each char.
+        #[arg(long)]
+        marks: bool,
     },
     /// Debug: print the layout blocks (characters grouped into words, lines and blocks).
     Blocks {
@@ -65,6 +69,7 @@ fn main() -> Result<()> {
             no_tags,
             chars,
             region,
+            marks,
         } => {
             let opts = dump::Options {
                 pages: dump::parse_pages(pages.as_deref())?,
@@ -72,6 +77,7 @@ fn main() -> Result<()> {
                 tags: !no_tags,
                 chars,
                 region: dump::parse_region(region.as_deref())?,
+                marks,
             };
             dump::run(&file, &opts)
         }

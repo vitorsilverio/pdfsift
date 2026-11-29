@@ -20,6 +20,10 @@ pub struct Options {
     pub chars: bool,
     /// Restrict `--chars` to this region (top-origin points).
     pub region: Option<Region>,
+    /// Show marked-content marks (name and params such as MCID, ActualText, Alt, E) per
+    /// object, a per-page summary of ActualText/Alt/E values, and, with `chars`, the object
+    /// and ActualText each char comes from.
+    pub marks: bool,
 }
 
 /// Axis-aligned rectangle in the dump's coordinates: x from the left, y from the TOP.
@@ -150,6 +154,8 @@ struct Ctx<'a> {
     opts: &'a Options,
     path_count: usize,
     path_area: BTreeMap<&'static str, usize>,
+    /// (mark name, param key, value) -> count, for the `--marks` summary.
+    mark_values: BTreeMap<(String, String, String), usize>,
 }
 
 fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opts: &Options) {
@@ -161,7 +167,13 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
     println!("\n== page {} ({w:.0} x {h:.0} pt, rotation {rot})", idx + 1);
 
     let mcids = raw.map(|r| r.object_mcids()).unwrap_or_default();
+    let marks = if opts.marks {
+        raw.map(|r| r.object_marks()).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     let mut ctx = Ctx {
+        mark_values: BTreeMap::new(),
         page_h: h,
         opts,
         path_count: 0,
@@ -171,7 +183,7 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
     println!("-- objects (content-stream order; y measured from top)");
     for (i, obj) in page.objects().iter().enumerate() {
         let mcid = mcids.get(i).copied().filter(|m| *m >= 0);
-        dump_object(&obj, &format!("{i:>4}"), 0, mcid, &mut ctx);
+        dump_object(&obj, &format!("{i:>4}"), 0, mcid, marks.get(i), &mut ctx);
     }
     if !opts.paths && ctx.path_count > 0 {
         let sizes: Vec<String> = ctx
@@ -184,6 +196,14 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
             ctx.path_count,
             sizes.join(", ")
         );
+    }
+    if opts.marks && !ctx.mark_values.is_empty() {
+        println!(
+            "-- marked-content text params (objects, incl. form children; mark/key = value: count)"
+        );
+        for ((name, key, value), n) in &ctx.mark_values {
+            println!("     {name}/{key} = {value}: {n}");
+        }
     }
 
     let links: Vec<_> = page.links().iter().collect();
@@ -205,7 +225,12 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
     }
 
     if opts.chars {
-        dump_chars(page, h, opts.region);
+        let char_marks = if opts.marks {
+            raw.map(|r| (r.char_objects(), &marks))
+        } else {
+            None
+        };
+        dump_chars(page, h, opts.region, char_marks);
     }
 
     if opts.tags {
@@ -221,13 +246,32 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
     }
 }
 
-fn dump_object(obj: &PdfPageObject, id: &str, depth: usize, mcid: Option<i32>, ctx: &mut Ctx) {
+fn dump_object(
+    obj: &PdfPageObject,
+    id: &str,
+    depth: usize,
+    mcid: Option<i32>,
+    marks: Option<&tags::ObjMarks>,
+    ctx: &mut Ctx,
+) {
     let indent = "  ".repeat(depth);
     let bbox = obj
         .bounds()
         .map(|q| fmt_rect(&q.to_rect(), ctx.page_h))
         .unwrap_or_default();
-    let mc = mcid.map(|m| format!(" mcid={m}")).unwrap_or_default();
+    let mut mc = mcid.map(|m| format!(" mcid={m}")).unwrap_or_default();
+    if let Some(m) = marks.filter(|m| !m.marks.is_empty()) {
+        mc.push_str(&format!(" marks=[{}]", fmt_marks(&m.marks)));
+        for mark in &m.marks {
+            for key in TEXT_PARAMS {
+                if let Some(v) = mark.str_param(key) {
+                    *ctx.mark_values
+                        .entry((mark.name.clone(), key.to_string(), format!("{v:?}")))
+                        .or_default() += 1;
+                }
+            }
+        }
+    }
 
     match obj.object_type() {
         PdfPageObjectType::Text => {
@@ -308,7 +352,15 @@ fn dump_object(obj: &PdfPageObject, id: &str, depth: usize, mcid: Option<i32>, c
                 form.len()
             );
             for (j, child) in form.iter().enumerate() {
-                dump_object(&child, &format!("{id}.{j}"), depth + 1, None, ctx);
+                let child_marks = marks.and_then(|m| m.children.get(j));
+                dump_object(
+                    &child,
+                    &format!("{id}.{j}"),
+                    depth + 1,
+                    None,
+                    child_marks,
+                    ctx,
+                );
             }
         }
         other => println!("{id} {indent}? {bbox}  {other:?}{mc}"),
@@ -334,7 +386,47 @@ struct PrevChar {
 /// producer adds no extra spacing. `tight` comes from FPDFText_GetCharBox (the ink box of the
 /// glyph shape), narrower and degenerate for blank glyphs. We print the full loose box (what
 /// layout grouping should use) and only the x-extent of the tight box, plus both gaps.
-fn dump_chars(page: &PdfPage, page_h: f32, region: Option<Region>) {
+/// Mark params that carry replacement or alternate text (ISO 32000-1 §14.9).
+const TEXT_PARAMS: [&str; 3] = ["ActualText", "Alt", "E"];
+
+/// Marks as `Name(key=value …)`, outermost first, separated by ` > `.
+fn fmt_marks(marks: &[tags::Mark]) -> String {
+    marks
+        .iter()
+        .map(|m| {
+            if m.params.is_empty() {
+                return m.name.clone();
+            }
+            let ps: Vec<String> = m
+                .params
+                .iter()
+                .map(|(k, v)| match v {
+                    tags::MarkValue::Int(i) => format!("{k}={i}"),
+                    tags::MarkValue::Str(s) => format!("{k}={:?}", truncate(s, 60)),
+                    tags::MarkValue::Name(n) => format!("{k}=/{n}"),
+                    tags::MarkValue::Other(t) => format!("{k}=<{t}>"),
+                })
+                .collect();
+            format!("{}({})", m.name, ps.join(" "))
+        })
+        .collect::<Vec<_>>()
+        .join(" > ")
+}
+
+/// Marks of the object at `path` (top-level index, then form children).
+fn marks_at<'m>(marks: &'m [tags::ObjMarks], path: &[usize]) -> Option<&'m tags::ObjMarks> {
+    let (first, rest) = path.split_first()?;
+    let mut cur = marks.get(*first)?;
+    for j in rest {
+        cur = cur.children.get(*j)?;
+    }
+    Some(cur)
+}
+
+/// Char-level view of marks: for each char index, the object path and its marks.
+type CharMarks<'a> = (Vec<Option<Vec<usize>>>, &'a Vec<tags::ObjMarks>);
+
+fn dump_chars(page: &PdfPage, page_h: f32, region: Option<Region>, marks: Option<CharMarks>) {
     let text = match page.text() {
         Ok(t) => t,
         Err(e) => {
@@ -350,6 +442,19 @@ fn dump_chars(page: &PdfPage, page_h: f32, region: Option<Region>) {
             r.x, r.y, r.w, r.h
         ),
         None => println!("-- chars ({total} on page)"),
+    }
+    if let Some((objs, _)) = &marks {
+        // The char -> object map comes from a second text page on the raw handle; it lines
+        // up with this one only if both have the same chars.
+        if objs.len() != total {
+            println!(
+                "     (warning: raw text page has {} chars, not {total}; obj= may be off)",
+                objs.len()
+            );
+        }
+        println!(
+            "     (--marks: obj= is the source object, '-' = none, e.g. generated; text params from its innermost marks)"
+        );
     }
     println!(
         "     idx  char      g  loose: x      y     w     h | tight x0-x1   | orig x  base y | size font                   | gapL  gapT  gapL/size"
@@ -438,6 +543,23 @@ fn dump_chars(page: &PdfPage, page_h: f32, region: Option<Region>) {
                 extra.push(format!("angle={a:.1}"));
             }
         }
+        if let Some((objs, obj_marks)) = &marks {
+            match objs.get(i).and_then(|p| p.as_ref()) {
+                Some(path) => {
+                    let p: Vec<String> = path.iter().map(|n| n.to_string()).collect();
+                    extra.push(format!("obj={}", p.join(".")));
+                    // Innermost mark carrying each text param is the one that applies.
+                    if let Some(m) = marks_at(obj_marks, path) {
+                        for key in TEXT_PARAMS {
+                            if let Some(v) = m.marks.iter().rev().find_map(|mk| mk.str_param(key)) {
+                                extra.push(format!("{key}={:?}", truncate(v, 40)));
+                            }
+                        }
+                    }
+                }
+                None => extra.push("obj=-".into()),
+            }
+        }
         if c.is_hyphen().unwrap_or(false) {
             extra.push("hyphen".into());
         }
@@ -488,6 +610,9 @@ fn print_elem(e: &tags::Elem, depth: usize) {
     }
     if let Some(a) = &e.actual_text {
         line.push_str(&format!(" actual={:?}", truncate(a, 60)));
+    }
+    if let Some(a) = &e.expansion {
+        line.push_str(&format!(" e={:?}", truncate(a, 60)));
     }
     println!("{line}");
     for c in &e.children {
