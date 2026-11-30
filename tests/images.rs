@@ -53,7 +53,10 @@ fn image_lines(md: &str) -> Vec<(String, String)> {
         .filter_map(|l| {
             let rest = l.strip_prefix("![")?;
             let (alt, dest) = rest.split_once("](")?;
-            Some((alt.to_string(), dest.strip_suffix(')')?.to_string()))
+            let dest = dest.strip_suffix(')')?;
+            // `![caption](dest "description")` (achado 018).
+            let dest = dest.split_once(" \"").map_or(dest, |(d, _)| d);
+            Some((alt.to_string(), dest.to_string()))
         })
         .collect()
 }
@@ -144,22 +147,22 @@ fn corpus_images_are_written_and_the_text_is_unchanged() {
 }
 
 #[test]
-fn alt_text_comes_from_tags_and_is_said_once_per_figure() {
+fn alt_text_comes_from_the_caption_and_is_said_once_per_figure() {
     let Some((md, ..)) = to_file(&corpus("generated/kitchen-sink/out/chrome.pdf"), "alt", &[])
     else {
         return;
     };
     assert_eq!(image_lines(&md)[0].0, "Gráfico de barras de exemplo");
-    // USGS: the map is one form with 4 images; the form's /Alt is given once, and the
-    // four images come together.
+    // USGS: the map is one form with 4 images; its caption (beside it, achado 018) is
+    // given once, and the four images come together.
     let Some((md, ..)) = to_file(&corpus("third-party/usgs/fs20243057.pdf"), "usgs", &[]) else {
         return;
     };
     let lines: Vec<&str> = md.lines().filter(|l| !l.is_empty()).collect();
     let first = lines
         .iter()
-        .position(|l| l.starts_with("![Map showing"))
-        .expect("map alt");
+        .position(|l| l.starts_with("![Figure 1. The 2024"))
+        .expect("map caption as alt");
     for k in 1..4 {
         assert!(
             lines[first + k].starts_with(&format!("![](out_assets/p001-0{}", k + 1)),
@@ -167,11 +170,12 @@ fn alt_text_comes_from_tags_and_is_said_once_per_figure() {
             lines[first + k]
         );
     }
-    // --no-images keeps the alt text only.
+    // --no-images keeps the alt text only (the caption, not repeated as a paragraph).
     let Some((plain, _)) = run(&corpus("third-party/usgs/fs20243057.pdf"), &["--no-images"]) else {
         return;
     };
-    assert!(plain.contains("\\[image: Map showing the 2024"), "{plain}");
+    assert!(plain.contains("\\[image: Figure 1. The 2024"), "{plain}");
+    assert!(!plain.contains("\nFigure 1.\n"), "{plain}");
     assert!(!plain.contains("]("));
 }
 

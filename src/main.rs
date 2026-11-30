@@ -12,6 +12,7 @@ macro_rules! outln {
 
 mod assets;
 mod blocks;
+mod captions;
 mod convert;
 mod dump;
 mod engine;
