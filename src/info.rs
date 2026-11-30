@@ -163,6 +163,7 @@ pub fn info(path: &Path, password: Option<&str>) -> Result<Info> {
             images,
             scans: scans.clone(),
             figures,
+            lang: raw.as_ref().and_then(tags::RawDoc::language),
         },
     );
 
