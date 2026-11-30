@@ -391,7 +391,7 @@ fn no_text_is_4_and_the_markdown_is_still_written() {
     assert_eq!(r.code, 4, "{}", r.stderr);
     assert!(
         r.stderr.contains("error: no extractable text in ")
-            && r.stderr.contains("its only page is scanned images")
+            && r.stderr.contains("its only page is a scanned image")
             && r.stderr.contains("run OCR"),
         "{}",
         r.stderr
@@ -414,4 +414,47 @@ fn blank_page_is_4() {
     let Some(r) = pdfsift(&[&pdf]) else { return };
     assert_eq!(r.code, 4, "{}", r.stderr);
     assert!(r.stderr.contains("blank or images only"), "{}", r.stderr);
+}
+
+#[test]
+fn info_toc_dump_share_the_codes() {
+    let pdf = write("encrypted-sub.pdf", &encrypted_pdf());
+    for cmd in ["info", "toc"] {
+        let Some(r) = pdfsift(&[cmd, &pdf]) else {
+            return;
+        };
+        assert_eq!(r.code, 3, "{cmd}: {}", r.stderr);
+        assert!(
+            r.stderr.contains("rerun with --password"),
+            "{cmd}: {}",
+            r.stderr
+        );
+        let r = pdfsift(&[cmd, &pdf, "--password", "user"]).unwrap();
+        assert_eq!(r.code, 0, "{cmd}: {}", r.stderr);
+    }
+    let html = write("sub-page.pdf", b"<html></html>\n");
+    for cmd in ["info", "toc", "dump", "blocks"] {
+        let r = pdfsift(&[cmd, &html]).unwrap();
+        assert_eq!(r.code, 1, "{cmd}: {}", r.stderr);
+        assert!(r.stderr.contains("is not a PDF"), "{cmd}: {}", r.stderr);
+    }
+}
+
+#[test]
+fn json_carries_the_warnings_and_exits_4() {
+    let pdf = write("scan-json.pdf", &scan_page());
+    let Some(r) = pdfsift(&[&pdf, "--json", "--no-images"]) else {
+        return;
+    };
+    assert_eq!(r.code, 4, "{}", r.stderr);
+    let v: serde_json::Value = serde_json::from_str(&r.stdout).expect("JSON on stdout");
+    let warnings = v["warnings"].as_array().expect("warnings array");
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0]
+            .as_str()
+            .unwrap()
+            .starts_with("page 1 has no text layer (scanned?)"),
+        "{warnings:?}"
+    );
 }

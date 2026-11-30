@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use pdfium_render::prelude::*;
 
 use crate::layout::furniture::Reason;
@@ -20,9 +20,7 @@ pub struct Options {
 
 pub fn run(file: &Path, opts: &Options) -> Result<()> {
     let pdfium = engine::load()?;
-    let doc = pdfium
-        .load_pdf_from_file(file, None)
-        .with_context(|| format!("cannot open {}", file.display()))?;
+    let doc = engine::open(&pdfium, file, None)?;
     // Second, raw handle for marked content (tags.rs); without it chars carry no marks.
     let raw_doc = tags::RawDoc::open(doc.bindings(), &file.to_string_lossy());
     outln!("== document: {}", file.display());

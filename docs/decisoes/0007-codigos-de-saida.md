@@ -29,7 +29,7 @@ Regras de mensagem:
 - `--password` foi adicionado: no PDFium é só o segundo argumento de `FPDF_LoadDocument`, custo zero. A senha do dono também abre o arquivo.
 - `--pages` além da última página é erro de uso (não é recortado em silêncio): a mensagem traz o total de páginas, então o agente corrige numa tentativa.
 - Pipe fechado (`pdfsift x.pdf | head`) continua saindo com 0, sem mensagem.
-- O tipo `engine::PdfError` carrega o código e a mensagem, e `engine::open` traduz as falhas do PDFium; `info`, `toc` e `mcp` devem reutilizá-los (no MCP, o código vira o tipo do erro da ferramenta).
+- O tipo `engine::PdfError` carrega o código e a mensagem, e `engine::open` traduz as falhas do PDFium. `info`, `toc`, `dump` e `blocks` usam os dois (com os mesmos códigos; `info` e `toc` também aceitam `--password`); o `mcp` deve reutilizá-los (o código vira o tipo do erro da ferramenta). `convert::convert` devolve o texto completo e, à parte, o erro de "sem texto" (`Converted::no_text`): quem chama decide (a CLI escreve a saída e sai com 4; com `--json`, os avisos consolidados vão em `warnings`).
 
 ### Por que 4, e não 0 com aviso
 

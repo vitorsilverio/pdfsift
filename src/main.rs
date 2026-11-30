@@ -19,10 +19,13 @@ mod dump;
 mod engine;
 mod figures;
 mod images;
+mod info;
+mod json;
 mod layout;
 mod markdown;
 mod scanned;
 mod tags;
+mod toc;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -40,6 +43,8 @@ use engine::PdfError;
 ///   pdfsift book.pdf --pages 10-12 | head -50
 ///   pdfsift book.pdf --no-page-markers
 ///   pdfsift paper.pdf -o paper.md --assets figures/
+///   pdfsift paper.pdf --json > paper.json
+///   pdfsift toc book.pdf        (sections with page ranges for --pages)
 ///
 /// Running headers, footers and page numbers are removed, columns are read in order,
 /// line-end hyphens are undone, and headings come from the outline, the tags or the
@@ -60,7 +65,7 @@ struct Cli {
     command: Option<Command>,
     /// PDF file to convert to Markdown.
     file: Option<PathBuf>,
-    /// Write the Markdown to this file instead of stdout.
+    /// Write the output to this file instead of stdout.
     #[arg(short, long)]
     output: Option<PathBuf>,
     /// Pages to convert, 1-based (e.g. "3", "2-4", "1,5-7"). Default: all.
@@ -79,6 +84,10 @@ struct Cli {
     /// Debug: print image counts (found, written, deduplicated, skipped) to stderr.
     #[arg(long, hide = true)]
     image_stats: bool,
+    /// Emit JSON instead of Markdown: metadata, warnings, and the blocks in reading order
+    /// (headings, paragraphs, lists, tables, images, page notes), each with its page.
+    #[arg(long)]
+    json: bool,
     /// Suppress warnings on stderr (errors are still printed).
     #[arg(short, long)]
     quiet: bool,
@@ -100,6 +109,31 @@ enum Headings {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Summarise a PDF before converting it: pages, metadata, text layer, scanned pages,
+    /// images, outline and the estimated Markdown size in tokens. Fast: nothing is
+    /// rendered or written.
+    Info {
+        /// PDF file to inspect.
+        file: PathBuf,
+        /// Print the same data as a JSON object (one line).
+        #[arg(long)]
+        json: bool,
+        /// Password of an encrypted PDF.
+        #[arg(long, value_name = "PASSWORD")]
+        password: Option<String>,
+    },
+    /// Print the table of contents (outline, else detected headings) with the page
+    /// range of each section, for `pdfsift <file.pdf> --pages <range>`.
+    Toc {
+        /// PDF file to read.
+        file: PathBuf,
+        /// Print JSON: {source, pages, entries: [{level, title, page, end_page}]}.
+        #[arg(long)]
+        json: bool,
+        /// Password of an encrypted PDF.
+        #[arg(long, value_name = "PASSWORD")]
+        password: Option<String>,
+    },
     /// Debug: print what the PDF engine sees (text objects, fonts, images, paths, links, tags).
     Dump {
         /// PDF file to inspect.
@@ -183,6 +217,7 @@ fn run(cli: Cli) -> Result<()> {
                 quiet: cli.quiet,
                 images: (!cli.no_images).then_some(cli.assets),
                 image_stats: cli.image_stats,
+                json: cli.json,
                 heading_source: match cli.heading_source {
                     Headings::Auto => markdown::HeadingSource::Auto,
                     Headings::Outline => markdown::HeadingSource::Outline,
@@ -191,6 +226,36 @@ fn run(cli: Cli) -> Result<()> {
                 },
             };
             convert::run(&file, &opts)
+        }
+        Some(Command::Info {
+            file,
+            json,
+            password,
+        }) => {
+            let info = info::info(&file, password.as_deref())?;
+            let text = if json {
+                let mut s = serde_json::to_string(&info)?;
+                s.push('\n');
+                s
+            } else {
+                info.to_text()
+            };
+            convert::write_stdout(text.as_bytes())
+        }
+        Some(Command::Toc {
+            file,
+            json,
+            password,
+        }) => {
+            let t = toc::toc(&file, password.as_deref())?;
+            let out = if json {
+                serde_json::to_string(&t)?
+                    + "
+"
+            } else {
+                toc::text(&t)
+            };
+            convert::write_stdout(out.as_bytes())
         }
         Some(Command::Dump {
             file,
