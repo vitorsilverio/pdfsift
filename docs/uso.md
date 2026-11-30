@@ -10,7 +10,7 @@ pdfsift <arquivo.pdf> -o saida.md  # grava em arquivo; imagens em saida_assets/
 pdfsift - < arquivo.pdf            # lê de stdin
 
 pdfsift info <arquivo.pdf>         # metadados: páginas, título, autor, se tem texto, se tem tags, se está criptografado
-pdfsift toc <arquivo.pdf>          # só o sumário (outline ou títulos detectados), com o número de página
+pdfsift toc <arquivo.pdf> [--json] # sumário (outline, senão títulos detectados) com o intervalo de páginas de cada seção, p/ --pages
 pdfsift mcp                        # servidor MCP via stdio
 ```
 
