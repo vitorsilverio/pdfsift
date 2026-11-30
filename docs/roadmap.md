@@ -74,7 +74,7 @@ Microtarefas, 1ª leva (agentes em paralelo):
 
 Microtarefas, 2ª leva (agentes em paralelo):
 - [x] **0.2.0-f** (`agent/legendas`, achado 018): legenda geométrica como alt (abaixo/ao lado, prefixo `Fig.`/`Figura`/`Figure`, achado 015), depois `/Alt`; a legenda que virou alt não se repete como parágrafo; alt igual à legenda não duplica
-- [ ] **0.2.0-g** (`agent/decorativas`, achado 019): filtro de decorativas medido no documento `images` (ornamento repetido 5×, ícones) e nos terceiros: `/Artifact`, tamanho exibido, aspecto, repetição na mesma posição; ícones em tabela continuam conteúdo
+- [x] **0.2.0-g** (`agent/decorativas`, achado 019): filtro de decorativas medido no documento `images` (ornamento repetido 5×, ícones) e nos terceiros: `/Artifact`, tamanho exibido, aspecto, repetição na mesma posição; ícones em tabela continuam conteúdo
 - [ ] **0.2.0-h** (`agent/figuras-render`, achado 020): form de figura com várias imagens ou texto (mapa USGS) e figuras vetoriais (ICASSP, Word, gráficos do Chrome/LibreOffice/Typst) renderizados como **uma** imagem; os rótulos internos deixam de virar parágrafos
 - [ ] **0.2.0-i** (`agent/alfa-scan-jpeg`): aplicar a SMask quando a máscara não é toda opaca (questão 9k); scan de uma imagem só copia o JPEG original em vez de renderizar
 - [ ] **0.2.0-z** (coordenador): README (`--assets`, `--no-images`, diretório das imagens, páginas escaneadas), CHANGELOG, release
