@@ -185,6 +185,16 @@ pub const JUSTIFIED_RATIO: f32 = 1.5;
 /// (LaTeX `ções.` → `Sejam`: 1.87 em against 0.81 em, ratio 2.32, finding 005).
 pub const SENTENCE_GAP_RATIO: f32 = 3.0;
 
+/// A run-in heading (a bold lead-in, then the paragraph in regular type on the same
+/// line) may be followed by a gap up to this many em without splitting the row.
+/// Observed: LaTeX `\paragraph` puts a quad after the heading, 2509.23299
+/// `Baseline Systems.` → `We` is 1.34 em on a line whose other gaps are 0.59 em; the
+/// line is indented 1.50 em, so [`is_justified`] (both ends on the column edges) does
+/// not apply. Typst `Resumo` → `Este` (two-columns abstract): 1.33 em. Table cells sit
+/// farther apart: 2509.09931 Table 1 `General` → `38.94` 2.8 em, numbers 3.7 em
+/// (achado 028).
+pub const RUN_IN_MAX_GAP: f32 = 2.0;
+
 /// Groups words into lines: baseline clustering, then superscripts/subscripts merged
 /// into the line they decorate, then splitting at very wide horizontal gaps.
 /// Lines are returned top to bottom, then left to right. Without a column extent, so
@@ -272,10 +282,15 @@ pub fn lines_in(words: Vec<Word>, column: Option<(f32, f32)>) -> Vec<Line> {
             same_size(sz, size) && step > BASELINE_TOL * size && step <= MAX_LEADING * size
         });
         let justified = has_neighbour && column.is_some_and(|col| is_justified(&c, col, size));
+        let run_in = if has_neighbour && !justified {
+            column.and_then(|col| run_in_gap(&c, col, size))
+        } else {
+            None
+        };
         let mut part: Vec<Word> = Vec::new();
         let mut prev_seq: Option<usize> = None;
         let mut split_once = false;
-        for (seq, mut w) in c {
+        for (k, (seq, mut w)) in c.into_iter().enumerate() {
             if let Some(last) = part.last() {
                 let gap = w.bbox.left - last.bbox.right;
                 let limit = if w.style.mono && last.style.mono {
@@ -288,7 +303,7 @@ pub fn lines_in(words: Vec<Word>, column: Option<(f32, f32)>) -> Vec<Line> {
                 // Only at the very start of the row: a number starting a later cell
                 // (`4 Tipografia`) must still be split from the cell before it.
                 let lone_marker = !split_once && part.len() == 1 && is_marker_or_number(&last.text);
-                if gap > limit * size && !lone_marker && !justified {
+                if gap > limit * size && !lone_marker && !justified && run_in != Some(k) {
                     out.push(make_line(std::mem::take(&mut part)));
                     prev_seq = None;
                     split_once = true;
@@ -347,6 +362,52 @@ fn is_justified(c: &[(usize, Word)], (left, right): (f32, f32), size: f32) -> bo
         .map(|g| g.0)
         .fold(f32::NEG_INFINITY, f32::max);
     min.is_finite() && max <= JUSTIFIED_RATIO * min && sentence_max <= SENTENCE_GAP_RATIO * min
+}
+
+/// Index (in `c`, sorted left to right) of the first word after a run-in heading
+/// whose gap must not split the row, see [`RUN_IN_MAX_GAP`]. Every condition is
+/// required, so table rows stay split (header rows are bold through, label cells are
+/// followed by more cells):
+/// - the row starts at the column's left edge or within a first-line indent
+///   ([`MAX_FIRST_INDENT`]) and ends at its right edge (a full prose line);
+/// - the lead-in is everything before the row's first gap wider than
+///   [`LINE_SPLIT_GAP`], and every word of it with a letter is bold;
+/// - the first word after the gap is not bold, and the rest of the row has no gap
+///   wider than [`LINE_SPLIT_GAP`] (one run of prose, not more cells);
+/// - the gap itself is at most [`RUN_IN_MAX_GAP`].
+///
+/// No punctuation is required: Typst sets `Resumo` without a period.
+fn run_in_gap(c: &[(usize, Word)], (left, right): (f32, f32), size: f32) -> Option<usize> {
+    let (first, last) = (&c.first()?.1, &c.last()?.1);
+    let tol = ALIGN_TOL * size;
+    let indent = first.bbox.left - left;
+    if indent < -tol || indent > MAX_FIRST_INDENT * size || (right - last.bbox.right).abs() > tol {
+        return None;
+    }
+    if c.iter().any(|(_, w)| w.style.mono) {
+        return None;
+    }
+    // The first gap wider than LINE_SPLIT_GAP: the only one that may be exempted.
+    let k =
+        (1..c.len()).find(|&i| c[i].1.bbox.left - c[i - 1].1.bbox.right > LINE_SPLIT_GAP * size)?;
+    let gap = c[k].1.bbox.left - c[k - 1].1.bbox.right;
+    if gap > RUN_IN_MAX_GAP * size {
+        return None;
+    }
+    let lead = &c[..k];
+    let bold_lead = lead
+        .iter()
+        .filter(|(_, w)| w.text.chars().any(char::is_alphabetic))
+        .all(|(_, w)| w.style.bold)
+        && lead
+            .iter()
+            .any(|(_, w)| w.text.chars().any(char::is_alphabetic));
+    let rest = &c[k..];
+    let rest_prose = !rest[0].1.style.bold
+        && rest
+            .windows(2)
+            .all(|p| p[1].1.bbox.left - p[0].1.bbox.right <= LINE_SPLIT_GAP * size);
+    (bold_lead && rest_prose).then_some(k)
 }
 
 fn is_marker_or_number(t: &str) -> bool {
@@ -1121,6 +1182,68 @@ mod tests {
         }
         let ls = lines_in(words(&c), Some((0.0, 197.5)));
         assert_eq!(ls.len(), 9);
+    }
+
+    /// A paragraph whose first line, indented by `indent`, is `lead` (bold) then
+    /// `rest` (regular) after a gap of `gap` em, ending at the column's right edge
+    /// when `full`; two regular lines follow. Returns the lines' texts.
+    fn run_in(lead: &str, rest: &str, gap: f32, full: bool) -> Vec<String> {
+        let size = 10.0;
+        let indent = 15.0;
+        let mut c = run(lead, indent, 100.0, size, BOLD);
+        let lead_end = c.last().map_or(indent, |ch| ch.bbox.right);
+        let rest_x = lead_end + gap * size;
+        let mut r = run(rest, rest_x, 100.0, size, REGULAR);
+        let row_end = r.last().map_or(rest_x, |ch| ch.bbox.right);
+        let right = if full { row_end } else { row_end + 40.0 };
+        c.append(&mut r);
+        c.extend(run("linha seguinte do mesmo", 0.0, 112.0, size, REGULAR));
+        c.extend(run("parágrafo", 0.0, 124.0, size, REGULAR));
+        lines_in(words(&c), Some((0.0, right)))
+            .iter()
+            .map(Line::text)
+            .collect()
+    }
+
+    #[test]
+    fn run_in_heading_after_a_quad_stays_on_its_line() {
+        // 2509.23299: `Baseline Systems.` 1.34 em before `We compare`, indented line.
+        let ls = run_in("Baseline Systems.", "We compare it", 1.34, true);
+        assert_eq!(ls[0], "Baseline Systems. We compare it");
+        assert_eq!(ls.len(), 3);
+        // Typst `Resumo`: no punctuation, 1.33 em.
+        let ls = run_in("Resumo", "Este documento", 1.33, true);
+        assert_eq!(ls[0], "Resumo Este documento");
+        // The whole paragraph is one block.
+        let mut c = run("Baseline Systems.", 15.0, 100.0, 10.0, BOLD);
+        c.extend(run("We compare it", 110.9, 100.0, 10.0, REGULAR));
+        c.extend(run("linha seguinte do mesmo", 0.0, 112.0, 10.0, REGULAR));
+        let b = blocks(lines_in(words(&c), Some((0.0, 170.9))));
+        assert_eq!(
+            texts(&b),
+            ["Baseline Systems. We compare it / linha seguinte do mesmo"]
+        );
+    }
+
+    #[test]
+    fn rows_that_are_not_run_in_headings_are_still_split() {
+        // Ragged line (USGS caption `Figure 1.` → text): the row does not reach the
+        // column's right edge.
+        assert_eq!(run_in("Figure 1.", "The 2024 network", 1.0, false).len(), 4);
+        // Bold label cell followed by more cells (a gap > 0.9 em in the rest).
+        assert_eq!(run_in("Total", "12      34", 1.3, true).len(), 5);
+        // Header row: bold through (uneven gaps, so not a justified line either).
+        let mut c = run("Nome", 0.0, 100.0, 10.0, BOLD);
+        c.extend(run("Valor total", 33.0, 100.0, 10.0, BOLD));
+        c.extend(run("linha", 0.0, 112.0, 10.0, REGULAR));
+        assert_eq!(lines_in(words(&c), Some((0.0, 85.5))).len(), 3);
+        // Gap wider than a quad: table cells (2509.09931 Table 1: 2.8 em).
+        assert_eq!(run_in("General", "38.94 rest", 2.8, true).len(), 4);
+        // Regular lead-in: not a run-in heading.
+        let mut c = run("Resumo", 15.0, 100.0, 10.0, REGULAR);
+        c.extend(run("Este documento", 58.3, 100.0, 10.0, REGULAR));
+        c.extend(run("linha", 0.0, 112.0, 10.0, REGULAR));
+        assert_eq!(lines_in(words(&c), Some((0.0, 125.8))).len(), 3);
     }
 
     #[test]

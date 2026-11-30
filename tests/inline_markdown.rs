@@ -100,6 +100,9 @@ fn documents_without_inline_styling_gain_none() {
     for doc in ["hard-tables", "two-columns", "images"] {
         for pdf in generated(doc) {
             let Some(md) = convert(&pdf) else { return };
+            // Typst sets the abstract label `Resumo` in bold, run-in before the
+            // abstract (not in `source.md`): the PDF's own emphasis (achado 028).
+            let md = md.replace("**Resumo** Este documento", "Resumo Este documento");
             let marked = inline_marks(&md);
             assert!(marked.is_empty(), "{}: {marked:#?}", pdf.display());
         }
