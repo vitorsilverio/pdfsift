@@ -269,7 +269,7 @@ fn nodes(built: &markdown::Built) -> Vec<Node> {
                 page,
                 texts: texts.clone(),
             }),
-            Item::Table(p, body) => out.push(table(p, body, ev)),
+            Item::Table(t) => out.push(table(t, ev)),
             Item::Footnote {
                 label,
                 page: p,
@@ -347,22 +347,19 @@ fn resolve_calls(node: &mut Node) {
     }
 }
 
-fn table(page: &Page, body: &Body, ev: &crate::layout::hyphen::DocEvidence) -> Node {
-    match body {
+/// One item per table, on the page where it starts, also when it continues on the next
+/// pages (achado 027).
+fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> Node {
+    let page = t.page();
+    match &t.body {
         Body::Grid { align, rows } => {
             let mut rows: Vec<Vec<String>> = rows
                 .iter()
                 .map(|row| {
                     row.iter()
                         .map(|cell| {
-                            let segs: Vec<Seg> = cell
-                                .iter()
-                                .map(|l| Seg {
-                                    page,
-                                    words: l.as_slice(),
-                                })
-                                .collect();
-                            markdown::join_lines(&segs, ev)
+                            let lines = t.cell_lines(cell);
+                            markdown::join_lines(&markdown::TableItem::segs(&lines), ev)
                         })
                         .collect()
                 })

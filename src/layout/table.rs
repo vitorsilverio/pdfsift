@@ -133,13 +133,29 @@ pub struct Table {
 
 /// Finds the tables of a page. `eligible(i)` tells whether block `i` may be part of a
 /// table (the caller excludes headings, figure text and code).
+#[cfg(test)]
 pub fn detect(page: &Page, eligible: impl Fn(usize) -> bool) -> Vec<Table> {
+    detect_with(page, eligible, |_| false)
+}
+
+/// [`detect`], where a block for which `inside(i)` holds (and `eligible(i)` does not)
+/// never links blocks into a candidate but joins a table whose extent contains it:
+/// a monospace cell (`cargo test` in rich-text, achado 022) is a code block for the
+/// grouping, and on its own it would leave its cell empty and come out after the table.
+pub fn detect_with(
+    page: &Page,
+    eligible: impl Fn(usize) -> bool,
+    inside: impl Fn(usize) -> bool,
+) -> Vec<Table> {
     let mut out = Vec::new();
     for r in 0..page.regions.len().max(1) {
         let ids: Vec<usize> = (0..page.blocks.len())
             .filter(|&i| page.blocks[i].region == r && eligible(i))
             .collect();
-        for blocks in candidates(&page.blocks, &ids) {
+        let extra: Vec<usize> = (0..page.blocks.len())
+            .filter(|&i| page.blocks[i].region == r && !eligible(i) && inside(i))
+            .collect();
+        for blocks in candidates(&page.blocks, &ids, &extra) {
             let lines: Vec<(usize, &crate::layout::Line)> = blocks
                 .iter()
                 .flat_map(|&b| page.blocks[b].lines.iter().map(move |l| (b, l)))
@@ -184,24 +200,28 @@ fn find(parent: &mut [usize], mut i: usize) -> usize {
     i
 }
 
-/// Groups of block indices (ascending) that may form a table.
-fn candidates(blocks: &[Block], ids: &[usize]) -> Vec<Vec<usize>> {
-    let boxes: Vec<LineBox> = ids
-        .iter()
-        .flat_map(|&b| {
-            blocks[b].lines.iter().map(move |l| {
-                let (top, bottom) = core(l);
-                LineBox {
-                    block: b,
-                    top,
-                    bottom,
-                    left: l.bbox.left,
-                    right: l.bbox.right,
-                    size: l.size,
-                }
+/// Groups of block indices (ascending) that may form a table. Blocks of `extra` only
+/// join a group whose extent contains them.
+fn candidates(blocks: &[Block], ids: &[usize], extra: &[usize]) -> Vec<Vec<usize>> {
+    let line_boxes = |ids: &[usize]| -> Vec<LineBox> {
+        ids.iter()
+            .flat_map(|&b| {
+                blocks[b].lines.iter().map(move |l| {
+                    let (top, bottom) = core(l);
+                    LineBox {
+                        block: b,
+                        top,
+                        bottom,
+                        left: l.bbox.left,
+                        right: l.bbox.right,
+                        size: l.size,
+                    }
+                })
             })
-        })
-        .collect();
+            .collect()
+    };
+    let boxes = line_boxes(ids);
+    let extra_boxes = line_boxes(extra);
     if boxes.len() > MAX_LINES {
         return Vec::new();
     }
@@ -283,16 +303,18 @@ fn candidates(blocks: &[Block], ids: &[usize]) -> Vec<Vec<usize>> {
     // its own baseline, a lone continuation line).
     let mut out = Vec::new();
     for mut g in merged {
-        for &b in ids {
+        for &b in ids.iter().chain(extra) {
             if g.blocks.contains(&b) {
                 continue;
             }
-            let inside = boxes.iter().filter(|x| x.block == b).all(|x| {
-                x.top >= g.top - ROW_OVERLAP * g.size
-                    && x.bottom <= g.bottom + ROW_OVERLAP * g.size
-                    && x.left >= g.left - ROW_OVERLAP * g.size
-                    && x.right <= g.right + ROW_OVERLAP * g.size
-            });
+            let mut bx = boxes.iter().chain(&extra_boxes).filter(|x| x.block == b);
+            let inside = bx.clone().next().is_some()
+                && bx.all(|x| {
+                    x.top >= g.top - ROW_OVERLAP * g.size
+                        && x.bottom <= g.bottom + ROW_OVERLAP * g.size
+                        && x.left >= g.left - ROW_OVERLAP * g.size
+                        && x.right <= g.right + ROW_OVERLAP * g.size
+                });
             if inside {
                 g.blocks.push(b);
             }
@@ -699,6 +721,202 @@ fn analyze(lines: &[(usize, &crate::layout::Line)]) -> Option<Body> {
     Some(Body::Layout { rows })
 }
 
+// ---------------------------------------------------------------- page breaks
+
+/// How far apart (em) the left edges of two parts of one table may be, and the word
+/// starts of a repeated header row. Parts of one table sit at the same x on both pages
+/// (LaTeX `longtable`, Chrome: 0.00 pt, achado 027); the tolerance only absorbs
+/// rounding.
+pub const PART_X_TOL: f32 = 0.5;
+
+/// One page's part of a table cut by page breaks, in the joined coordinates: rows whose
+/// baseline is at or below `from` come from this part, and `offset` was added to their
+/// y coordinates so the part continues the one above.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shift {
+    pub from: f32,
+    pub offset: f32,
+}
+
+/// A table joined across page breaks (achado 027).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Joined {
+    pub body: Body,
+    /// One per part after the first, in page order.
+    pub shifts: Vec<Shift>,
+}
+
+/// The part (0 = the first page) a word of [`Joined::body`] comes from, and the word
+/// back in its page's coordinates.
+pub fn locate(shifts: &[Shift], w: &Word) -> (usize, Word) {
+    let k = shifts.iter().take_while(|s| w.baseline >= s.from).count();
+    let mut w = w.clone();
+    if let Some(s) = k.checked_sub(1).and_then(|i| shifts.get(i)) {
+        shift_word(&mut w, -s.offset);
+    }
+    (k, w)
+}
+
+fn shift_word(w: &mut Word, dy: f32) {
+    w.baseline += dy;
+    w.bbox.top += dy;
+    w.bbox.bottom += dy;
+}
+
+fn shift_line(l: &mut crate::layout::Line, dy: f32) {
+    l.baseline += dy;
+    l.bbox.top += dy;
+    l.bbox.bottom += dy;
+    l.words.iter_mut().for_each(|w| shift_word(w, dy));
+}
+
+/// The lines of a table, owned, with block ids made unique across pages.
+fn table_lines(page: &Page, t: &Table, base: usize) -> Vec<(usize, crate::layout::Line)> {
+    t.blocks
+        .iter()
+        .filter_map(|&b| page.blocks.get(b).map(|blk| (b, blk)))
+        .flat_map(|(b, blk)| blk.lines.iter().map(move |l| (base + b, l.clone())))
+        .collect()
+}
+
+fn row_text(r: &Phys) -> String {
+    r.words
+        .iter()
+        .map(|w| w.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn left_edge(rows: &[Phys]) -> Option<f32> {
+    rows.iter()
+        .flat_map(|r| &r.words)
+        .map(|w| w.bbox.left)
+        .reduce(f32::min)
+}
+
+/// Leading rows of `next` that repeat the leading rows of `first` (a header repeated
+/// on the new page): same text, words starting at the same x. One of the rows needs two
+/// words at least, so a lone word cannot pass for a header; a lone word is fine inside
+/// a longer header (LaTeX T3: `Indicador`, centred on its two header rows, is a physical
+/// row of its own between them).
+fn repeated_header(first: &[Phys], next: &[Phys], tol: f32) -> usize {
+    let k = first
+        .iter()
+        .zip(next)
+        .take_while(|(a, b)| {
+            a.words.len() == b.words.len()
+                && row_text(a) == row_text(b)
+                && a.words
+                    .iter()
+                    .zip(&b.words)
+                    .all(|(x, y)| (x.bbox.left - y.bbox.left).abs() <= tol)
+        })
+        .count();
+    if first[..k].iter().any(|r| r.words.len() >= 2) {
+        k
+    } else {
+        0
+    }
+}
+
+/// Same columns: as many empty stripes, each overlapping its counterpart.
+fn same_gutters(a: &[Phys], b: &[Phys], size: f32) -> bool {
+    let (ga, gb) = (gutters(a, MIN_GUTTER * size), gutters(b, MIN_GUTTER * size));
+    !ga.is_empty()
+        && ga.len() == gb.len()
+        && ga.iter().zip(&gb).all(|(x, y)| x.0 < y.1 && y.0 < x.1)
+}
+
+/// Joins the parts of a table cut by page breaks, one per page in page order. The
+/// caller checks the placement (each part ends its page, the next one opens the
+/// following page); this checks that every part continues the table:
+///
+/// - its leading rows repeat the table's leading rows (header repeated on each page:
+///   pandoc's `longtable`, Chrome's `thead`); those rows are dropped; or
+/// - without a repeated header, it has the same empty stripes (columns) as the table so
+///   far;
+///
+/// and in both cases its left edge is within [`PART_X_TOL`] of the table's. Each part
+/// is moved below the previous one (by the step between its header and its first row,
+/// or the largest row step of the table) and the whole is analysed again, so a part too
+/// short to be a grid on its own (Chrome T5: header and one row) joins the grid.
+///
+/// `None` when a part does not continue the table, when the whole is not a table, or
+/// when a part was a grid and the whole is not one with the same columns (better two
+/// right tables than one wrong).
+pub fn join(parts: &[(&Page, &Table)]) -> Option<Joined> {
+    let (&(p0, t0), rest) = parts.split_first()?;
+    if rest.is_empty() {
+        return None;
+    }
+    let mut base = p0.blocks.len();
+    let mut acc = table_lines(p0, t0, 0);
+    let mut shifts = Vec::new();
+    for &(p, t) in rest {
+        let refs = |v: &[(usize, crate::layout::Line)]| -> Vec<Phys> {
+            let r: Vec<(usize, &crate::layout::Line)> = v.iter().map(|(b, l)| (*b, l)).collect();
+            phys_rows(&r)
+        };
+        let first = refs(&acc);
+        let mut lines = table_lines(p, t, base);
+        base += p.blocks.len();
+        let next = refs(&lines);
+        let size = dominant_size(&first);
+        if size <= 0.0 {
+            return None;
+        }
+        let tol = PART_X_TOL * size;
+        let (Some(l0), Some(l1)) = (left_edge(&first), left_edge(&next)) else {
+            return None;
+        };
+        if (l0 - l1).abs() > tol {
+            return None;
+        }
+        let k = repeated_header(&first, &next, tol);
+        if k == 0 && !same_gutters(&first, &next, size) {
+            return None;
+        }
+        // The first row kept, and the step that puts it below the table so far.
+        let kept = next.get(k)?;
+        let step = match k.checked_sub(1).and_then(|i| next.get(i)) {
+            Some(h) => kept.baseline - h.baseline,
+            None => first
+                .windows(2)
+                .chain(next.windows(2))
+                .map(|w| w[1].baseline - w[0].baseline)
+                .reduce(f32::max)
+                .unwrap_or(0.0)
+                .max(MIN_STEP * size),
+        };
+        let last = first.last()?.baseline;
+        let offset = last + step - kept.baseline;
+        // Drop the header lines: everything on the header's baselines.
+        let cut = kept.baseline - BASELINE_TOL * size;
+        lines.retain(|(_, l)| l.baseline >= cut);
+        lines.iter_mut().for_each(|(_, l)| shift_line(l, offset));
+        shifts.push(Shift {
+            from: last + step - BASELINE_TOL * size,
+            offset,
+        });
+        acc.extend(lines);
+    }
+    let refs: Vec<(usize, &crate::layout::Line)> = acc.iter().map(|(b, l)| (*b, l)).collect();
+    let body = analyze(&refs)?;
+    let cols = |b: &Body| match b {
+        Body::Grid { align, .. } => Some(align.len()),
+        Body::Layout { .. } => None,
+    };
+    let joined = cols(&body);
+    for &(_, t) in parts {
+        if let Some(n) = cols(&t.body)
+            && joined != Some(n)
+        {
+            return None;
+        }
+    }
+    Some(Joined { body, shifts })
+}
+
 /// Moves a vertically merged label into the first row it spans, so a layout block reads
 /// `Margem  21,0 …` / `18,4 …` instead of putting the label below the values (Chrome)
 /// or after the last row on the page (LaTeX, the table cut by a page break).
@@ -1048,5 +1266,162 @@ mod tests {
         ]);
         assert_eq!(detect(&p, |_| true).len(), 1);
         assert!(detect(&p, |i| i != 1).is_empty());
+    }
+
+    /// A 3-column table page: header (if any) then rows, from row `from` of `y`.
+    fn part(header: bool, items: &[(&str, &str, &str)], left: f32) -> Page {
+        let mut rows: Vec<(&str, &str, &str)> = Vec::new();
+        if header {
+            rows.push(("Item", "Qtd", "Unidade"));
+        }
+        rows.extend_from_slice(items);
+        let names: Vec<&str> = rows.iter().map(|r| r.0).collect();
+        let qtys: Vec<&str> = rows.iter().map(|r| r.1).collect();
+        let units: Vec<&str> = rows.iter().map(|r| r.2).collect();
+        page(vec![
+            column(&names, |_| left),
+            column(&qtys, |t| r(t, left + 150.0)),
+            column(&units, |_| left + 170.0),
+        ])
+    }
+
+    fn only_table(p: &Page) -> Table {
+        let mut ts = detect(p, |_| true);
+        assert_eq!(ts.len(), 1);
+        ts.remove(0)
+    }
+
+    #[test]
+    fn a_repeated_header_is_dropped_when_parts_join() {
+        let a = part(
+            true,
+            &[("Cimento", "120", "sacos"), ("Areia", "18", "m3")],
+            50.0,
+        );
+        let b = part(
+            true,
+            &[("Brita", "22", "m3"), ("Tijolo", "9.500", "unidades")],
+            50.0,
+        );
+        let (ta, tb) = (only_table(&a), only_table(&b));
+        let j = join(&[(&a, &ta), (&b, &tb)]).expect("joined");
+        let t = Table {
+            blocks: Vec::new(),
+            body: j.body.clone(),
+        };
+        let (align, rows) = grid(&t);
+        assert_eq!(align, [Align::Left, Align::Right, Align::Left]);
+        let firsts: Vec<&str> = rows.iter().map(|r| r[0].as_str()).collect();
+        assert_eq!(firsts, ["Item", "Cimento", "Areia", "Brita", "Tijolo"]);
+        // Words of the second part go back to their page and coordinates.
+        assert_eq!(j.shifts.len(), 1);
+        let Body::Grid { rows: cells, .. } = &j.body else {
+            unreachable!()
+        };
+        let brita = &cells[3][0][0][0];
+        let (k, w) = locate(&j.shifts, brita);
+        assert_eq!((k, w.baseline), (1, y(1)));
+        let (k, w) = locate(&j.shifts, &cells[1][0][0][0]);
+        assert_eq!((k, w.baseline), (0, y(1)));
+    }
+
+    #[test]
+    fn without_a_header_parts_join_only_with_the_same_columns() {
+        let a = part(
+            true,
+            &[("Cimento", "120", "sacos"), ("Areia", "18", "m3")],
+            50.0,
+        );
+        let rows = [
+            ("Brita", "22", "m3"),
+            ("Tijolo", "9.500", "unidades"),
+            ("Telha", "800", "unidades"),
+        ];
+        let b = part(false, &rows, 50.0);
+        let (ta, tb) = (only_table(&a), only_table(&b));
+        let j = join(&[(&a, &ta), (&b, &tb)]).expect("same columns");
+        let t = Table {
+            blocks: Vec::new(),
+            body: j.body,
+        };
+        assert_eq!(grid(&t).1.len(), 6);
+        // Other columns (the third one 40 pt further right): two tables.
+        let mut c = part(false, &rows, 50.0);
+        for l in &mut c.blocks[2].lines {
+            shift_x(l, 40.0);
+        }
+        let tc = only_table(&c);
+        assert!(join(&[(&a, &ta), (&c, &tc)]).is_none());
+    }
+
+    #[test]
+    fn parts_at_another_x_do_not_join() {
+        let a = part(
+            true,
+            &[("Cimento", "120", "sacos"), ("Areia", "18", "m3")],
+            50.0,
+        );
+        let b = part(
+            true,
+            &[("Brita", "22", "m3"), ("Tijolo", "9.500", "unidades")],
+            60.0,
+        );
+        let (ta, tb) = (only_table(&a), only_table(&b));
+        assert!(join(&[(&a, &ta), (&b, &tb)]).is_none());
+        assert!(join(&[(&a, &ta)]).is_none());
+    }
+
+    fn shift_x(l: &mut Line, dx: f32) {
+        l.bbox.left += dx;
+        l.bbox.right += dx;
+        for w in &mut l.words {
+            w.bbox.left += dx;
+            w.bbox.right += dx;
+        }
+    }
+
+    #[test]
+    fn a_monospace_cell_inside_a_table_joins_it() {
+        let mut p = part(
+            true,
+            &[
+                ("Cimento", "120", "sacos"),
+                ("Areia", "18", "m3"),
+                ("Brita", "22", "m3"),
+            ],
+            50.0,
+        );
+        // `cargo` in the unit column of row 2 is a code block of its own.
+        let mut code = block(&[("cargo", 220.0, y(2))]);
+        code.style.mono = true;
+        for w in &mut code.lines[0].words {
+            w.style.mono = true;
+        }
+        for l in &mut p.blocks[2].lines {
+            if l.baseline == y(2) {
+                l.words.clear();
+            }
+        }
+        p.blocks[2].lines.retain(|l| !l.words.is_empty());
+        p.blocks.push(code);
+        let mono = |i: usize| p.blocks[i].style.mono;
+        let ts = detect_with(&p, |i| !mono(i), mono);
+        assert_eq!(ts.len(), 1);
+        assert_eq!(ts[0].blocks, vec![0, 1, 2, 3]);
+        assert_eq!(grid(&ts[0]).1[2], ["Areia", "18", "cargo"]);
+        // Never a seed: code blocks side by side are not a table.
+        let q = page(vec![
+            {
+                let mut b = column(&["a", "b", "c"], |_| 50.0);
+                b.style.mono = true;
+                b
+            },
+            {
+                let mut b = column(&["1", "2", "3"], |_| 100.0);
+                b.style.mono = true;
+                b
+            },
+        ]);
+        assert!(detect_with(&q, |_| false, |_| true).is_empty());
     }
 }
