@@ -2,7 +2,7 @@
 
 **PDF → structured Markdown, built for LLM agents.** Headings, paragraphs, lists and tables in reading order, with running headers, footers and line-end hyphens removed. Plain heuristics over what the PDF already contains: no AI model, no OCR, no network.
 
-> **Status: alpha (0.2.0).** Text, headings, lists, simple tables and images work well on the test corpus (see [Limitations](#limitations) and the [changelog](CHANGELOG.md)).
+> **Status: alpha (0.3.0).** Text, headings, lists, simple tables and images work well on the test corpus; `info`, `toc`, `--json` and an MCP server make it easy for agents to read only what they need (see [Limitations](#limitations) and the [changelog](CHANGELOG.md)).
 
 ```console
 $ pdfsift chrome.pdf          # two-column test document (in Portuguese)
@@ -44,19 +44,30 @@ Prebuilt for Linux (x86_64, aarch64; glibc 2.34+ for the archives, 2.17+ for the
 ## Usage
 
 ```sh
+pdfsift info file.pdf             # run first: pages, scanned pages, size in tokens, what to run next
+pdfsift toc file.pdf              # sections with page ranges, e.g. "- 3 Methods (pp. 4-7)"
+pdfsift file.pdf --pages 4-7      # only those pages (PDF page order, from 1)
 pdfsift file.pdf                  # Markdown on stdout
 pdfsift file.pdf -o file.md       # to a file
 pdfsift file.pdf --pages 10-12    # a slice ("3", "2-4", "1,5-7"), to fit a context window
 pdfsift file.pdf --no-page-markers
 pdfsift file.pdf --assets figs/   # where images go
 pdfsift file.pdf --no-images      # text only, images as [image: caption]
+pdfsift file.pdf --json           # the same content as JSON items, each with its page
+pdfsift mcp                       # MCP server on stdio (pdf_info, pdf_toc, pdf_to_markdown)
 ```
 
 - **Images** are written as files and referenced as `![caption](path)`: on stdout they go to `<tmp>/pdfsift/<name>-<hash>/` with absolute paths (the header comment names the directory), with `-o out.md` to `out_assets/` with relative paths. Open the path to look at an image.
 - `<!-- page: N -->` marks where each page starts, so an agent can cite pages. A header comment names the source file and the pages converted.
 - Warnings (for example, a page without a text layer) go to stderr; `-q` silences them.
-- Exit codes: 0 success (maybe with warnings), 1 error, 2 invalid usage.
+- Exit codes: 0 success (maybe with warnings), 1 missing file / not a PDF / damaged, 2 invalid arguments, 3 encrypted (use `--password`), 4 no text in the selection (scans only: the Markdown and page images are still written; run OCR). Errors say what to do next.
 - Output is deterministic: the same PDF always gives the same Markdown.
+
+### For agents
+
+- **MCP:** `claude mcp add pdfsift -- npx -y @vitorsilverio/pdfsift mcp` (Claude Code), or `{"command": "npx", "args": ["-y", "@vitorsilverio/pdfsift", "mcp"]}` in other clients ([more](docs/uso.md#configuração-nos-clientes)). Tools: `pdf_info`, `pdf_toc`, `pdf_to_markdown {path, pages?, images?, password?}`.
+- **Agent Skill and AGENTS.md snippet:** [`integrations/`](integrations/).
+- `pdfsift --help` is short and written so an agent can use the tool from it alone.
 
 ## What it does
 
@@ -88,7 +99,9 @@ Beyond the counts:
 - Size is similar: on a 6-page arXiv paper, 40.2k characters for pdfsift and 40.8k for `pdftotext` (53.1k with `-layout`). Markdown syntax costs about what removing the furniture saves.
 - Tables: `pdftotext` flattens them into lines; `-layout` keeps the alignment but, in two of the test tables (LibreOffice, and a Word-made arXiv paper), shifts values into the wrong row. pdfsift gets both right as GFM tables.
 
-Methodology and per-document results (in Portuguese): [text](docs/achados/011-primeira-saida-markdown.md), [tables](docs/achados/013-tabelas-minimas.md).
+On 14 structure-dependent questions over 18 PDFs (44 question × PDF pairs; [evals/](evals/)), the expected answer appears intact and in order in **95%** of pdfsift outputs, against 22% for `pdftotext` and 43% for `pdftotext -layout`, at about the same size as plain `pdftotext` (+4%) and 23% smaller than `-layout`. The questions were written by the authors on a corpus the heuristics were tuned on, so read this as an upper bound.
+
+Methodology and per-document results (in Portuguese): [text](docs/achados/011-primeira-saida-markdown.md), [tables](docs/achados/013-tabelas-minimas.md), [evaluation](docs/achados/021-avaliacao-agentes.md).
 
 ## Limitations
 

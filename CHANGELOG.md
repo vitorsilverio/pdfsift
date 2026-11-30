@@ -4,6 +4,24 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-30
+
+### Added
+- `pdfsift info`: pages, metadata, encryption, tags, outline, page size, scanned/OCR pages, images, estimated Markdown tokens and the next command to run; `--json`.
+- `pdfsift toc`: outline (or detected headings) with the page range of each section, ready for `--pages`; `--json`.
+- `--json`: the conversion as JSON items (headings, paragraphs, lists, code, tables, images, page notes) with their page, plus warnings; built from the same items as the Markdown.
+- `pdfsift mcp`: Model Context Protocol server on stdio with `pdf_info`, `pdf_toc` and `pdf_to_markdown` (output capped at 200k characters with a hint to use `pages`).
+- `--password` for encrypted PDFs.
+- Agent Skill and AGENTS.md snippet in `integrations/`; answerability evaluation against `pdftotext` in `evals/`.
+
+### Changed
+- Exit codes: 3 for encrypted PDFs, 4 when the selection has no text (scans only; output still written). Errors say what to do next; warnings about consecutive pages are merged into ranges.
+- `--help` rewritten for LLM agents (examples first, output format, exit codes); `-h` and `--help` print the same text.
+
+### Fixed
+- An outline with cycles no longer loops.
+- Several conversions in one process (MCP) no longer fail on the second PDFium initialization.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added
@@ -46,7 +64,8 @@ First alpha.
 - Debug commands `dump` (objects, marks, ActualText, structure tree, characters) and `blocks` (layout regions and blocks).
 - Prebuilt binaries for Linux, macOS and Windows (x86_64 and arm64) with PDFium bundled, on GitHub Releases, PyPI, npm and Homebrew; source on crates.io.
 
-[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/vitorsilverio/pdfsift/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/vitorsilverio/pdfsift/releases/tag/v0.1.0

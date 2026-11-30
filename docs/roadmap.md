@@ -81,13 +81,13 @@ Microtarefas, 2ª leva (agentes em paralelo):
 
 Depois da 0.2.0 (achados 019 e 020): ícones inline na célula da tabela ou na frase; renderizar só os objetos da figura (sem texto vizinho); medir gráficos reais (matplotlib, Excel), tabelas zebradas e caixas de destaque; figuras vetoriais sem rótulo; legenda de tabela (`Tabela N`, acima) com `src/captions.rs`; páginas giradas (`/Rotate`).
 
-### 0.3.0: interface para agentes
-- [ ] `info` (metadados, páginas, se tem texto, se tem tags) e `toc` (sumário com páginas), para o agente ler só o que precisa com `--pages`
-- [ ] `--json` (espelho estruturado da saída)
-- [ ] Avisos acionáveis e códigos de saída (questão 7)
-- [ ] `--help` revisado com foco em LLMs
-- [ ] Modo `mcp`
-- [ ] Skill e trecho para AGENTS.md; experimento com agentes ([adocao.md](adocao.md#validação-testar-com-agentes-de-verdade))
+### 0.3.0: interface para agentes (publicada em 2026-11-30)
+- [x] `info` (metadados, páginas, se tem texto, se tem tags) e `toc` (sumário com páginas), para o agente ler só o que precisa com `--pages`
+- [x] `--json` (espelho estruturado da saída)
+- [x] Avisos acionáveis e códigos de saída (questão 7)
+- [x] `--help` revisado com foco em LLMs
+- [x] Modo `mcp`
+- [x] Skill e trecho para AGENTS.md; avaliação de respondibilidade ([achado 021](achados/021-avaliacao-agentes.md)); experimento com agentes reais continua pendente ([adocao.md](adocao.md#validação-testar-com-agentes-de-verdade))
 
 Microtarefas, 1ª leva (agentes em paralelo):
 - [x] **0.3.0-a** (`agent/info`): `pdfsift info` (texto curto e `--json`)
@@ -99,6 +99,9 @@ Microtarefas, 1ª leva (agentes em paralelo):
 2ª leva: **0.3.0-f** `--help` para LLMs, Agent Skill, trecho para AGENTS.md, experimento com agentes; **0.3.0-z** README, CHANGELOG, release.
 
 ### 0.4.0: texto rico
+- [ ] Defeitos expostos pela avaliação (achado 021): URL quebrada na linha com espaço (`usgs. gov`), item de lista que engole o parágrafo seguinte (arXiv 2509.09931), tabela de layout cortada por quebra de página, hífen não desfeito (`classifi-cation`, `submis-sions`)
+- [ ] Nota de rodapé do Chrome sai como lista ordenada (`1. Notas…↩︎`)
+- [ ] Experimento com agentes reais (adocao.md, passos 2–3)
 - [ ] Ênfase inline (negrito, itálico) só no trecho; negrito por sufixos (`Medi`, `TB`, `TBO`) e peso relativo (achado 010)
 - [ ] Links das anotações `/Link`
 - [ ] Notas de rodapé conforme a [decisão 0005](decisoes/0005-notas-de-rodape.md); tags `Note` quando a geometria não basta

@@ -7,7 +7,6 @@ Rascunho da interface. Pontos marcados com **(?)** estão em [questoes-abertas.m
 ```sh
 pdfsift <arquivo.pdf>              # converte para Markdown em stdout
 pdfsift <arquivo.pdf> -o saida.md  # grava em arquivo; imagens em saida_assets/
-pdfsift - < arquivo.pdf            # lê de stdin
 
 pdfsift info <arquivo.pdf>         # diagnóstico antes de converter: páginas, metadados, criptografia, tags, outline,
                                    # tamanho das páginas, camada de texto (escaneadas/OCR), imagens, tokens estimados
