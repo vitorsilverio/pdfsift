@@ -11,7 +11,7 @@
 
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use pdfium_render::prelude::*;
 use serde::Serialize;
 
@@ -140,14 +140,9 @@ pub fn text(toc: &Toc) -> String {
 
 /// Reads the table of contents of `path`: the outline when it has an entry with a
 /// destination, else the headings of the conversion pipeline.
-pub fn toc(path: &Path) -> Result<Toc> {
+pub fn toc(path: &Path, password: Option<&str>) -> Result<Toc> {
     let pdfium = engine::load()?;
-    let doc = pdfium.load_pdf_from_file(path, None).with_context(|| {
-        format!(
-            "cannot open {} (is it a PDF? encrypted PDFs are not supported yet)",
-            path.display()
-        )
-    })?;
+    let doc = engine::open(&pdfium, path, password)?;
     let pages = usize::try_from(doc.pages().len()).unwrap_or(0);
     let outline = convert::outline(&doc);
     if !outline.is_empty() {
@@ -157,7 +152,8 @@ pub fn toc(path: &Path) -> Result<Toc> {
             .collect();
         return Ok(build(Source::Outline, pages, &raw));
     }
-    let raw_doc = tags::RawDoc::open(doc.bindings(), &path.to_string_lossy());
+    let raw_doc =
+        tags::RawDoc::open_with_password(doc.bindings(), &path.to_string_lossy(), password);
     let analyzed = layout::analyze_document(&doc, raw_doc.as_ref());
     let out = markdown::render(&analyzed, &[], &markdown::Options::default());
     Ok(build(Source::Headings, pages, &out.headings))

@@ -1084,7 +1084,10 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
     let chars: Vec<Vec<crate::layout::Char>> = pages.iter().map(|p| p.chars.clone()).collect();
     let ev = DocEvidence::from_pages(&chars, is_portuguese(pages));
     let selected = |n: usize| opts.pages.as_ref().is_none_or(|s| s.contains(&n));
-    let mut warnings = Vec::new();
+    // Scanned pages, warned about once per kind at the end (a scanned book is one
+    // warning, not hundreds).
+    let mut no_layer: Vec<(usize, Option<String>)> = Vec::new();
+    let mut ocr: Vec<usize> = Vec::new();
 
     let mut items: Vec<Item> = Vec::new();
     for (pi, p) in pages.iter().enumerate() {
@@ -1194,33 +1197,16 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
         match opts.scans.get(&p.number) {
             Some(ScanNote::Scanned { image }) => {
                 items.push(Item::Scanned(p.number, image.clone()));
-                warnings.push(match image {
-                    Some(path) => format!(
-                        "page {} has no text layer (scanned?): saved to {path}; run OCR \
-                         if its text is needed",
-                        p.number
-                    ),
-                    None => format!(
-                        "page {} has no text layer (scanned?); run OCR if its text is needed",
-                        p.number
-                    ),
-                });
+                no_layer.push((p.number, image.clone()));
             }
             Some(ScanNote::OcrLayer) if !p.blocks.is_empty() => {
                 items.push(Item::OcrLayer(p.number));
-                warnings.push(format!(
-                    "page {} is a scan: its text comes from an OCR layer and may contain \
-                     recognition errors",
-                    p.number
-                ));
+                ocr.push(p.number);
             }
             Some(_) if p.blocks.is_empty() => items.push(Item::Blank(p.number)),
             None if p.blocks.is_empty() => {
                 items.push(Item::NoText(p.number));
-                warnings.push(format!(
-                    "page {} has no text layer (scanned?); run OCR if its text is needed",
-                    p.number
-                ));
+                no_layer.push((p.number, None));
             }
             _ => {}
         }
@@ -1324,7 +1310,7 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
     Built {
         items,
         ev,
-        warnings,
+        warnings: scan_warnings(&no_layer, &ocr),
         heading_source: used,
         shown: pages
             .iter()
@@ -1389,7 +1375,7 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
     out.push_str(&format!(
         "<!-- pdfsift: source={} pages={}/{total}{images} -->\n",
         comment_safe(&opts.source_name),
-        ranges(shown)
+        page_ranges(shown)
     ));
     let mut stack = Nesting::default();
     let mut prev_list = false;
@@ -1481,6 +1467,49 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
     }
     if !out.ends_with('\n') {
         out.push('\n');
+    }
+    out
+}
+
+/// One warning for the pages without a text layer and one for the OCR pages, each
+/// listing its pages as ranges and ending with what to do.
+fn scan_warnings(no_layer: &[(usize, Option<String>)], ocr: &[usize]) -> Vec<String> {
+    let mut out = Vec::new();
+    match no_layer {
+        [] => {}
+        [(n, Some(path))] => out.push(format!(
+            "page {n} has no text layer (scanned?): saved to {path}; run OCR if its text \
+             is needed"
+        )),
+        [(n, None)] => out.push(format!(
+            "page {n} has no text layer (scanned?); run OCR if its text is needed"
+        )),
+        _ => {
+            let pages: Vec<usize> = no_layer.iter().map(|(n, _)| *n).collect();
+            let saved: Vec<&str> = no_layer.iter().filter_map(|(_, p)| p.as_deref()).collect();
+            let saved = match saved.as_slice() {
+                [] => String::new(),
+                [one] => format!(": saved to {one}"),
+                [first, .., last] => format!(": saved to {first} … {last}"),
+            };
+            out.push(format!(
+                "pages {} have no text layer (scanned?){saved}; run OCR if their text is \
+                 needed",
+                page_ranges(&pages)
+            ));
+        }
+    }
+    match ocr {
+        [] => {}
+        [n] => out.push(format!(
+            "page {n} is a scan: its text comes from an OCR layer and may contain \
+             recognition errors; check names and numbers against the PDF"
+        )),
+        _ => out.push(format!(
+            "pages {} are scans: their text comes from an OCR layer and may contain \
+             recognition errors; check names and numbers against the PDF",
+            page_ranges(ocr)
+        )),
     }
     out
 }
@@ -1722,7 +1751,7 @@ pub fn place_images(page: &Page, rects: &[Rect]) -> Vec<usize> {
 }
 
 /// `1-3,5` from sorted page numbers.
-fn ranges(ns: &[usize]) -> String {
+pub fn page_ranges(ns: &[usize]) -> String {
     let mut parts: Vec<String> = Vec::new();
     let mut i = 0;
     while i < ns.len() {
@@ -2121,9 +2150,38 @@ mod tests {
     }
 
     #[test]
+    fn scan_warnings_are_consolidated() {
+        let img = |n: usize| Some(format!("a/p{n:03}-page.png"));
+        assert_eq!(
+            scan_warnings(&[(3, img(3))], &[]),
+            [
+                "page 3 has no text layer (scanned?): saved to a/p003-page.png; run OCR if \
+              its text is needed"
+            ]
+        );
+        assert_eq!(
+            scan_warnings(
+                &[(3, img(3)), (4, img(4)), (5, img(5)), (9, img(9))],
+                &[7, 8]
+            ),
+            [
+                "pages 3-5,9 have no text layer (scanned?): saved to a/p003-page.png … \
+                 a/p009-page.png; run OCR if their text is needed",
+                "pages 7-8 are scans: their text comes from an OCR layer and may contain \
+                 recognition errors; check names and numbers against the PDF"
+            ]
+        );
+        assert_eq!(
+            scan_warnings(&[(1, None), (2, None)], &[]),
+            ["pages 1-2 have no text layer (scanned?); run OCR if their text is needed"]
+        );
+        assert!(scan_warnings(&[], &[]).is_empty());
+    }
+
+    #[test]
     fn page_ranges_and_selection() {
-        assert_eq!(ranges(&[1, 2, 3, 5, 7, 8]), "1-3,5,7-8");
-        assert_eq!(ranges(&[]), "none");
+        assert_eq!(page_ranges(&[1, 2, 3, 5, 7, 8]), "1-3,5,7-8");
+        assert_eq!(page_ranges(&[]), "none");
         let pages = doc(&[&[("Um.", 10.0, R, 0.0)], &[("Dois.", 10.0, R, 0.0)]]);
         assert_eq!(
             render(&pages, &[], &opts(Some([2].into_iter().collect()), false)).markdown,

@@ -74,7 +74,16 @@ pub struct RawPage<'a> {
 
 impl<'a> RawDoc<'a> {
     pub fn open(b: &'a dyn PdfiumLibraryBindings, path: &str) -> Option<Self> {
-        let doc = unsafe { b.FPDF_LoadDocument(path, None) };
+        Self::open_with_password(b, path, None)
+    }
+
+    /// [`Self::open`] for an encrypted file (`--password`).
+    pub fn open_with_password(
+        b: &'a dyn PdfiumLibraryBindings,
+        path: &str,
+        password: Option<&str>,
+    ) -> Option<Self> {
+        let doc = unsafe { b.FPDF_LoadDocument(path, password) };
         (!doc.is_null()).then_some(RawDoc { b, doc })
     }
 

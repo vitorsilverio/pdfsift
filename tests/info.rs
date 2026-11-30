@@ -131,7 +131,7 @@ fn out_has_no_scan_on_text_corpus(pdf: &str, out: &str) -> bool {
 fn missing_file_and_non_pdf_are_clear_errors() {
     for (file, msg) in [
         ("does-not-exist.pdf", "no such file"),
-        ("Cargo.toml", "not a readable PDF"),
+        ("Cargo.toml", "is not a PDF (it starts with \"[package]\")"),
     ] {
         let out = Command::new(env!("CARGO_BIN_EXE_pdfsift"))
             .args(["info", file])
@@ -143,7 +143,8 @@ fn missing_file_and_non_pdf_are_clear_errors() {
             eprintln!("SKIPPED: PDFium not found");
             return;
         }
-        assert!(!out.status.success());
+        // Same codes and messages as the conversion (decision 0007).
+        assert_eq!(out.status.code(), Some(1), "{file}: {stderr}");
         assert!(stderr.contains(msg), "{file}: {stderr}");
     }
 }

@@ -13,6 +13,7 @@ use crate::assets::{Assets, Target};
 use crate::decorative::{self, Reason};
 use crate::images::{self, Stats};
 
+use crate::engine::PdfError;
 use crate::markdown::{self, HeadingSource, OutlineEntry, ScanNote};
 use crate::{engine, figures, json, layout, scanned, tags};
 
@@ -29,6 +30,8 @@ pub struct Options {
     pub image_stats: bool,
     /// Emit the JSON document ([`crate::json`]) instead of Markdown.
     pub json: bool,
+    /// `--password` for an encrypted PDF.
+    pub password: Option<String>,
 }
 
 /// The converted text (Markdown, or JSON with [`Options::json`]) and every warning of
@@ -36,6 +39,9 @@ pub struct Options {
 pub struct Converted {
     pub text: String,
     pub warnings: Vec<String>,
+    /// No selected page has text (exit 4, decision 0007): the text is still complete,
+    /// so the caller writes it and then reports this.
+    pub no_text: Option<PdfError>,
 }
 
 /// Outline guards: a malicious outline can be arbitrarily deep, long or cyclic.
@@ -130,7 +136,11 @@ pub(crate) fn scan_notes(
             match image {
                 Ok(link) => ScanNote::Scanned { image: Some(link) },
                 Err(e) => {
-                    warnings.push(format!("cannot render scanned page {}: {e:#}", p.number));
+                    warnings.push(format!(
+                        "page {}: the scanned page could not be saved as an image ({e:#}); \
+                         view the PDF if needed",
+                        p.number
+                    ));
                     ScanNote::Scanned { image: None }
                 }
             }
@@ -151,8 +161,12 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
     }
     match &opts.output {
         Some(path) => std::fs::write(path, out.text.as_bytes())
-            .with_context(|| format!("cannot write {}", path.display())),
-        None => write_stdout(out.text.as_bytes()),
+            .with_context(|| format!("cannot write {}", path.display()))?,
+        None => write_stdout(out.text.as_bytes())?,
+    }
+    match out.no_text {
+        Some(e) => Err(e.into()),
+        None => Ok(()),
     }
 }
 
@@ -161,13 +175,12 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
 /// text in memory.
 pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
     let pdfium = engine::load()?;
-    let doc = pdfium.load_pdf_from_file(file, None).with_context(|| {
-        format!(
-            "cannot open {} (is it a PDF? encrypted PDFs are not supported yet)",
-            file.display()
-        )
-    })?;
-    let raw_doc = tags::RawDoc::open(doc.bindings(), &file.to_string_lossy());
+    let password = opts.password.as_deref();
+    let doc = engine::open(&pdfium, file, password)?;
+    let count = usize::try_from(doc.pages().len()).unwrap_or(0);
+    check_selection(file, count, opts.pages.as_deref())?;
+    let raw_doc =
+        tags::RawDoc::open_with_password(doc.bindings(), &file.to_string_lossy(), password);
     let pages = layout::analyze_document(&doc, raw_doc.as_ref());
     let selected: Option<BTreeSet<usize>> = opts.pages.as_ref().map(|p| {
         p.iter()
@@ -256,7 +269,91 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
         warnings.extend(out.warnings);
         out.markdown
     };
-    Ok(Converted { text, warnings })
+    let no_text = no_text(file, &pages, mopts.pages.as_ref(), &mopts.scans);
+    Ok(Converted {
+        text,
+        warnings,
+        no_text,
+    })
+}
+
+/// `--pages` must name pages that exist: a usage error with the page count, so the
+/// caller can fix the range in one step (decision 0007).
+fn check_selection(
+    file: &Path,
+    count: usize,
+    pages: Option<&[PdfPageIndex]>,
+) -> Result<(), PdfError> {
+    if count == 0 {
+        return Err(PdfError::Damaged(
+            file.to_path_buf(),
+            "it has no pages".into(),
+        ));
+    }
+    let Some(pages) = pages else { return Ok(()) };
+    if pages.is_empty() {
+        return Err(PdfError::Usage(
+            "--pages selects no page; use e.g. --pages 1-3".into(),
+        ));
+    }
+    let max = pages.iter().filter_map(|&i| usize::try_from(i).ok()).max();
+    if let Some(max) = max.filter(|&m| m >= count) {
+        let pages = if count == 1 { "page" } else { "pages" };
+        return Err(PdfError::Usage(format!(
+            "--pages asks for page {}, but {} has {count} {pages}; choose pages within 1-{count}",
+            max + 1,
+            file.display(),
+        )));
+    }
+    Ok(())
+}
+
+/// Exit 4 (decision 0007): no selected page has text, so the Markdown holds only notes
+/// and page images. Pages with an OCR layer have text.
+fn no_text(
+    file: &Path,
+    pages: &[layout::Page],
+    selected: Option<&BTreeSet<usize>>,
+    scans: &BTreeMap<usize, ScanNote>,
+) -> Option<PdfError> {
+    let chosen: Vec<&layout::Page> = pages
+        .iter()
+        .filter(|p| selected.is_none_or(|s| s.contains(&p.number)))
+        .collect();
+    if chosen.is_empty() || chosen.iter().any(|p| !p.blocks.is_empty()) {
+        return None;
+    }
+    let scanned = chosen
+        .iter()
+        .any(|p| matches!(scans.get(&p.number), Some(ScanNote::Scanned { .. })));
+    let one = chosen.len() == 1;
+    let what = match (selected.is_some(), one) {
+        (true, true) => "the selected page is",
+        (true, false) => "the selected pages are",
+        (false, true) => "its only page is",
+        (false, false) => "all its pages are",
+    };
+    // The output is written before this error, so the caller still gets the page
+    // notes and images; the message says so to keep the output from being discarded.
+    Some(PdfError::NoText(if scanned {
+        let scans = if one {
+            "a scanned image"
+        } else {
+            "scanned images"
+        };
+        format!(
+            "no extractable text in {}: {what} {scans} (the output written has only page \
+             notes and images); run OCR, e.g. `ocrmypdf in.pdf out.pdf`, and convert its \
+             output",
+            file.display()
+        )
+    } else {
+        format!(
+            "no extractable text in {}: {what} blank or images only (the output was \
+             written anyway); choose other pages with --pages, or run OCR if they show text",
+            file.display()
+        )
+    }))
 }
 
 /// What image export did, for `--image-stats` and the tests.
@@ -354,6 +451,7 @@ pub(crate) fn collect_images(
 
     // Pass 2: place, encode and name the rest, on the selected pages.
     let mut budget = images::MAX_IMAGES;
+    let mut failures = ImageFailures::default();
     let mut written: BTreeMap<images::Key, String> = BTreeMap::new();
     for (i, (lp, all)) in pages.iter().zip(per_page).enumerate() {
         let number = lp.number;
@@ -451,9 +549,7 @@ pub(crate) fn collect_images(
                                     Some(link)
                                 }
                                 Err(e) => {
-                                    warnings.push(format!(
-                                        "page {number}: a figure could not be rendered: {e:#}"
-                                    ));
+                                    failures.figures.push((number, format!("{e:#}")));
                                     None
                                 }
                             }
@@ -504,9 +600,7 @@ pub(crate) fn collect_images(
                     }
                     let Some((format, bytes)) = images::encode(raw, &rp, c) else {
                         report.stats.failed += 1;
-                        warnings.push(format!(
-                            "page {number}: an image could not be decoded and was skipped"
-                        ));
+                        failures.decode.push(number);
                         continue;
                     };
                     budget -= 1;
@@ -522,7 +616,7 @@ pub(crate) fn collect_images(
                             Some(link)
                         }
                         Err(e) => {
-                            warnings.push(format!("page {number}: image not written: {e:#}"));
+                            failures.write.push((number, format!("{e:#}")));
                             continue;
                         }
                     }
@@ -545,13 +639,81 @@ pub(crate) fn collect_images(
             });
         }
     }
+    warnings.extend(failures.warnings());
     if budget == 0 {
         warnings.push(format!(
-            "more than {} images: the rest were not written",
+            "more than {} images: the rest were not written; use --pages to convert the \
+             document in parts",
             images::MAX_IMAGES
         ));
     }
     (out, labels, report)
+}
+
+/// Image failures, gathered so that a document with many broken images gets one
+/// warning per kind of failure instead of one per image.
+#[derive(Default)]
+struct ImageFailures {
+    /// Pages of the images that could not be decoded (one entry per image).
+    decode: Vec<usize>,
+    /// Page and error of each image that could not be written.
+    write: Vec<(usize, String)>,
+    /// Page and error of each figure that could not be rendered.
+    figures: Vec<(usize, String)>,
+}
+
+impl ImageFailures {
+    fn warnings(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if !self.decode.is_empty() {
+            out.push(format!(
+                "{} on {} could not be decoded and {} left out; view the PDF if needed",
+                count(self.decode.len(), "image"),
+                pages_of(&self.decode),
+                if self.decode.len() == 1 {
+                    "was"
+                } else {
+                    "were"
+                },
+            ));
+        }
+        if let Some((_, e)) = self.write.first() {
+            let pages: Vec<usize> = self.write.iter().map(|(p, _)| *p).collect();
+            out.push(format!(
+                "{} on {} could not be written ({e}); check that the assets directory is \
+                 writable, or pass --assets <dir> or --no-images",
+                count(pages.len(), "image"),
+                pages_of(&pages),
+            ));
+        }
+        if let Some((_, e)) = self.figures.first() {
+            let pages: Vec<usize> = self.figures.iter().map(|(p, _)| *p).collect();
+            out.push(format!(
+                "{} on {} could not be rendered ({e}); their labels are kept as text, \
+                 view the PDF if needed",
+                count(pages.len(), "figure"),
+                pages_of(&pages),
+            ));
+        }
+        out
+    }
+}
+
+/// "1 image", "3 images".
+fn count(n: usize, what: &str) -> String {
+    if n == 1 {
+        format!("1 {what}")
+    } else {
+        format!("{n} {what}s")
+    }
+}
+
+/// "page 3", "pages 3-5,8" (sorted, repeats removed).
+fn pages_of(pages: &[usize]) -> String {
+    let set: BTreeSet<usize> = pages.iter().copied().collect();
+    let list: Vec<usize> = set.into_iter().collect();
+    let word = if list.len() == 1 { "page" } else { "pages" };
+    format!("{word} {}", markdown::page_ranges(&list))
 }
 
 /// One line to stdout for the streaming debug commands (see the `outln!` macro). These

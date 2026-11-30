@@ -120,3 +120,206 @@ fn not_found(searched: &[PathBuf], system: &str) -> anyhow::Error {
     msg.push_str(&format!("\n  system library path: {system}"));
     anyhow!(msg)
 }
+
+/// A failure the caller can act on, with its exit code (decision 0007). The message says
+/// what happened and what to do; `main` prints it as `error: <message>`. Shared by every
+/// command that opens a PDF (convert, info, toc, mcp).
+#[derive(Debug)]
+pub enum PdfError {
+    /// Invalid arguments (exit 2), e.g. `--pages` beyond the last page.
+    Usage(String),
+    /// The file does not exist (exit 1).
+    NotFound(PathBuf),
+    /// The file exists but cannot be read: a directory, no permission (exit 1).
+    Unreadable(PathBuf, String),
+    /// Not a PDF at all; `start` shows its first bytes (exit 1).
+    NotPdf { path: PathBuf, start: String },
+    /// A PDF that PDFium cannot open even after its repair pass (exit 1).
+    Damaged(PathBuf, String),
+    /// Needs a password, or the one given is wrong (exit 3).
+    Encrypted { path: PathBuf, password_given: bool },
+    /// Encrypted with a security handler PDFium does not implement (exit 3).
+    UnsupportedSecurity(PathBuf),
+    /// No extractable text in the whole selection (exit 4); the output was still written.
+    NoText(String),
+}
+
+impl PdfError {
+    pub fn exit_code(&self) -> u8 {
+        match self {
+            PdfError::Usage(_) => 2,
+            PdfError::Encrypted { .. } | PdfError::UnsupportedSecurity(_) => 3,
+            PdfError::NoText(_) => 4,
+            PdfError::NotFound(_)
+            | PdfError::Unreadable(..)
+            | PdfError::NotPdf { .. }
+            | PdfError::Damaged(..) => 1,
+        }
+    }
+}
+
+impl std::fmt::Display for PdfError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PdfError::Usage(m) | PdfError::NoText(m) => f.write_str(m),
+            PdfError::NotFound(p) => write!(f, "{}: no such file; check the path", p.display()),
+            PdfError::Unreadable(p, why) => write!(f, "cannot read {}: {why}", p.display()),
+            PdfError::NotPdf { path, start } if start.is_empty() => {
+                write!(f, "{} is empty, not a PDF; pass a PDF file", path.display())
+            }
+            PdfError::NotPdf { path, start } => write!(
+                f,
+                "{} is not a PDF (it starts with {start:?}); pass a PDF file",
+                path.display()
+            ),
+            PdfError::Damaged(p, why) => write!(
+                f,
+                "{} is a damaged PDF that cannot be repaired ({why}); try another copy, or \
+                 rewrite it with `qpdf in.pdf out.pdf` and convert the result",
+                p.display()
+            ),
+            PdfError::Encrypted {
+                path,
+                password_given: false,
+            } => write!(
+                f,
+                "{} is encrypted; rerun with --password <password>",
+                path.display()
+            ),
+            PdfError::Encrypted { path, .. } => write!(
+                f,
+                "wrong password for {}; rerun with the right --password",
+                path.display()
+            ),
+            PdfError::UnsupportedSecurity(p) => write!(
+                f,
+                "{} uses an unsupported encryption (security handler); decrypt it first, \
+                 e.g. `qpdf --decrypt in.pdf out.pdf`, and convert the result",
+                p.display()
+            ),
+        }
+    }
+}
+
+impl std::error::Error for PdfError {}
+
+/// How many bytes are searched for the `%PDF-` header: readers accept junk before it
+/// (Acrobat looks within the first 1024 bytes), so no header there means the file is
+/// something else (an HTML error page saved as `.pdf`, a ZIP, a text file).
+const HEADER_WINDOW: u64 = 1024;
+
+/// Opens `path` and turns PDFium's load failures into [`PdfError`]s.
+pub fn open<'a>(
+    pdfium: &'a Pdfium,
+    path: &Path,
+    password: Option<&str>,
+) -> Result<PdfDocument<'a>, PdfError> {
+    match std::fs::metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err(PdfError::NotFound(path.to_path_buf()));
+        }
+        Err(e) => return Err(PdfError::Unreadable(path.to_path_buf(), e.to_string())),
+        Ok(m) if m.is_dir() => {
+            return Err(PdfError::Unreadable(
+                path.to_path_buf(),
+                "it is a directory; pass a PDF file".into(),
+            ));
+        }
+        Ok(_) => {}
+    }
+    let err = match pdfium.load_pdf_from_file(path, password) {
+        Ok(doc) => return Ok(doc),
+        Err(e) => e,
+    };
+    let path = path.to_path_buf();
+    Err(match err {
+        PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::PasswordError) => {
+            PdfError::Encrypted {
+                path,
+                password_given: password.is_some(),
+            }
+        }
+        PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::SecurityError) => {
+            PdfError::UnsupportedSecurity(path)
+        }
+        PdfiumError::IoError(e) => PdfError::Unreadable(path, e.to_string()),
+        PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::FileError) => {
+            let why = std::fs::File::open(&path)
+                .err()
+                .map_or_else(|| "read error".to_string(), |e| e.to_string());
+            PdfError::Unreadable(path, why)
+        }
+        other => {
+            let head = read_head(&path);
+            if !head.windows(5).any(|w| w == b"%PDF-") {
+                PdfError::NotPdf {
+                    start: preview(&head),
+                    path,
+                }
+            } else {
+                let why = match other {
+                    PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::FormatError) => {
+                        "format error".to_string()
+                    }
+                    PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::PageError) => {
+                        "page error".to_string()
+                    }
+                    e => format!("{e:?}"),
+                };
+                PdfError::Damaged(path, why)
+            }
+        }
+    })
+}
+
+fn read_head(path: &Path) -> Vec<u8> {
+    use std::io::Read;
+    let mut buf = Vec::new();
+    if let Ok(f) = std::fs::File::open(path) {
+        let _ = f.take(HEADER_WINDOW).read_to_end(&mut buf);
+    }
+    buf
+}
+
+/// The first bytes of a non-PDF, readable on one line: up to 16 characters of its first
+/// line, other bytes shown as `.`.
+fn preview(head: &[u8]) -> String {
+    head.iter()
+        .take(16)
+        .take_while(|&&b| b != b'\n' && b != b'\r')
+        .map(|&b| {
+            if b.is_ascii_graphic() || b == b' ' {
+                b as char
+            } else {
+                '.'
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_is_one_printable_line() {
+        assert_eq!(preview(b"<html>\n<body>"), "<html>");
+        assert_eq!(preview(b"PK\x03\x04\x14\x00"), "PK....");
+        assert_eq!(preview(b"0123456789abcdefghij"), "0123456789abcdef");
+        assert_eq!(preview(b""), "");
+    }
+
+    #[test]
+    fn exit_codes() {
+        let p = PathBuf::from("x.pdf");
+        assert_eq!(PdfError::Usage(String::new()).exit_code(), 2);
+        assert_eq!(PdfError::NotFound(p.clone()).exit_code(), 1);
+        let enc = PdfError::Encrypted {
+            path: p.clone(),
+            password_given: false,
+        };
+        assert_eq!(enc.exit_code(), 3);
+        assert_eq!(PdfError::UnsupportedSecurity(p).exit_code(), 3);
+        assert_eq!(PdfError::NoText(String::new()).exit_code(), 4);
+    }
+}

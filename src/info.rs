@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use pdfium_render::prelude::*;
 use serde::Serialize;
 
@@ -131,32 +131,10 @@ pub struct PageSize {
 }
 
 /// Analyses `path` and summarises it (needs PDFium).
-pub fn info(path: &Path) -> Result<Info> {
-    if !path.is_file() {
-        bail!("cannot read {}: no such file", path.display());
-    }
+pub fn info(path: &Path, password: Option<&str>) -> Result<Info> {
     let pdfium = engine::load()?;
-    let doc = match pdfium.load_pdf_from_file(path, None) {
-        Ok(doc) => doc,
-        Err(PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::PasswordError)) => {
-            bail!(
-                "{} is encrypted and needs a password; pdfsift cannot open it \
-                 (decrypt it first, e.g. `qpdf --decrypt --password=… in.pdf out.pdf`)",
-                path.display()
-            )
-        }
-        Err(e) => bail!(
-            "cannot open {}: not a readable PDF ({})",
-            path.display(),
-            match e {
-                PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::FormatError) => {
-                    "the file is not a PDF or is damaged".to_string()
-                }
-                e => format!("{e:?}"),
-            }
-        ),
-    };
-    let raw = tags::RawDoc::open(doc.bindings(), &path.to_string_lossy());
+    let doc = engine::open(&pdfium, path, password)?;
+    let raw = tags::RawDoc::open_with_password(doc.bindings(), &path.to_string_lossy(), password);
     let pages = layout::analyze_document(&doc, raw.as_ref());
     let outline = convert::outline(&doc);
     let (scans, _) = convert::scan_notes(&doc, raw.as_ref(), &pages, None, None);

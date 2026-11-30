@@ -15,7 +15,8 @@ fn run(pdf: &Path, args: &[&str]) -> Option<String> {
         .output()
         .expect("failed to run pdfsift");
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
-    if !out.status.success() {
+    // Exit 4: no text in the whole selection (decision 0007), the output is written.
+    if !out.status.success() && out.status.code() != Some(4) {
         if stderr.contains("PDFium library not found") {
             eprintln!("SKIPPED: PDFium not found (set PDFSIFT_PDFIUM to run this test)");
             return None;
