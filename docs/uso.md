@@ -68,20 +68,23 @@ Proposta:
 
 ## Avisos e erros
 
-- **Avisos** vão para stderr, uma linha cada, em formato legível e acionável:
-  `warning: pages 3-5 have no text layer (scanned?). Rendered to x_assets/p003-page.png …; run OCR if text is needed.`
+- **Avisos** vão para stderr, uma linha cada, começando com `warning:` e terminando com a ação. Páginas e imagens com o mesmo problema viram um aviso só, com intervalos:
+  `warning: pages 3-5 have no text layer (scanned?): saved to x_assets/p003-page.png … x_assets/p005-page.png; run OCR if their text is needed`
+- **Erros** são uma linha `error: …` que diz o que fazer: `error: x.pdf is encrypted; rerun with --password <password>`, `error: x.pdf is not a PDF (it starts with "<html>"); pass a PDF file`, `error: --pages asks for page 12, but x.pdf has 10 pages; choose pages within 1-10`.
+- `-q` suprime os avisos, nunca os erros.
 - Com `--json`, os avisos também aparecem na estrutura de saída.
-- As mensagens de erro dizem **o que fazer**, não só o que falhou.
 
 ### Códigos de saída
 
+[Decisão 0007](decisoes/0007-codigos-de-saida.md) (proposta):
+
 | Código | Significado |
 |---|---|
-| 0 | Sucesso (pode ter avisos) |
-| 1 | Erro geral (arquivo não encontrado, PDF corrompido) |
-| 2 | Uso inválido (argumentos) |
-| 3 | PDF criptografado: precisa de `--password` |
-| 4 | Nenhum texto extraível no documento inteiro (só imagens) **(?)** |
+| 0 | Sucesso (pode ter avisos); pipe fechado também |
+| 1 | Erro: arquivo não encontrado ou ilegível, não é PDF, PDF estragado sem reparo, PDFium ausente |
+| 2 | Uso inválido: argumentos, `--pages` mal formado ou além da última página |
+| 3 | PDF criptografado: falta `--password`, senha errada ou criptografia não suportada |
+| 4 | Nenhum texto extraível na seleção inteira (scans, páginas em branco); o Markdown é escrito mesmo assim |
 
 ## `--help` pensado para LLMs
 
