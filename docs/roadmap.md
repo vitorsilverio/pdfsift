@@ -55,14 +55,14 @@ Microtarefas (agentes em paralelo):
 - [x] **0.1.1-a** (`agent/nota-sobrescrito`): chamada de nota sobrescrita como dígitos sobrescritos Unicode (`frase.¹`) e início da nota separado (`¹ Notas…`); validação no corpus inteiro
 - [x] **0.1.1-b** (coordenador): versão 0.1.1 no `Cargo.toml`/`pyproject.toml`, `CHANGELOG.md`, release por trusted publishing, conferir os canais, apagar os tokens antigos
 
-### 0.2.0: imagens
-- [ ] Extração nativa (JPEG sem recodificar, resto em PNG), deduplicação, filtro de decorativas
-- [ ] Caminhos e diretórios conforme a [decisão 0004](decisoes/0004-imagens-caminhos.md) (`--assets`, `--no-images`)
-- [ ] Legendas como texto alternativo (depois a tag `/Alt`)
-- [ ] Detecção de páginas escaneadas, renderização da página e aviso
-- [ ] Uso da camada OCR invisível quando existir
-- [ ] Texto de figura: hoje é um comentário; decidir com as imagens (questão 6b)
-- [ ] Corpus: documento com imagens (raster, vetorial, decorativa, escaneada)
+### 0.2.0: imagens (publicada em 2026-11-30)
+- [x] Extração nativa (JPEG sem recodificar, resto em PNG), deduplicação, filtro de decorativas
+- [x] Caminhos e diretórios conforme a [decisão 0004](decisoes/0004-imagens-caminhos.md) (`--assets`, `--no-images`)
+- [x] Legendas como texto alternativo (depois a tag `/Alt`)
+- [x] Detecção de páginas escaneadas, renderização da página e aviso
+- [x] Uso da camada OCR invisível quando existir
+- [x] Texto de figura: hoje é um comentário; decidir com as imagens (questão 6b)
+- [x] Corpus: documento com imagens (raster, vetorial, decorativa, escaneada)
 
 Microtarefas, 1ª leva (agentes em paralelo):
 - [x] **0.2.0-a** (`agent/corpus-imagens`, achado 014): documento `images` no corpus (raster JPEG e PNG, com transparência, figura vetorial, imagem decorativa, imagem repetida, página escaneada) nos 5 produtores
@@ -75,9 +75,11 @@ Microtarefas, 1ª leva (agentes em paralelo):
 Microtarefas, 2ª leva (agentes em paralelo):
 - [x] **0.2.0-f** (`agent/legendas`, achado 018): legenda geométrica como alt (abaixo/ao lado, prefixo `Fig.`/`Figura`/`Figure`, achado 015), depois `/Alt`; a legenda que virou alt não se repete como parágrafo; alt igual à legenda não duplica
 - [x] **0.2.0-g** (`agent/decorativas`, achado 019): filtro de decorativas medido no documento `images` (ornamento repetido 5×, ícones) e nos terceiros: `/Artifact`, tamanho exibido, aspecto, repetição na mesma posição; ícones em tabela continuam conteúdo
-- [ ] **0.2.0-h** (`agent/figuras-render`, achado 020): form de figura com várias imagens ou texto (mapa USGS) e figuras vetoriais (ICASSP, Word, gráficos do Chrome/LibreOffice/Typst) renderizados como **uma** imagem; os rótulos internos deixam de virar parágrafos
+- [x] **0.2.0-h** (`agent/figuras-render`, achado 020): form de figura com várias imagens ou texto (mapa USGS) e figuras vetoriais (ICASSP, Word, gráficos do Chrome/LibreOffice/Typst) renderizados como **uma** imagem; os rótulos internos deixam de virar parágrafos
 - [x] **0.2.0-i** (`agent/alfa-scan-jpeg`): aplicar a SMask quando a máscara não é toda opaca (questão 9k); scan de uma imagem só copia o JPEG original em vez de renderizar
-- [ ] **0.2.0-z** (coordenador): README (`--assets`, `--no-images`, diretório das imagens, páginas escaneadas), CHANGELOG, release
+- [x] **0.2.0-z** (coordenador): README (`--assets`, `--no-images`, diretório das imagens, páginas escaneadas), CHANGELOG, release
+
+Depois da 0.2.0 (achados 019 e 020): ícones inline na célula da tabela ou na frase; renderizar só os objetos da figura (sem texto vizinho); medir gráficos reais (matplotlib, Excel), tabelas zebradas e caixas de destaque; figuras vetoriais sem rótulo; legenda de tabela (`Tabela N`, acima) com `src/captions.rs`; páginas giradas (`/Rotate`).
 
 ### 0.3.0: interface para agentes
 - [ ] `info` (metadados, páginas, se tem texto, se tem tags) e `toc` (sumário com páginas), para o agente ler só o que precisa com `--pages`

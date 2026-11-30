@@ -1,10 +1,10 @@
 # pdfsift
 
-> CLI that converts a PDF into structured Markdown for LLM agents: headings, paragraphs, lists and tables in reading order, without running headers/footers or line-end hyphens. Heuristics only (no AI model, no OCR, no network). Alpha (0.1.0): simple tables become GFM tables, merged or uncertain ones a laid-out code block; images are not exported.
+> CLI that converts a PDF into structured Markdown for LLM agents: headings, paragraphs, lists and tables in reading order, without running headers/footers or line-end hyphens. Heuristics only (no AI model, no OCR, no network). Alpha (0.2.0): simple tables become GFM tables, merged or uncertain ones a laid-out code block; images are exported as files referenced by absolute path (`![caption](/tmp/pdfsift/…/p001-01.png)`), vector figures rendered as one PNG, scanned pages saved as images with a warning.
 
 ## Use
 
-- `pdfsift file.pdf` prints Markdown on stdout; `-o out.md` writes a file; `--pages 2-4` (or `3`, `1,5-7`) converts a slice; `--no-page-markers` drops the `<!-- page: N -->` comments; `-q` silences warnings (stderr).
+- `pdfsift file.pdf` prints Markdown on stdout; `-o out.md` writes a file; `--pages 2-4` (or `3`, `1,5-7`) converts a slice; `--no-page-markers` drops the `<!-- page: N -->` comments; `-q` silences warnings (stderr); `--assets DIR` chooses the image directory; `--no-images` writes no files.
 - Exit codes: 0 success (maybe with warnings), 1 error, 2 invalid usage. Output is deterministic.
 - Without installing: `npx @vitorsilverio/pdfsift file.pdf` or `uvx pdfsift file.pdf`.
 - Install: `uv tool install pdfsift`, `pipx install pdfsift`, `npm install -g @vitorsilverio/pdfsift`, `brew install vitorsilverio/tap/pdfsift`, or the archives on GitHub Releases (PDFium included). `cargo install pdfsift` needs PDFium separately (see README).

@@ -10,7 +10,7 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 5. **Figuras vetoriais:** renderizar a região como PNG ou só emitir um marcador?
 6. ~~Notas de rodapé~~: [decisão 0005](decisoes/0005-notas-de-rodape.md) (proposta).
 
-6b. **Texto de figura:** emitir como comentário `<!-- figure text: … -->` (hoje) ou omitir? (Achado 011.)
+6b. ~~Texto de figura~~: resolvida na 0.2.0-h (achado 020): a figura vira um PNG e os rótulos saem do texto; sem imagem (`--no-images`), um comentário `<!-- figure text -->`.
 
 ## Comportamento
 7. **Código de saída 4** (nenhum texto no documento): é erro ou sucesso com aviso? Um agente se beneficia de saber disso sem precisar ler o stderr.

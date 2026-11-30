@@ -2,7 +2,7 @@
 
 **PDF → structured Markdown, built for LLM agents.** Headings, paragraphs, lists and tables in reading order, with running headers, footers and line-end hyphens removed. Plain heuristics over what the PDF already contains: no AI model, no OCR, no network.
 
-> **Status: alpha ([0.1.0](https://github.com/vitorsilverio/pdfsift/releases/tag/v0.1.0), 2026-11-29).** Text, headings, lists and simple tables work well on the test corpus. Images are not exported yet (see [Limitations](#limitations)).
+> **Status: alpha (0.2.0).** Text, headings, lists, simple tables and images work well on the test corpus (see [Limitations](#limitations) and the [changelog](CHANGELOG.md)).
 
 ```console
 $ pdfsift chrome.pdf          # two-column test document (in Portuguese)
@@ -48,8 +48,11 @@ pdfsift file.pdf                  # Markdown on stdout
 pdfsift file.pdf -o file.md       # to a file
 pdfsift file.pdf --pages 10-12    # a slice ("3", "2-4", "1,5-7"), to fit a context window
 pdfsift file.pdf --no-page-markers
+pdfsift file.pdf --assets figs/   # where images go
+pdfsift file.pdf --no-images      # text only, images as [image: caption]
 ```
 
+- **Images** are written as files and referenced as `![caption](path)`: on stdout they go to `<tmp>/pdfsift/<name>-<hash>/` with absolute paths (the header comment names the directory), with `-o out.md` to `out_assets/` with relative paths. Open the path to look at an image.
 - `<!-- page: N -->` marks where each page starts, so an agent can cite pages. A header comment names the source file and the pages converted.
 - Warnings (for example, a page without a text layer) go to stderr; `-q` silences them.
 - Exit codes: 0 success (maybe with warnings), 1 error, 2 invalid usage.
@@ -62,6 +65,9 @@ pdfsift file.pdf --no-page-markers
 - **Page furniture**: running headers, footers and page numbers are dropped.
 - **Headings**: from the PDF outline, the structure tags, or the typography (size and weight), with the right level.
 - **Lists**: bullets, numbers and letters, nested.
+- **Images**: JPEGs are copied unchanged, other images become PNG (with transparency when there is any); each distinct image is written once; ornaments, rules and repeated decorations are dropped; the figure caption becomes the alt text instead of a separate paragraph.
+- **Figures**: a chart or diagram drawn with vector graphics (or made of several images and labels) is rendered as one PNG, so its scattered labels do not end up as stray paragraphs.
+- **Scanned pages**: a page that is only a picture of text is detected and saved as an image (the original JPEG when possible), with a warning to run OCR; a page with an invisible OCR layer keeps its text, marked as coming from OCR.
 - **Tables**: a table whose grid is certain becomes a GFM pipe table, with column alignment; merged cells or an uncertain grid give a fenced code block with the text laid out by position, so nothing is invented. On the test corpus (five producers): every cell right in the simple tables, except one table split across a page break, and no prose mistaken for a table.
 
 ## Compared with `pdftotext`
@@ -87,7 +93,8 @@ Methodology and per-document results (in Portuguese): [text](docs/achados/011-pr
 ## Limitations
 
 - **Tables** with merged cells come out as a laid-out code block, not a grid; a table split across pages comes out in two parts.
-- **Images** are not exported yet, and there is no OCR: scanned pages without a text layer are reported on stderr.
+- No OCR: scanned pages are saved as images and reported on stderr. Rotated pages are not handled yet.
+- A vector figure without any text label is not rendered; a rendered figure's rectangle can include nearby body text.
 - No emphasis, links or footnote handling yet; footnotes appear as paragraphs at the end of the page.
 - Encrypted PDFs are not supported.
 - The output format may still change before 1.0.
