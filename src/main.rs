@@ -32,64 +32,81 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::Result;
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{ArgAction, Parser, Subcommand, ValueEnum};
 
 use engine::PdfError;
 
-/// PDF to structured Markdown for LLM agents.
-///
-/// Examples:
-///   pdfsift paper.pdf > paper.md
-///   pdfsift report.pdf -o report.md
-///   pdfsift book.pdf --pages 10-12 | head -50
-///   pdfsift book.pdf --no-page-markers
-///   pdfsift paper.pdf -o paper.md --assets figures/
-///   pdfsift paper.pdf --json > paper.json
-///   pdfsift toc book.pdf        (sections with page ranges for --pages)
-///
-/// Running headers, footers and page numbers are removed, columns are read in order,
-/// line-end hyphens are undone, and headings come from the outline, the tags or the
-/// typography. `<!-- page: N -->` comments mark page starts. Warnings go to stderr.
-/// Exit codes: 0 success (maybe with warnings), 1 error (missing, not a PDF, damaged),
-/// 2 invalid usage, 3 encrypted (use --password), 4 no extractable text in the selected
-/// pages (scans: the Markdown is still written; run OCR).
-/// Every error and warning is one stderr line that says what to do.
+/// First lines of `pdfsift --help`: what it is, then the workflow as examples. `--help` is
+/// the main documentation for an agent (docs/adocao.md), so it stays short and complete.
+const ABOUT: &str = "\
+PDF to structured Markdown for LLM agents. Heuristics only: no AI model, no network.
+
+Examples:
+  pdfsift doc.pdf                  whole PDF as Markdown on stdout
+  pdfsift info doc.pdf             run first: pages, scans, size in tokens, what to run next
+  pdfsift toc doc.pdf              sections with page ranges, e.g. \"- 3 Methods (pp. 4-7)\"
+  pdfsift doc.pdf --pages 4-7      only those pages (PDF page order from 1, not printed numbers)
+  pdfsift doc.pdf -o doc.md        write doc.md; images go to doc_assets/ (relative links)
+  pdfsift doc.pdf --json           the same content as JSON items, each with its page
+  pdfsift mcp                      MCP server on stdio: claude mcp add pdfsift -- pdfsift mcp";
+
+/// Last lines of `pdfsift --help`: how to read the output, and the exit codes (decision 0007).
+const AFTER_HELP: &str = "\
+Output: Markdown in reading order (# headings, lists, | tables |; an uncertain table is a
+fenced block laid out by column). Running headers/footers, page numbers and line-end
+hyphens are removed. Comments the agent can use:
+  <!-- pdfsift: source=doc.pdf pages=1-9/9 images=/tmp/pdfsift/doc-1a2b3c4d/ -->   first line
+  <!-- page: 4 -->                   page 4 starts here (cite it; --pages 4 gets it back)
+  ![Figure 2: caption](/tmp/pdfsift/doc-1a2b3c4d/p004-01.png)   image file written to disk:
+                                     absolute path on stdout, doc_assets/p004-01.png with -o
+  <!-- pdfsift: page 5 has no text layer (scanned); ... -->   then the page as an image,
+                                     ![page 5 (scanned)](/tmp/pdfsift/doc-1a2b3c4d/p005-page.png)
+Warnings and errors go to stderr, one line each, ending with what to do.
+
+Exit codes:
+  0  success (maybe with warnings)
+  1  error: file missing or unreadable, not a PDF, damaged
+  2  invalid arguments, e.g. --pages beyond the last page (the message gives the page count)
+  3  encrypted: rerun with --password <password>
+  4  no text in the selected pages (scans): the Markdown and page images are still written;
+     look at the images or run OCR (e.g. ocrmypdf in.pdf out.pdf)";
+
 #[derive(Parser)]
 #[command(
     version,
-    about,
-    verbatim_doc_comment,
-    args_conflicts_with_subcommands = true
+    about = ABOUT,
+    after_help = AFTER_HELP,
+    bin_name = "pdfsift",
+    args_conflicts_with_subcommands = true,
+    disable_help_flag = true
 )]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
     /// PDF file to convert to Markdown.
     file: Option<PathBuf>,
-    /// Write the output to this file instead of stdout.
-    #[arg(short, long)]
+    /// Write to this file instead of stdout (images in <name>_assets/).
+    #[arg(short, long, value_name = "FILE")]
     output: Option<PathBuf>,
-    /// Pages to convert, 1-based (e.g. "3", "2-4", "1,5-7"). Default: all.
+    /// Pages to convert: "3", "2-4", "1,5-7" (numbers as in toc). Default: all.
     #[arg(long)]
     pages: Option<String>,
-    /// Do not emit the `<!-- page: N -->` comments.
+    /// Omit the `<!-- page: N -->` comments.
     #[arg(long)]
     no_page_markers: bool,
-    /// Directory for the extracted images. Default: `<out>_assets/` next to the `-o`
-    /// file (relative links), or `<tmp>/pdfsift/<name>-<hash>/` on stdout (absolute links).
+    /// Write the images to DIR instead of the default.
     #[arg(long, value_name = "DIR", conflicts_with = "no_images")]
     assets: Option<PathBuf>,
-    /// Do not write image files; only the images' alt text (when tagged) is emitted.
+    /// Write no image files; keep only their alt text.
     #[arg(long)]
     no_images: bool,
     /// Debug: print image counts (found, written, deduplicated, skipped) to stderr.
     #[arg(long, hide = true)]
     image_stats: bool,
-    /// Emit JSON instead of Markdown: metadata, warnings, and the blocks in reading order
-    /// (headings, paragraphs, lists, tables, images, page notes), each with its page.
+    /// JSON instead of Markdown: {source, pages, warnings, items: [{type, page}]}.
     #[arg(long)]
     json: bool,
-    /// Suppress warnings on stderr (errors are still printed).
+    /// No warnings on stderr (errors are still printed).
     #[arg(short, long)]
     quiet: bool,
     /// Password of an encrypted PDF.
@@ -98,6 +115,12 @@ struct Cli {
     /// Debug: force the heading source (validation of each source on the corpus).
     #[arg(long, value_enum, default_value_t = Headings::Auto, hide = true)]
     heading_source: Headings,
+    /// Print help.
+    // Own flag so `--help` is the compact one-line-per-option form, like `-h`; clap's
+    // `--help` puts every description on its own line and doubles the length.
+    // `global` because `disable_help_flag` also removes the subcommands' flag.
+    #[arg(short, long, action = ArgAction::HelpShort, global = true)]
+    help: Option<bool>,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -110,9 +133,7 @@ enum Headings {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Summarise a PDF before converting it: pages, metadata, text layer, scanned pages,
-    /// images, outline and the estimated Markdown size in tokens. Fast: nothing is
-    /// rendered or written.
+    /// Run first: pages, text layer, scans, outline, size in tokens, next command.
     Info {
         /// PDF file to inspect.
         file: PathBuf,
@@ -123,8 +144,7 @@ enum Command {
         #[arg(long, value_name = "PASSWORD")]
         password: Option<String>,
     },
-    /// Print the table of contents (outline, else detected headings) with the page
-    /// range of each section, for `pdfsift <file.pdf> --pages <range>`.
+    /// Table of contents with the page range of each section, for `--pages`.
     Toc {
         /// PDF file to read.
         file: PathBuf,
@@ -135,7 +155,7 @@ enum Command {
         #[arg(long, value_name = "PASSWORD")]
         password: Option<String>,
     },
-    /// Debug: print what the PDF engine sees (text objects, fonts, images, paths, links, tags).
+    /// Debug: what the PDF engine sees (text objects, fonts, images, paths, tags).
     Dump {
         /// PDF file to inspect.
         file: PathBuf,
@@ -163,7 +183,7 @@ enum Command {
         #[arg(long)]
         images: bool,
     },
-    /// Debug: print the layout blocks (characters grouped into words, lines and blocks).
+    /// Debug: the layout blocks (characters grouped into words, lines, blocks).
     Blocks {
         /// PDF file to inspect.
         file: PathBuf,
@@ -177,10 +197,7 @@ enum Command {
         #[arg(long)]
         chars: bool,
     },
-    /// Run as an MCP server on stdio (tools: pdf_info, pdf_toc, pdf_to_markdown).
-    ///
-    /// For MCP clients, e.g. `claude mcp add pdfsift -- pdfsift mcp`. Speaks
-    /// newline-delimited JSON-RPC on stdin/stdout; logs go to stderr.
+    /// MCP server on stdio (tools pdf_info, pdf_toc, pdf_to_markdown); logs go to stderr.
     Mcp,
 }
 
