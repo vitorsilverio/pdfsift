@@ -120,7 +120,7 @@ impl RawDoc<'_> {
                 } else {
                     None
                 };
-                walk.visit(obj, vec![i as usize], -1, 0);
+                walk.visit(obj, vec![i as usize], -1, false, 0);
             }
         }
         walk.out
@@ -459,6 +459,9 @@ pub struct ImageInfo {
     /// For an image inside a top-level form XObject: that form's content bounds (PDF
     /// user space, left, bottom, right, top), children without area ignored.
     pub form_bounds: Option<[f32; 4]>,
+    /// The object or an enclosing form is inside `/Artifact` marked content (achado
+    /// 019: decorative by declaration, ISO 32000-1 § 14.8.2.2).
+    pub artifact: bool,
 }
 
 fn bitmap_format(f: c_int) -> &'static str {
@@ -532,6 +535,7 @@ impl ImageWalk<'_> {
         obj: FPDF_PAGEOBJECT,
         path: Vec<usize>,
         outer_mcid: i32,
+        outer_artifact: bool,
         depth: usize,
     ) {
         if obj.is_null() {
@@ -541,13 +545,14 @@ impl ImageWalk<'_> {
         unsafe {
             let own = b.FPDFPageObj_GetMarkedContentID(obj);
             let mcid = if own >= 0 { own } else { outer_mcid };
+            let artifact = outer_artifact || has_artifact_mark(b, obj);
             if is_form(b, obj) {
                 if depth < MAX_DEPTH {
                     for j in 0..b.FPDFFormObj_CountObjects(obj).max(0) {
                         let child = b.FPDFFormObj_GetObject(obj, j as c_ulong);
                         let mut p = path.clone();
                         p.push(j as usize);
-                        self.visit(child, p, mcid, depth + 1);
+                        self.visit(child, p, mcid, artifact, depth + 1);
                     }
                 }
                 return;
@@ -555,7 +560,8 @@ impl ImageWalk<'_> {
             if b.FPDFPageObj_GetType(obj) != PAGEOBJ_IMAGE {
                 return;
             }
-            let info = self.image(obj, path, mcid);
+            let mut info = self.image(obj, path, mcid);
+            info.artifact = artifact;
             self.out.push(info);
         }
     }
@@ -659,8 +665,21 @@ impl ImageWalk<'_> {
                 bitmap,
                 rendered,
                 form_bounds,
+                artifact: false,
             }
         }
+    }
+}
+
+/// Whether one of the object's marks is `/Artifact` (bare `BMC` or with properties).
+unsafe fn has_artifact_mark(b: &dyn PdfiumLibraryBindings, obj: FPDF_PAGEOBJECT) -> bool {
+    unsafe {
+        (0..b.FPDFPageObj_CountMarks(obj).max(0)).any(|i| {
+            let m = b.FPDFPageObj_GetMark(obj, i as c_ulong);
+            !m.is_null()
+                && utf16_out(|buf, len, out| b.FPDFPageObjMark_GetName(m, buf, len, out))
+                    .is_some_and(|n| n == "Artifact")
+        })
     }
 }
 

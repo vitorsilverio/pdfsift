@@ -53,7 +53,10 @@ fn image_lines(md: &str) -> Vec<(String, String)> {
         .filter_map(|l| {
             let rest = l.strip_prefix("![")?;
             let (alt, dest) = rest.split_once("](")?;
-            Some((alt.to_string(), dest.strip_suffix(')')?.to_string()))
+            let dest = dest.strip_suffix(')')?;
+            // `![caption](dest "description")` (achado 018).
+            let dest = dest.split_once(" \"").map_or(dest, |(d, _)| d);
+            Some((alt.to_string(), dest.to_string()))
         })
         .collect()
 }
@@ -151,15 +154,86 @@ fn corpus_images_are_written_and_the_text_is_unchanged() {
     }
 }
 
+/// The `images` corpus document (achados 014 and 019): the ornament drawn 5 times on 3
+/// pages is dropped everywhere; the photo, the PNG with alpha, the inline icon and the
+/// 4 table icons (✓/✗ are content) are kept. Same with `--pages`: repetition is judged
+/// over the whole document.
 #[test]
-fn alt_text_comes_from_tags_and_is_said_once_per_figure() {
+fn decorative_images_are_dropped_and_content_icons_kept() {
+    for producer in [
+        "pandoc-lualatex",
+        "pandoc-typst",
+        "libreoffice",
+        "libreoffice-tagged",
+        "chrome",
+    ] {
+        let rel = format!("generated/images/out/{producer}.pdf");
+        let pdf = corpus(&rel);
+        let Some((md, dir, err)) = to_file(&pdf, &format!("decorative-{producer}"), &[]) else {
+            return;
+        };
+        assert!(err.contains("found=12 placed=7 "), "{rel}: {err}");
+        assert!(
+            err.contains("decorative=5 (artifact=0 tiny=0 rule=0 repeated=5)"),
+            "{rel}: {err}"
+        );
+        // Without the scanned page's rendering (achado 017).
+        let imgs: Vec<_> = image_lines(&md)
+            .into_iter()
+            .filter(|(_, d)| !d.ends_with("-page.png"))
+            .collect();
+        assert_eq!(imgs.len(), 7, "{rel}\n{md}");
+        // No written file is the 360 × 24 ornament.
+        for (_, dest) in &imgs {
+            let bytes = std::fs::read(dir.join(dest)).expect("image file");
+            if dest.ends_with(".png") {
+                assert_ne!(png_size(&bytes), (360, 24), "{rel}: {dest}");
+            }
+        }
+        let icons = imgs
+            .iter()
+            .filter(|(_, d)| d.ends_with(".png"))
+            .filter(|(_, d)| png_size(&std::fs::read(dir.join(d)).unwrap()) == (32, 32))
+            .count();
+        assert_eq!(
+            icons, 5,
+            "{rel}: inline icon + 4 table icons
+{md}"
+        );
+        if producer == "chrome" || producer == "pandoc-typst" {
+            let alts: Vec<&str> = imgs.iter().map(|(a, _)| a.as_str()).collect();
+            assert!(
+                alts.contains(&"não") && alts.contains(&"sim"),
+                "{rel}: {alts:?}"
+            );
+        }
+        // Page 2 alone still drops the ornament drawn there.
+        let Some((md2, _, err2)) = to_file(
+            &pdf,
+            &format!("decorative-{producer}-p2"),
+            &["--pages", "2"],
+        ) else {
+            return;
+        };
+        assert!(err2.contains("repeated="), "{err2}");
+        assert!(
+            !err2.contains("repeated=0"),
+            "{rel} --pages 2: {err2}
+{md2}"
+        );
+    }
+}
+
+#[test]
+fn alt_text_comes_from_the_caption_and_is_said_once_per_figure() {
     let Some((md, ..)) = to_file(&corpus("generated/kitchen-sink/out/chrome.pdf"), "alt", &[])
     else {
         return;
     };
     assert_eq!(image_lines(&md)[0].0, "Gráfico de barras de exemplo");
     // USGS: the map is one form with 4 images and a text legend, rendered as one
-    // picture (achado 020) that carries the Figure's /Alt; the legend is not repeated.
+    // picture (achado 020); its caption (beside it, achado 018) is the alt, given once,
+    // and the legend is not repeated.
     let Some((md, ..)) = to_file(&corpus("third-party/usgs/fs20243057.pdf"), "usgs", &[]) else {
         return;
     };
@@ -168,13 +242,14 @@ fn alt_text_comes_from_tags_and_is_said_once_per_figure() {
         .filter(|l| l.starts_with("![") && l.contains("out_assets/p001-"))
         .collect();
     assert_eq!(map.len(), 1, "{md}");
-    assert!(map[0].starts_with("![Map showing"), "{}", map[0]);
+    assert!(map[0].starts_with("![Figure 1. The 2024"), "{}", map[0]);
     assert!(!md.contains("EXPLANATION"), "{md}");
-    // --no-images keeps the alt text only.
+    // --no-images keeps the alt text only (the caption, not repeated as a paragraph).
     let Some((plain, _)) = run(&corpus("third-party/usgs/fs20243057.pdf"), &["--no-images"]) else {
         return;
     };
-    assert!(plain.contains("\\[image: Map showing the 2024"), "{plain}");
+    assert!(plain.contains("\\[image: Figure 1. The 2024"), "{plain}");
+    assert!(!plain.contains("\nFigure 1.\n"), "{plain}");
     assert!(!plain.contains("]("));
 }
 
@@ -323,7 +398,7 @@ fn repeated_images_are_written_once_and_tiny_ones_skipped() {
         "{md}"
     );
     assert!(
-        err.contains("found=5 placed=4 written=2 reused=2 skipped_small=1"),
+        err.contains("found=5 placed=4 written=2 reused=2 decorative=1 (artifact=0 tiny=1"),
         "{err}"
     );
     let mut files: Vec<String> = std::fs::read_dir(dir.join("out_assets"))

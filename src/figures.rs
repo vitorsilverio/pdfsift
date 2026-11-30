@@ -127,9 +127,10 @@ pub enum Source {
 pub struct Region {
     /// Region of the page to render, top-origin, padded.
     pub rect: Rect,
-    /// `/Alt` of the `Figure` element, never invented. Hook for the caption stage
-    /// (0.2.0-f, `src/captions.rs`): the caption matched below the region replaces it,
-    /// exactly as for image objects ([`crate::markdown::Image::alt`]).
+    /// `/Alt` of the `Figure` element, never invented. The figure reaches the Markdown
+    /// as a [`crate::markdown::Image`] with this rect, so `captions::find` (achado 018)
+    /// gives it its caption as alt exactly as for image objects; the `/Alt` then stays
+    /// only as the description when it says more.
     pub alt: Option<String>,
     pub source: Source,
     /// Top-level objects drawn in the figure (image objects among them are not exported

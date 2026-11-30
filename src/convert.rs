@@ -10,6 +10,7 @@ use anyhow::{Context, Result};
 use pdfium_render::prelude::*;
 
 use crate::assets::{Assets, Target};
+use crate::decorative::{self, Reason};
 use crate::images::{self, Stats};
 
 use crate::markdown::{self, HeadingSource, OutlineEntry, ScanNote};
@@ -155,13 +156,18 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
     if opts.image_stats {
         let s = &report.stats;
         eprintln!(
-            "images: found={} placed={} written={} reused={} skipped_small={} failed={} \
-             capped={} jpeg={} png={} figures={} merged={} labels={}",
+            "images: found={} placed={} written={} reused={} decorative={} (artifact={} \
+             tiny={} rule={} repeated={}) failed={} capped={} jpeg={} png={} figures={} \
+             merged={} labels={}",
             s.found,
             report.placed,
             assets.as_ref().map_or(0, Assets::written),
             report.reused,
-            s.skipped_small,
+            report.decorative.values().sum::<usize>(),
+            report.decorative.get(&Reason::Artifact).unwrap_or(&0),
+            report.decorative.get(&Reason::Tiny).unwrap_or(&0),
+            report.decorative.get(&Reason::Rule).unwrap_or(&0),
+            report.decorative.get(&Reason::Repeated).unwrap_or(&0),
             s.failed,
             s.capped,
             report.jpeg,
@@ -212,6 +218,8 @@ struct ImageReport {
     placed: usize,
     /// References to data already written (same [`images::Key`]).
     reused: usize,
+    /// Images of the selected pages left out as decorative, per reason (achado 019).
+    decorative: BTreeMap<Reason, usize>,
     jpeg: usize,
     png: usize,
     /// Figures rendered as one picture (achado 020), image objects merged into them,
@@ -231,7 +239,9 @@ enum Entry<'a> {
 /// Finds, writes and names the images of the selected pages (achado 016). Names follow
 /// the reading order of the page (`p003-01` is the first image read on page 3); the same
 /// data drawn again (achado 015, rule 4) refers to the file already written. Scanned
-/// pages are skipped: the page itself is rendered (achado 017).
+/// pages are skipped: the page itself is rendered (achado 017). Decorative images
+/// (achado 019) are left out; repetition is judged over the whole document, whatever
+/// `--pages` selects, so the decision does not depend on the selection.
 fn collect_images(
     doc: &PdfDocument,
     raw: Option<&tags::RawDoc>,
@@ -251,16 +261,65 @@ fn collect_images(
     let Some(raw) = raw else {
         return (out, labels, report);
     };
+    // Pass 1: the candidates of every page (no decoding), for the decorative filter.
+    let mut per_page: Vec<Vec<images::Candidate>> = Vec::with_capacity(pages.len());
+    let mut texts: Vec<decorative::PageText> = Vec::with_capacity(pages.len());
+    for (i, lp) in pages.iter().enumerate() {
+        let scanned = matches!(
+            scans.get(&lp.number),
+            Some(ScanNote::Scanned { .. } | ScanNote::OcrLayer)
+        );
+        texts.push(decorative::page_text(lp, !scanned));
+        let rp = PdfPageIndex::try_from(i).ok().and_then(|i| raw.page(i));
+        let found = match rp {
+            Some(rp) if !scanned => {
+                let mut scratch = Stats::default();
+                let stats = if selected.is_none_or(|s| s.contains(&lp.number)) {
+                    &mut report.stats
+                } else {
+                    &mut scratch
+                };
+                images::candidates(raw, &rp, (lp.width, lp.height), stats)
+            }
+            _ => Vec::new(),
+        };
+        per_page.push(found);
+    }
+    let occs: Vec<decorative::Occurrence> = per_page
+        .iter()
+        .enumerate()
+        .flat_map(|(p, found)| {
+            found.iter().map(move |c| decorative::Occurrence {
+                page: p,
+                rect: c.rect,
+                key: c.key,
+                pixels: (c.key.2, c.key.3),
+                artifact: c.artifact,
+                alt: c.alt.is_some(),
+            })
+        })
+        .collect();
+    let mut verdicts = decorative::classify(&occs, &texts, markdown::body_size(pages)).into_iter();
+
+    // Pass 2: place, encode and name the rest, on the selected pages.
     let mut budget = images::MAX_IMAGES;
     let mut written: BTreeMap<images::Key, String> = BTreeMap::new();
-    for (i, lp) in pages.iter().enumerate() {
+    for (i, (lp, all)) in pages.iter().zip(per_page).enumerate() {
         let number = lp.number;
-        if selected.is_some_and(|s| !s.contains(&number))
-            || matches!(
-                scans.get(&number),
-                Some(ScanNote::Scanned { .. } | ScanNote::OcrLayer)
-            )
-        {
+        let wanted = selected.is_none_or(|s| s.contains(&number));
+        let mut found = Vec::new();
+        for c in all {
+            match verdicts.next().flatten() {
+                Some(reason) if wanted => *report.decorative.entry(reason).or_default() += 1,
+                Some(_) => {}
+                None => found.push(c),
+            }
+        }
+        let scanned = matches!(
+            scans.get(&number),
+            Some(ScanNote::Scanned { .. } | ScanNote::OcrLayer)
+        );
+        if !wanted || scanned {
             continue;
         }
         let Some(rp) = PdfPageIndex::try_from(i).ok().and_then(|i| raw.page(i)) else {
@@ -278,7 +337,6 @@ fn collect_images(
             ),
             None => Vec::new(),
         };
-        let mut found = images::candidates(raw, &rp, (lp.width, lp.height), &mut report.stats);
         let before = found.len();
         found.retain(|c| {
             let top = c.path.first().copied().unwrap_or(usize::MAX);
@@ -322,8 +380,6 @@ fn collect_images(
                 Entry::Image(c) => c,
                 Entry::Figure(r) => {
                     prev = None;
-                    // --no-images: the figure is reported by its alt, labels kept as a
-                    // comment. Written: labels dropped. Failed: labels kept, no image.
                     // No picture (`--no-images`, the cap, a failed render): the
                     // placeholder and the labels as one comment (markdown).
                     let dest = match (assets.as_deref_mut(), &page) {
