@@ -19,6 +19,7 @@ mod dump;
 mod engine;
 mod figures;
 mod images;
+mod info;
 mod layout;
 mod markdown;
 mod scanned;
@@ -91,6 +92,16 @@ enum Headings {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Summarise a PDF before converting it: pages, metadata, text layer, scanned pages,
+    /// images, outline and the estimated Markdown size in tokens. Fast: nothing is
+    /// rendered or written.
+    Info {
+        /// PDF file to inspect.
+        file: PathBuf,
+        /// Print the same data as a JSON object (one line).
+        #[arg(long)]
+        json: bool,
+    },
     /// Debug: print what the PDF engine sees (text objects, fonts, images, paths, links, tags).
     Dump {
         /// PDF file to inspect.
@@ -157,6 +168,17 @@ fn main() -> Result<()> {
                 },
             };
             convert::run(&file, &opts)
+        }
+        Some(Command::Info { file, json }) => {
+            let info = info::info(&file)?;
+            let text = if json {
+                let mut s = serde_json::to_string(&info)?;
+                s.push('\n');
+                s
+            } else {
+                info.to_text()
+            };
+            convert::write_stdout(text.as_bytes())
         }
         Some(Command::Dump {
             file,
