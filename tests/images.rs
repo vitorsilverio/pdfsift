@@ -172,7 +172,8 @@ fn decorative_images_are_dropped_and_content_icons_kept() {
         let Some((md, dir, err)) = to_file(&pdf, &format!("decorative-{producer}"), &[]) else {
             return;
         };
-        assert!(err.contains("found=12 placed=7 "), "{rel}: {err}");
+        // 7 images and the vector chart rendered as one picture (achado 020).
+        assert!(err.contains("found=12 placed=8 "), "{rel}: {err}");
         assert!(
             err.contains("decorative=5 (artifact=0 tiny=0 rule=0 repeated=5)"),
             "{rel}: {err}"
@@ -182,7 +183,7 @@ fn decorative_images_are_dropped_and_content_icons_kept() {
             .into_iter()
             .filter(|(_, d)| !d.contains("-page."))
             .collect();
-        assert_eq!(imgs.len(), 7, "{rel}\n{md}");
+        assert_eq!(imgs.len(), 8, "{rel}\n{md}");
         // No written file is the 360 × 24 ornament.
         for (_, dest) in &imgs {
             let bytes = std::fs::read(dir.join(dest)).expect("image file");

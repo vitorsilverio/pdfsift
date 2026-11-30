@@ -1521,8 +1521,9 @@ fn continue_paragraph(items: &[Item], b: &Block, new_region: bool) -> bool {
     for it in items.iter().rev() {
         match it {
             // An image between a paragraph and its continuation (top of the next column)
-            // stays after the joined paragraph.
-            Item::PageMarker(_) | Item::Image(..) => {}
+            // stays after the joined paragraph; so do the labels of a figure without a
+            // picture (achado 020), which follow its placeholder.
+            Item::PageMarker(_) | Item::Image(..) | Item::FigureText((_, u32::MAX), _) => {}
             Item::Paragraph {
                 segs,
                 size,
