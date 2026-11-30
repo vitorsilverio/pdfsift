@@ -185,7 +185,7 @@ fn scanned_page_is_rendered_and_reported() {
     );
     assert!(
         run.stderr.contains(
-            "warning: page 2 has no text layer (scanned?): rendered to \
+            "warning: page 2 has no text layer (scanned?): saved to \
              mixed-doc_assets/p002-page.png; run OCR if its text is needed"
         ),
         "{}",
