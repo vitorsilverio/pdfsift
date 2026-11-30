@@ -2710,4 +2710,129 @@ Ano                 Total
         assert!(got[1].contains("1º") || got[1].contains("1 º"), "{got:?}");
         assert!(got[2].contains("(1−γ)"), "{got:?}");
     }
+
+    /// `(text, x, size, gap before in pt)` lines, one slice per page.
+    type X<'a> = (&'a str, f32, f32, f32);
+
+    fn doc_x(pages: &[&[X]]) -> Vec<Page> {
+        let prims = pages
+            .iter()
+            .map(|lines| {
+                let mut chars = Vec::new();
+                let mut base = 50.0;
+                for (t, x, size, gap) in lines.iter() {
+                    base += gap;
+                    chars.extend(line(t, *x, base, *size, R));
+                }
+                PagePrimitives {
+                    width: 600.0,
+                    height: 800.0,
+                    chars,
+                    path_marks: Vec::new(),
+                    rules: Vec::new(),
+                }
+            })
+            .collect();
+        layout_document(prims)
+    }
+
+    const WIDE: &str = "texto do corpo que ocupa a linha inteira da coluna de ponta a ponta";
+
+    #[test]
+    fn indented_blocks_become_quotes() {
+        // Page 2 (page 1 is front matter): body, a two-paragraph quote indented 3 em on
+        // the left and 2.6 em on the right and body after it.
+        let pages = doc_x(&[
+            &[("Primeira página.", 50.0, 10.0, 0.0)],
+            &[
+                (WIDE, 50.0, 10.0, 0.0),
+                (WIDE, 50.0, 10.0, 12.0),
+                (
+                    "citação recuada dos dois lados que ocupa duas linhas",
+                    80.0,
+                    10.0,
+                    20.0,
+                ),
+                (
+                    "e termina antes da margem direita do texto.",
+                    80.0,
+                    10.0,
+                    12.0,
+                ),
+                (
+                    "Segundo parágrafo da mesma citação recuada",
+                    80.0,
+                    10.0,
+                    20.0,
+                ),
+                ("e que também ocupa duas linhas inteiras", 80.0, 10.0, 12.0),
+                (WIDE, 50.0, 10.0, 20.0),
+                ("Fim.", 50.0, 10.0, 12.0),
+            ],
+        ]);
+        let got = body(&md(&pages, &[]));
+        assert_eq!(
+            got[2],
+            "> citação recuada dos dois lados que ocupa duas linhas e termina antes da \
+             margem direita do texto.\n>\n> Segundo parágrafo da mesma citação recuada e \
+             que também ocupa duas linhas inteiras",
+            "{got:?}"
+        );
+        assert!(!got[3].starts_with('>'), "{got:?}");
+        // JSON: one quote node with two paragraphs.
+        let doc = crate::json::document(&pages, &[], &opts(None, true));
+        let quotes: Vec<_> = doc
+            .items
+            .iter()
+            .filter(|n| matches!(n, crate::json::Node::Quote { .. }))
+            .collect();
+        assert_eq!(quotes.len(), 1);
+        if let crate::json::Node::Quote { paragraphs, .. } = quotes[0] {
+            assert_eq!(paragraphs.len(), 2);
+            assert_eq!(paragraphs[0].depth, 1);
+        }
+    }
+
+    #[test]
+    fn a_list_goes_on_after_a_page_break_and_its_notes() {
+        let pages = doc_x(&[
+            &[
+                ("Uma lista:", 50.0, 10.0, 0.0),
+                ("• primeiro item", 60.0, 10.0, 20.0),
+                ("• subitem", 75.0, 10.0, 12.0),
+                ("1 Uma nota de rodapé no pé da página.", 50.0, 8.0, 300.0),
+            ],
+            &[
+                ("• outro subitem", 75.0, 10.0, 0.0),
+                ("• segundo item", 60.0, 10.0, 12.0),
+            ],
+        ]);
+        assert_eq!(
+            md(&pages, &[]),
+            "<!-- pdfsift: source=x.pdf pages=1-2/2 -->\n<!-- page: 1 -->\nUma lista:\n\n\
+             - primeiro item\n  - subitem\n<!-- page: 2 -->\n  - outro subitem\n\
+             - segundo item\n\n1 Uma nota de rodapé no pé da página.\n"
+        );
+    }
+
+    #[test]
+    fn an_item_ends_where_the_paragraph_starts_and_keeps_its_paragraphs() {
+        let pages = doc_x(&[&[
+            ("Lista:", 50.0, 10.0, 0.0),
+            ("1. um item com dois parágrafos", 50.0, 10.0, 20.0),
+            ("o segundo parágrafo do item fica recuado", 60.0, 10.0, 20.0),
+            ("2. item curto", 50.0, 10.0, 20.0),
+            (WIDE, 50.0, 10.0, 12.0),
+            (WIDE, 50.0, 10.0, 12.0),
+        ]]);
+        assert_eq!(
+            body(&md(&pages, &[])),
+            [
+                "Lista:",
+                "1. um item com dois parágrafos",
+                "   o segundo parágrafo do item fica recuado\n2. item curto",
+                &format!("{WIDE} {WIDE}"),
+            ]
+        );
+    }
 }
