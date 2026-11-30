@@ -12,6 +12,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::captions;
 use crate::layout::group::{
     ALIGN_TOL, BASELINE_TOL, LINE_SPLIT_GAP, SCRIPT_MAX_RATIO, SIZE_TOL, WORD_GAP, is_marker,
 };
@@ -175,7 +176,7 @@ fn starts_with_list_marker(b: &Block) -> bool {
 }
 
 /// Dominant size of the body text: the size covering most characters.
-fn body_size(pages: &[Page]) -> f32 {
+pub(crate) fn body_size(pages: &[Page]) -> f32 {
     let mut sizes: Vec<(f32, usize)> = Vec::new();
     for w in pages
         .iter()
@@ -781,11 +782,37 @@ fn superscript_line(line: &mut Line, chars: &[Char]) {
 
 /// Escapes characters that Markdown would read as inline structure.
 fn escape_inline(s: &str) -> String {
+    escape_text(s, false)
+}
+
+/// [`escape_inline`] for an image's alt text: an unmatched `[` or `]` would end (or
+/// break) the `![…]` (achado 018), so those are escaped too; balanced pairs such as
+/// USGS's `[USGS]` are valid inside it and stay.
+fn escape_alt(s: &str) -> String {
+    escape_text(s, true)
+}
+
+fn escape_text(s: &str, alt: bool) -> String {
     let chars: Vec<char> = s.chars().collect();
+    let mut unmatched = vec![false; chars.len()];
+    if alt {
+        let mut open = Vec::new();
+        for (i, &c) in chars.iter().enumerate() {
+            match c {
+                '[' => open.push(i),
+                ']' if open.pop().is_none() => unmatched[i] = true,
+                _ => {}
+            }
+        }
+        for i in open {
+            unmatched[i] = true;
+        }
+    }
     let mut out = String::with_capacity(s.len());
     for (i, &c) in chars.iter().enumerate() {
         let escape = match c {
             '\\' | '*' | '`' => true,
+            '[' | ']' if unmatched[i] => true,
             // A bracket pair is a link only when `]` is followed by `(`, `[` or `:` (our
             // output has no reference definitions), so citations like `[14]` stay
             // unescaped: that saves tokens on every reference of a paper.
@@ -847,8 +874,9 @@ fn comment_safe(s: &str) -> String {
 
 enum Item<'a> {
     PageMarker(usize),
-    /// Destination (None: alt text only) and alt text.
-    Image(Option<String>, String),
+    /// Destination (None: alt text only), alt text (the caption, else the `/Alt`), and
+    /// the `/Alt` when it describes more than the caption (achado 018).
+    Image(Option<String>, String, Option<String>),
     NoText(usize),
     /// Blank page (classified, not a scan).
     Blank(usize),
@@ -1016,12 +1044,63 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         let mut order: Vec<(usize, &Image)> = slots.into_iter().zip(page_images).collect();
         // Stable: same slot keeps the top-to-bottom order.
         order.sort_by_key(|(s, _)| *s);
+        // Tables first: their blocks are replaced by one item (achado 013). Headings,
+        // figure text and code never take part.
+        let tables = table::detect(p, |bi| {
+            let b = &p.blocks[bi];
+            figure_of(b).is_none() && level_of((pi, bi)).is_none() && !b.style.mono
+        });
+        let mut in_table = vec![None; p.blocks.len()];
+        for (ti, t) in tables.iter().enumerate() {
+            for &bi in &t.blocks {
+                if let Some(x) = in_table.get_mut(bi) {
+                    *x = Some(ti);
+                }
+            }
+        }
+        // Captions (achado 018): the caption becomes the image's alt text and is not
+        // emitted again; the `/Alt` stays only when it says more than the caption.
+        let mut is_caption = vec![false; p.blocks.len()];
+        let alts: Vec<(String, Option<String>)> = {
+            let rects: Vec<Rect> = order.iter().map(|(_, i)| i.rect).collect();
+            let tag_alts: Vec<&str> = order.iter().map(|(_, i)| i.alt.as_str()).collect();
+            let eligible = |bi: usize| {
+                let b = &p.blocks[bi];
+                in_table[bi].is_none()
+                    && figure_of(b).is_none()
+                    && level_of((pi, bi)).is_none()
+                    && !b.style.mono
+                    && !starts_with_list_marker(b)
+            };
+            let caps = captions::find(p, &rects, &tag_alts, &eligible);
+            order
+                .iter()
+                .zip(caps)
+                .map(|((_, img), cap)| {
+                    let Some(cap) = cap else {
+                        return (img.alt.clone(), None);
+                    };
+                    let mut segs = Vec::new();
+                    for &bi in &cap.blocks {
+                        is_caption[bi] = true;
+                        segs.extend(p.blocks[bi].lines.iter().map(|l| Seg {
+                            page: p,
+                            words: &l.words,
+                        }));
+                    }
+                    let text = join_lines(&segs, &ev);
+                    let desc = (!captions::redundant(&img.alt, &text)).then(|| img.alt.clone());
+                    (text, desc)
+                })
+                .collect()
+        };
         let mut next_image = 0;
         let mut push_images = |items: &mut Vec<Item<'_>>, upto: usize| {
             while let Some((s, img)) = order.get(next_image)
                 && *s <= upto
             {
-                items.push(Item::Image(img.dest.clone(), img.alt.clone()));
+                let (alt, desc) = alts[next_image].clone();
+                items.push(Item::Image(img.dest.clone(), alt, desc));
                 next_image += 1;
             }
         };
@@ -1062,23 +1141,12 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
             push_images(&mut items, usize::MAX);
             continue;
         }
-        // Tables first: their blocks are replaced by one item (achado 013). Headings,
-        // figure text and code never take part.
-        let tables = table::detect(p, |bi| {
-            let b = &p.blocks[bi];
-            figure_of(b).is_none() && level_of((pi, bi)).is_none() && !b.style.mono
-        });
-        let mut in_table = vec![None; p.blocks.len()];
-        for (ti, t) in tables.iter().enumerate() {
-            for &bi in &t.blocks {
-                if let Some(x) = in_table.get_mut(bi) {
-                    *x = Some(ti);
-                }
-            }
-        }
         let mut emitted = vec![false; tables.len()];
         for (bi, b) in p.blocks.iter().enumerate() {
             push_images(&mut items, bi);
+            if is_caption[bi] {
+                continue;
+            }
             if let Some(ti) = in_table[bi] {
                 if !emitted[ti] {
                     emitted[ti] = true;
@@ -1201,7 +1269,9 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         }
         match it {
             Item::PageMarker(n) => out.push_str(&format!("<!-- page: {n} -->\n")),
-            Item::Image(dest, alt) => out.push_str(&image_text(dest.as_deref(), alt)),
+            Item::Image(dest, alt, desc) => {
+                out.push_str(&image_text(dest.as_deref(), alt, desc.as_deref()))
+            }
             Item::NoText(n) => {
                 out.push_str(&format!("<!-- pdfsift: page {n} has no text layer -->\n"))
             }
@@ -1432,14 +1502,23 @@ fn continue_paragraph(items: &[Item], b: &Block, new_region: bool) -> bool {
     false
 }
 
-/// `![alt](dest)`; without a destination (`--no-images`) only the alt text, as
-/// `\[image: alt\]`, or nothing at all when there is no alt text.
-fn image_text(dest: Option<&str>, alt: &str) -> String {
-    let alt = escape_inline(&alt.split_whitespace().collect::<Vec<_>>().join(" "));
-    match dest {
-        Some(d) => format!("![{alt}]({})\n", crate::assets::md_destination(d)),
-        None if alt.is_empty() => String::new(),
-        None => format!("\\[image: {alt}\\]\n"),
+/// `![alt](dest)`, or `![alt](dest "description")` when the `/Alt` describes more than
+/// the caption that became the alt (achado 018). Without a destination (`--no-images`)
+/// only the text, as `\[image: alt\]` (`\[image: alt — description\]`), or nothing at
+/// all when there is none.
+fn image_text(dest: Option<&str>, alt: &str, desc: Option<&str>) -> String {
+    let collapse = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let alt = escape_alt(&collapse(alt));
+    let desc = desc.map(collapse).filter(|d| !d.is_empty());
+    match (dest, desc) {
+        (Some(d), None) => format!("![{alt}]({})\n", crate::assets::md_destination(d)),
+        (Some(d), Some(t)) => {
+            let t = t.replace('\\', "\\\\").replace('"', "\\\"");
+            format!("![{alt}]({} \"{t}\")\n", crate::assets::md_destination(d))
+        }
+        (None, _) if alt.is_empty() => String::new(),
+        (None, None) => format!("\\[image: {alt}\\]\n"),
+        (None, Some(t)) => format!("\\[image: {alt} — {}\\]\n", escape_alt(&t)),
     }
 }
 
@@ -1737,6 +1816,19 @@ mod tests {
         );
         o.images[0].alt.clear();
         assert_eq!(body(&render(&pages, &[], &o).markdown).len(), 2);
+    }
+
+    #[test]
+    fn image_text_with_caption_and_description() {
+        assert_eq!(
+            image_text(Some("p.png"), "Figura 1: a ]b [c] [d", Some("Um \"x\"\n y")),
+            "![Figura 1: a \\]b [c] \\[d](p.png \"Um \\\"x\\\" y\")\n"
+        );
+        assert_eq!(
+            image_text(None, "Figura 1: a", Some("desc")),
+            "\\[image: Figura 1: a — desc\\]\n"
+        );
+        assert_eq!(image_text(None, "", None), "");
     }
 
     /// The blocks of the output, without the metadata comment and page markers.
