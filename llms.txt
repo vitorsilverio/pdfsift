@@ -5,7 +5,9 @@
 ## Use
 
 - `pdfsift file.pdf` prints Markdown on stdout; `-o out.md` writes a file; `--pages 2-4` (or `3`, `1,5-7`) converts a slice; `--no-page-markers` drops the `<!-- page: N -->` comments; `-q` silences warnings (stderr); `--assets DIR` chooses the image directory; `--no-images` writes no files.
-- Exit codes: 0 success (maybe with warnings), 1 error, 2 invalid usage. Output is deterministic.
+- Workflow for long PDFs: `pdfsift info file.pdf` (pages, scanned pages, size in tokens), `pdfsift toc file.pdf` (sections with page ranges), then `pdfsift file.pdf --pages 4-7`. Pages are the PDF's order from 1, not printed numbers. `--json` gives the same content as items with their page.
+- Exit codes: 0 success (maybe with warnings), 1 error (missing, not a PDF, damaged), 2 invalid usage, 3 encrypted (`--password`), 4 no text in the selected pages (scans; Markdown and page images still written, run OCR). Output is deterministic.
+- MCP server: `pdfsift mcp` (tools `pdf_info`, `pdf_toc`, `pdf_to_markdown`), e.g. `claude mcp add pdfsift -- npx -y @vitorsilverio/pdfsift mcp`.
 - Without installing: `npx @vitorsilverio/pdfsift file.pdf` or `uvx pdfsift file.pdf`.
 - Install: `uv tool install pdfsift`, `pipx install pdfsift`, `npm install -g @vitorsilverio/pdfsift`, `brew install vitorsilverio/tap/pdfsift`, or the archives on GitHub Releases (PDFium included). `cargo install pdfsift` needs PDFium separately (see README).
 - Prebuilt for Linux (x86_64, aarch64; glibc), macOS (x86_64, arm64), Windows (x86_64, arm64).
@@ -13,4 +15,5 @@
 ## Docs
 
 - [README](https://github.com/vitorsilverio/pdfsift/blob/main/README.md): install channels, usage, comparison with pdftotext, limitations
+- [Agent Skill and AGENTS.md snippet](https://github.com/vitorsilverio/pdfsift/tree/main/integrations)
 - [Usage and output format](https://github.com/vitorsilverio/pdfsift/blob/main/docs/uso.md) (Portuguese)
