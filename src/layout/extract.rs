@@ -1,7 +1,7 @@
 //! Extraction: PDFium characters → [`Char`]. The only part of `layout` that touches PDFium
 //! (through `pdfium-render` and, for marked content, the raw handle in [`crate::tags`]).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pdfium_render::prelude::*;
 
@@ -198,6 +198,8 @@ pub struct PageSignals {
     struct_heading: BTreeMap<i32, u8>,
     /// MCID -> number of `BlockQuote` elements above it (achado 025).
     struct_quote: BTreeMap<i32, u8>,
+    /// MCIDs inside a `Note` / `FENote` element.
+    struct_note: BTreeSet<i32>,
     /// Top-level object index of the form XObject each raw char is drawn in (None
     /// outside forms).
     char_form: Vec<Option<u32>>,
@@ -240,12 +242,17 @@ impl PageSignals {
         for e in tree {
             collect_struct_quote(e, 0, &mut struct_quote, 0);
         }
+        let mut struct_note = BTreeSet::new();
+        for e in tree {
+            collect_struct_note(e, false, &mut struct_note, 0);
+        }
         PageSignals {
             char_obj,
             objects,
             struct_actual,
             struct_heading,
             struct_quote,
+            struct_note,
             char_form,
         }
     }
@@ -288,6 +295,7 @@ impl PageSignals {
                 .mcid
                 .and_then(|m| self.struct_quote.get(&m).copied())
                 .unwrap_or(0),
+            struct_note: obj.mcid.is_some_and(|m| self.struct_note.contains(&m)),
             artifact: obj.artifact.clone(),
             hidden_text_before,
             figure: None,
@@ -419,6 +427,20 @@ fn collect_struct_quote(e: &Elem, inherited: u8, out: &mut BTreeMap<i32, u8>, de
     if depth < MAX_DEPTH {
         for c in &e.children {
             collect_struct_quote(c, own, out, depth + 1);
+        }
+    }
+}
+
+/// MCIDs at or below a `Note` / `FENote` element (standard names only, like the
+/// headings). Typst kitchen-sink: `Note` holds the footnote body and its `Lbl`.
+fn collect_struct_note(e: &Elem, inside: bool, out: &mut BTreeSet<i32>, depth: usize) {
+    let inside = inside || matches!(e.kind.as_str(), "Note" | "FENote");
+    if inside {
+        out.extend(e.mcids.iter().copied());
+    }
+    if depth < MAX_DEPTH {
+        for c in &e.children {
+            collect_struct_note(c, inside, out, depth + 1);
         }
     }
 }

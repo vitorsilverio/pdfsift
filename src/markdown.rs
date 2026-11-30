@@ -13,6 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::captions;
+use crate::footnotes::{self, Notes};
 use crate::layout::group::{
     ALIGN_TOL, BASELINE_TOL, LINE_SPLIT_GAP, SCRIPT_MAX_RATIO, SIZE_TOL, WORD_GAP,
 };
@@ -853,7 +854,7 @@ fn escape_text(s: &str, alt: bool) -> String {
             '[' => false,
             ']' => chars
                 .get(i + 1)
-                .is_some_and(|n| matches!(n, '(' | '[' | ':')),
+                .is_some_and(|n| matches!(*n, '(' | '[' | ':' | footnotes::CALL_OPEN)),
             // Only a `<` that could open an HTML tag or an autolink.
             '<' => chars
                 .get(i + 1)
@@ -956,6 +957,13 @@ pub(crate) enum Item<'a> {
     Table(&'a Page, table::Body),
     /// Labels drawn inside one figure (form XObject, achado 012), in reading order.
     FigureText((usize, u32), Vec<String>),
+    /// A footnote or endnote definition (decision 0005, achado 024): label, page and its
+    /// lines (the mark left out).
+    Footnote {
+        label: String,
+        page: usize,
+        segs: Vec<Seg<'a>>,
+    },
 }
 
 /// A paragraph may continue in the next column or page: it does not end a sentence.
@@ -1114,27 +1122,32 @@ pub(crate) struct Built<'a> {
     pub(crate) total: usize,
 }
 
-/// The pages as [`build`] wants them: superscripts marked.
-pub(crate) fn prepare(pages: &[Page]) -> Vec<Page> {
+/// The pages as [`build`] wants them: superscripts marked, then footnote calls and
+/// marks rewritten ([`footnotes::apply`]).
+pub(crate) fn prepare(pages: &[Page]) -> (Vec<Page>, Notes) {
     let mut pages = pages.to_vec();
     pages.iter_mut().for_each(mark_superscripts);
     let mut last = crate::lists::Enumerator::default();
     for p in &mut pages {
         crate::lists::split_glued_enumerators(p, &mut last);
     }
-    pages
+    let body = body_size(&pages);
+    let notes = footnotes::apply(&mut pages, body);
+    (pages, notes)
 }
 
 /// Converts analysed pages into Markdown.
 pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Output {
-    let pages = prepare(pages);
-    let built = build(&pages, outline, opts);
+    let (pages, notes) = prepare(pages);
+    let built = build(&pages, &notes, outline, opts);
     let markdown = markdown_text(&built, opts);
     let headings = built
         .items
         .iter()
         .filter_map(|it| match it {
-            Item::Heading(l, segs, (page, _, _)) => Some((*l, join_lines(segs, &built.ev), *page)),
+            Item::Heading(l, segs, (page, _, _)) => {
+                Some((*l, footnotes::strip(&join_lines(segs, &built.ev)), *page))
+            }
             _ => None,
         })
         .collect();
@@ -1149,7 +1162,12 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
 /// Classifies the blocks of [`prepare`]d pages into [`Item`]s: every structural decision
 /// of the conversion (headings, paragraphs joined across breaks, lists, tables, images
 /// and captions, page notes) is taken here, once, for every output format.
-pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Options) -> Built<'a> {
+pub(crate) fn build<'a>(
+    pages: &'a [Page],
+    notes: &Notes,
+    outline: &[OutlineEntry],
+    opts: &Options,
+) -> Built<'a> {
     let body = body_size(pages);
     let (heads, used) = headings(pages, outline, body, opts.heading_source);
     let level_of = |id: BlockId| heads.iter().find(|(h, _)| *h == id).map(|(_, l)| *l);
@@ -1196,7 +1214,8 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
         // figure text and code never take part.
         let tables = table::detect(p, |bi| {
             let b = &p.blocks[bi];
-            figure_of(b).is_none()
+            !notes.is_def(pi, bi)
+                && figure_of(b).is_none()
                 && !labels.contains(&bi)
                 && level_of((pi, bi)).is_none()
                 && !b.style.mono
@@ -1218,6 +1237,7 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
             let eligible = |bi: usize| {
                 let b = &p.blocks[bi];
                 in_table[bi].is_none()
+                    && !notes.is_def(pi, bi)
                     && figure_of(b).is_none()
                     && !labels.contains(&bi)
                     && level_of((pi, bi)).is_none()
@@ -1331,9 +1351,56 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
             continue;
         }
         let mut emitted = vec![false; tables.len()];
+        // Footnote definitions go after the page's last block (decision 0005).
+        let mut page_notes: Vec<Item> = Vec::new();
         for (bi, b) in p.blocks.iter().enumerate() {
             push_images(&mut items, bi);
             if is_caption[bi] {
+                continue;
+            }
+            if let Some(defs) = notes.defs.get(&(pi, bi)) {
+                for d in defs {
+                    let segs = b
+                        .lines
+                        .get(d.lines.clone())
+                        .unwrap_or(&[])
+                        .iter()
+                        .enumerate()
+                        .map(|(k, l)| Seg {
+                            page: p,
+                            words: if k == 0 {
+                                l.words.get(1..).unwrap_or(&[])
+                            } else {
+                                &l.words
+                            },
+                        })
+                        .chain(d.more.iter().flat_map(|&(mp, mb)| {
+                            let page = &pages[mp];
+                            page.blocks[mb].lines.iter().map(move |l| Seg {
+                                page,
+                                words: &l.words,
+                            })
+                        }))
+                        .collect();
+                    let it = Item::Footnote {
+                        label: d.label.clone(),
+                        page: p.number,
+                        segs,
+                    };
+                    if d.endnote {
+                        items.push(it);
+                    } else {
+                        page_notes.push(it);
+                    }
+                }
+                continue;
+            }
+            // The rest of a note: emitted with it, unless its page is not shown.
+            if notes
+                .cont
+                .get(&(pi, bi))
+                .is_some_and(|&dp| selected(pages[dp].number))
+            {
                 continue;
             }
             if let Some(ti) = in_table[bi] {
@@ -1491,6 +1558,7 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
             }
         }
         push_images(&mut items, usize::MAX);
+        items.append(&mut page_notes);
     }
     let items = defer_notes(items);
     Built {
@@ -1572,6 +1640,7 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
     let mut prev_list = false;
     // Depth of the previous item when it is a quote paragraph.
     let mut prev_quote = 0u8;
+    let mut prev_note = false;
     // The metadata comment, like a page marker, is followed directly by the next item.
     let mut prev_marker = true;
     for (idx, it) in built.items.iter().enumerate() {
@@ -1580,12 +1649,13 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
         }
         let is_item = matches!(it, Item::List { .. });
         let is_list = is_item || matches!(it, Item::ListPara { .. });
+        let is_note = matches!(it, Item::Footnote { .. });
         let is_marker = matches!(it, Item::PageMarker(_));
         let quote = match it {
             Item::Paragraph { quote, .. } => *quote,
             _ => 0,
         };
-        if !is_list && !is_marker {
+        if !is_list && !is_marker && !is_note {
             stack.clear();
         }
         // A page marker inside a list or a quote that goes on after it: no blank line,
@@ -1605,7 +1675,7 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
         if prev_quote > 0 && quote > 0 && !prev_marker {
             out.push_str(&vec![">"; usize::from(prev_quote.min(quote))].join(" "));
             out.push('\n');
-        } else if !(prev_marker || is_item && prev_list || inside) {
+        } else if !(prev_marker || is_item && prev_list || is_note && prev_note || inside) {
             out.push('\n');
         }
         match it {
@@ -1659,6 +1729,12 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
                 out.push_str(&format!("<!-- figure text: {t} -->\n"));
             }
             Item::Table(page, body) => out.push_str(&table_text(page, body, ev)),
+            Item::Footnote { label, segs, .. } => {
+                out.push_str(&format!(
+                    "[^{label}]: {}\n",
+                    escape_inline(&join_lines(segs, ev))
+                ));
+            }
             Item::Code(t) => {
                 let fence = if t.contains("```") { "````" } else { "```" };
                 out.push_str(&format!("{fence}\n{t}\n{fence}\n"));
@@ -1682,6 +1758,7 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
             prev_list = is_list;
             prev_quote = quote;
         }
+        prev_note = is_note;
         prev_marker = is_marker
             || matches!(
                 it,
@@ -1691,7 +1768,8 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
     if !out.ends_with('\n') {
         out.push('\n');
     }
-    out
+    // Calls become `[^label]` only now: escaping must not touch their brackets.
+    footnotes::resolve(&out)
 }
 
 /// One warning for the pages without a text layer and one for the OCR pages, each
@@ -1857,7 +1935,10 @@ fn continue_paragraph(items: &[Item], b: &Block, new_region: bool, quote: u8) ->
             // An image between a paragraph and its continuation (top of the next column)
             // stays after the joined paragraph; so do the labels of a figure without a
             // picture (achado 020), which follow its placeholder.
-            Item::PageMarker(_) | Item::Image(..) | Item::FigureText((_, u32::MAX), _) => {}
+            Item::PageMarker(_)
+            | Item::Image(..)
+            | Item::FigureText((_, u32::MAX), _)
+            | Item::Footnote { .. } => {}
             Item::Paragraph {
                 segs,
                 size,
@@ -1884,7 +1965,7 @@ fn continue_paragraph(items: &[Item], b: &Block, new_region: bool, quote: u8) ->
 /// of a page (paragraphs smaller than [`FOOTNOTE_RATIO`] × the list's size).
 fn crossable(it: &Item, size: f32) -> bool {
     match it {
-        Item::PageMarker(_) => true,
+        Item::PageMarker(_) | Item::Footnote { .. } => true,
         Item::Paragraph { size: s, quote, .. } => *quote == 0 && *s < FOOTNOTE_RATIO * size,
         _ => false,
     }
@@ -1922,7 +2003,10 @@ fn open_item(items: &[Item]) -> Option<(lists::Open, f32)> {
         if let Some(f) = found {
             return seen.iter().all(|s| crossable(s, f.1)).then_some(f);
         }
-        if !matches!(it, Item::PageMarker(_) | Item::Paragraph { .. }) {
+        if !matches!(
+            it,
+            Item::PageMarker(_) | Item::Paragraph { .. } | Item::Footnote { .. }
+        ) {
             return None;
         }
         seen.push(it);
@@ -1985,10 +2069,11 @@ fn run_of(it: &Item) -> Option<(bool, f32)> {
     }
 }
 
-/// A list or quote that goes on after a page break keeps its notes out of the way: the
-/// page-bottom notes between the two parts move after the continued part, so the list
-/// keeps its numbering and nesting (achado 011 known failure, achado 025). Paragraphs
-/// continued across pages already do the same (the note comes after the joined text).
+/// A list or quote that goes on after a page break keeps page-bottom text that is not a
+/// recognised note out of the way: small paragraphs between the two parts move after the
+/// continued part, so the list reads as one (achado 011 known failure, achado 025).
+/// Footnote definitions stay at the end of their page (decision 0005); the list's nesting
+/// survives them at emission.
 fn defer_notes(mut items: Vec<Item<'_>>) -> Vec<Item<'_>> {
     let mut i = 0;
     while i < items.len() {
