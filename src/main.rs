@@ -83,7 +83,7 @@ Exit codes:
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
-    /// PDF file to convert to Markdown.
+    /// Local PDF file to convert (download URLs first).
     file: Option<PathBuf>,
     /// Write to this file instead of stdout (images in <name>_assets/).
     #[arg(short, long, value_name = "FILE")]

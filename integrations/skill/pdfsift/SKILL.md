@@ -20,7 +20,8 @@ uvx pdfsift doc.pdf                    # Python/uv
 npx -y @vitorsilverio/pdfsift doc.pdf  # Node
 ```
 
-Below, `pdfsift` means any of the three. `pdfsift --help` (~55 lines) has everything.
+Below, `pdfsift` means any of the three. It takes a local path: download a URL first
+(`curl -L -o doc.pdf <url>`). `pdfsift --help` (~55 lines) has everything.
 
 ## Workflow
 
@@ -63,7 +64,8 @@ Paragraph text, hyphenation already undone.
   path; the alt text is the caption when one was found. `--no-images` writes no files.
 - **Tables**: simple tables are pipe tables. A table pdfsift is unsure about (merged
   cells, no clear grid) is a fenced code block laid out by column: read it by column
-  position, and do not assume a row in it is complete.
+  position. A merged row label can sit on the line above or below its values, and a
+  table cut by a page break goes on after `<!-- page: N -->` with its header repeated.
 - A caption like `Table 3: …` comes right before or after its table or figure.
 - Footnotes appear at the end of their page, starting with the mark (`¹ Note text`).
 - `<!-- figure text: … -->` holds the labels found inside a figure.
@@ -92,6 +94,8 @@ run pdfsift on `out.pdf`). `pdfsift info` shows `scanned: …` before you conver
 - Every warning or error is one stderr line that ends with the fix; read it.
 - Headings come from the PDF outline, tags or font sizes; on unusual layouts a heading
   may be a bold paragraph. Trust the page markers and the text more than the levels.
+- A URL broken across lines in the PDF may keep a stray space (`https://site. org/x`);
+  remove it before using the link. A list's last item can absorb the paragraph after it.
 - Math is extracted as text (symbols may be missing or out of order); check equations
   against the page image if they matter.
 - Output is deterministic: the same PDF gives the same Markdown, so you can rerun safely.
