@@ -21,7 +21,8 @@ fn convert(pdf: &Path, args: &[&str]) -> Option<Run> {
         .output()
         .expect("failed to run pdfsift");
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
-    if !out.status.success() {
+    // Exit 4: no text in the whole selection (decision 0007), the output is written.
+    if !out.status.success() && out.status.code() != Some(4) {
         if stderr.contains("PDFium library not found") {
             eprintln!("SKIPPED: PDFium not found (set PDFSIFT_PDFIUM to run this test)");
             return None;
@@ -283,6 +284,22 @@ fn scan_with_only_a_stamped_page_number_is_a_scan() {
             run.stdout
         );
     }
+    // Consecutive scans make one warning, with the first and last image.
+    let warning = run
+        .stderr
+        .lines()
+        .find(|l| l.starts_with("warning: "))
+        .unwrap_or_default();
+    assert!(
+        warning.starts_with("warning: pages 1-3 have no text layer (scanned?): saved to ")
+            && warning.contains("p001-page.")
+            && warning.contains(" … ")
+            && warning.contains("p003-page.")
+            && warning.ends_with("; run OCR if their text is needed"),
+        "{}",
+        run.stderr
+    );
+    assert_eq!(run.stderr.matches("warning:").count(), 1, "{}", run.stderr);
 }
 
 // ---------------------------------------------------------------- corpus
@@ -386,7 +403,7 @@ fn real_scans_in_the_images_document() {
             "{ctx}"
         );
         assert!(!run.stdout.contains("has no text -->"), "{ctx}");
-        assert!(!run.stderr.contains("cannot render"), "{ctx}");
+        assert!(!run.stderr.contains("could not be saved"), "{ctx}");
     }
 }
 
