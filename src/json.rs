@@ -103,6 +103,15 @@ pub enum Node {
         page: usize,
         texts: Vec<String>,
     },
+    /// A footnote (at the end of its page's items) or an endnote (where it is in the
+    /// PDF), decision 0005. Its calls stay in the text of the other items as `[^label]`,
+    /// as in the Markdown; `label` is the note's number, or `p<page>-<n>` when numbers
+    /// repeat in the document.
+    Footnote {
+        page: usize,
+        label: String,
+        text: String,
+    },
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -130,9 +139,10 @@ pub enum ImageKind {
 /// The document for analysed pages; `warnings` holds the conversion's own warnings
 /// (the caller adds those of the earlier stages).
 pub fn document(pages: &[Page], outline: &[OutlineEntry], opts: &markdown::Options) -> Document {
-    let pages = markdown::prepare(pages);
-    let built = markdown::build(&pages, outline, opts);
-    let items = nodes(&built);
+    let (pages, notes) = markdown::prepare(pages);
+    let built = markdown::build(&pages, &notes, outline, opts);
+    let mut items = nodes(&built);
+    items.iter_mut().for_each(resolve_calls);
     Document {
         source: opts.source_name.clone(),
         pages: Pages {
@@ -219,6 +229,15 @@ fn nodes(built: &markdown::Built) -> Vec<Node> {
                 texts: texts.clone(),
             }),
             Item::Table(p, body) => out.push(table(p, body, ev)),
+            Item::Footnote {
+                label,
+                page: p,
+                segs,
+            } => out.push(Node::Footnote {
+                page: *p,
+                label: label.clone(),
+                text: text(segs),
+            }),
             Item::Code(t) => out.push(Node::Code {
                 page,
                 text: t.clone(),
@@ -254,6 +273,34 @@ fn nodes(built: &markdown::Built) -> Vec<Node> {
         prev_list = is_list;
     }
     out
+}
+
+/// Footnote calls ([`crate::footnotes::CALL_OPEN`]) as `[^label]` in every text.
+fn resolve_calls(node: &mut Node) {
+    let r = |s: &mut String| *s = crate::footnotes::resolve(s);
+    match node {
+        Node::Heading { text, .. }
+        | Node::Paragraph { text, .. }
+        | Node::Code { text, .. }
+        | Node::TableLayout { text, .. }
+        | Node::Footnote { text, .. } => r(text),
+        Node::List { items, .. } => items.iter_mut().for_each(|e| r(&mut e.text)),
+        Node::Table { header, rows, .. } => header
+            .iter_mut()
+            .chain(rows.iter_mut().flatten())
+            .for_each(r),
+        Node::FigureText { texts, .. } => texts.iter_mut().for_each(r),
+        Node::Image { alt, title, .. } => {
+            r(alt);
+            if let Some(t) = title {
+                r(t);
+            }
+        }
+        Node::ScannedPage { .. }
+        | Node::OcrPage { .. }
+        | Node::NoTextLayer { .. }
+        | Node::BlankPage { .. } => {}
+    }
 }
 
 fn table(page: &Page, body: &Body, ev: &crate::layout::hyphen::DocEvidence) -> Node {
