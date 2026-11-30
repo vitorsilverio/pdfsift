@@ -529,6 +529,171 @@ pub fn style_from_font(
     }
 }
 
+/// Top-level page objects for figure detection ([`crate::figures`], achado 020): kind,
+/// page bounds (top-origin), MCIDs and `/Artifact` from `marks` ([`RawPage::object_marks`],
+/// same order; empty without the raw handle). For a form XObject, what it holds
+/// (recursively) and the union of its descendants that have an area, mapped to the page
+/// through the form matrices (PDFium reports form children in form space: the LaTeX chart's
+/// labels sit 195 pt below the form) and clipped to the form's own bounds.
+pub fn page_drawings(page: &PdfPage, marks: &[ObjMarks]) -> Vec<crate::figures::Drawing> {
+    use crate::figures::{Content, DrawKind, Drawing};
+    let page_h = page.height().value;
+    let to_rect = |l: f32, b: f32, r: f32, t: f32| Rect::new(l, page_h - t, r, page_h - b);
+    let mut out = Vec::new();
+    for (i, obj) in page.objects().iter().enumerate() {
+        let Ok(q) = obj.bounds() else { continue };
+        let b = q.to_rect();
+        let mut rect = to_rect(
+            b.left().value,
+            b.bottom().value,
+            b.right().value,
+            b.top().value,
+        );
+        let (kind, content) = match obj.object_type() {
+            PdfPageObjectType::Path => (
+                DrawKind::Path,
+                Content {
+                    paths: 1,
+                    ..Content::default()
+                },
+            ),
+            PdfPageObjectType::Image => (
+                DrawKind::Image,
+                Content {
+                    images: 1,
+                    ..Content::default()
+                },
+            ),
+            PdfPageObjectType::Text => {
+                if rect.width() <= 0.0 || rect.height() <= 0.0 {
+                    continue;
+                }
+                (
+                    DrawKind::Text,
+                    Content {
+                        texts: 1,
+                        ..Content::default()
+                    },
+                )
+            }
+            PdfPageObjectType::XObjectForm => {
+                let mut c = Content::default();
+                let inner = form_content(&obj, &mut c, 0);
+                if let Some([l, bo, r, t]) = inner {
+                    let own = rect;
+                    let x = to_rect(l, bo, r, t);
+                    let clipped = Rect {
+                        left: x.left.max(own.left),
+                        top: x.top.max(own.top),
+                        right: x.right.min(own.right),
+                        bottom: x.bottom.min(own.bottom),
+                    };
+                    if clipped.width() > 0.0 && clipped.height() > 0.0 {
+                        rect = clipped;
+                    }
+                }
+                (DrawKind::Form, c)
+            }
+            _ => (DrawKind::Other, Content::default()),
+        };
+        let m = marks.get(i);
+        let mut mcids = Vec::new();
+        if let Some(m) = m {
+            collect_mcids(m, &mut mcids, 0);
+        }
+        mcids.sort_unstable();
+        mcids.dedup();
+        out.push(Drawing {
+            index: i,
+            kind,
+            rect,
+            content,
+            mcids,
+            artifact: m.is_some_and(|m| m.marks.iter().any(|k| k.name == "Artifact")),
+        });
+    }
+    out
+}
+
+fn collect_mcids(m: &ObjMarks, out: &mut Vec<i32>, depth: usize) {
+    for k in &m.marks {
+        if let Some(MarkValue::Int(v)) = k.get("MCID") {
+            out.push(*v);
+        }
+    }
+    if depth < MAX_DEPTH {
+        for c in &m.children {
+            collect_mcids(c, out, depth + 1);
+        }
+    }
+}
+
+/// Counts what a form holds and returns the union of its descendants with an area, in
+/// the coordinate space the form itself is placed in (PDF user space, `[l, b, r, t]`).
+fn form_content(
+    obj: &PdfPageObject,
+    c: &mut crate::figures::Content,
+    depth: usize,
+) -> Option<[f32; 4]> {
+    let form = obj.as_x_object_form_object()?;
+    let matrix = obj.matrix().ok();
+    let mut acc: Option<[f32; 4]> = None;
+    for child in form.iter() {
+        let r = match child.object_type() {
+            PdfPageObjectType::XObjectForm if depth < MAX_DEPTH => {
+                form_content(&child, c, depth + 1)
+            }
+            t => {
+                let Ok(q) = child.bounds() else { continue };
+                let b = q.to_rect();
+                let r = [
+                    b.left().value,
+                    b.bottom().value,
+                    b.right().value,
+                    b.top().value,
+                ];
+                let has_area = r[2] > r[0] && r[3] > r[1] && r.iter().all(|v| v.is_finite());
+                match t {
+                    PdfPageObjectType::Path => c.paths += 1,
+                    PdfPageObjectType::Image => c.images += 1,
+                    PdfPageObjectType::Text if has_area => c.texts += 1,
+                    _ => {}
+                }
+                has_area.then_some(r)
+            }
+        };
+        if let Some(r) = r {
+            acc = Some(match acc {
+                None => r,
+                Some(a) => [
+                    a[0].min(r[0]),
+                    a[1].min(r[1]),
+                    a[2].max(r[2]),
+                    a[3].max(r[3]),
+                ],
+            });
+        }
+    }
+    let [l, b, r, t] = acc?;
+    let Some(m) = matrix else {
+        return Some([l, b, r, t]);
+    };
+    let mut out = [
+        f32::INFINITY,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        f32::NEG_INFINITY,
+    ];
+    for (x, y) in [(l, b), (l, t), (r, b), (r, t)] {
+        let (px, py) = m.apply_to_points(PdfPoints::new(x), PdfPoints::new(y));
+        out[0] = out[0].min(px.value);
+        out[1] = out[1].min(py.value);
+        out[2] = out[2].max(px.value);
+        out[3] = out[3].max(py.value);
+    }
+    out.iter().all(|v| v.is_finite()).then_some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

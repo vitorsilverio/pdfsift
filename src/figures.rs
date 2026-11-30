@@ -1,0 +1,576 @@
+//! Figures rendered as one picture (achado 020): a figure form XObject holding several
+//! images or images and labels (the USGS map), and vector figures without image objects
+//! (bar charts, block diagrams). The figure's region of the page is rendered to one PNG;
+//! the labels drawn inside it stop being paragraphs.
+//!
+//! Detection ([`detect`]) is pure geometry over [`Drawing`]s (top-level page objects,
+//! read by [`crate::layout::extract::page_drawings`]) and the layout [`Page`]. Three
+//! sources, most reliable first:
+//!
+//! 1. **Tagged `Figure`**: the objects whose MCID belongs to one `Figure` element
+//!    (Chrome, Typst, LibreOffice tagged, USGS). Captions are not part of it (Chrome puts
+//!    the `Caption` inside the outer `Figure`).
+//! 2. **Figure form**: a top-level form XObject smaller than half the page (LaTeX's
+//!    embedded PDF chart, the ICASSP and Word diagrams, the USGS map).
+//! 3. **Vector cluster**: touching vector paths with at least [`MIN_INK_SHAPES`] filled
+//!    shapes that hold no text (bars), for producers that neither tag nor wrap the
+//!    drawing (LibreOffice untagged).
+//!
+//! Every source must pass the same content test ([`content_is_figure`]: two images, or
+//! drawing plus labels) and the prose guard ([`PROSE_LINE_WORDS`]). A single image keeps
+//! the native-pixel export of [`crate::images`].
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::layout::extract::FIGURE_MAX_PAGE_SHARE;
+use crate::layout::{Block, Page, Rect};
+use crate::tags::Elem;
+
+// ---------------------------------------------------------------- tolerances
+
+/// Vector figures need at least this many paths. Corpus figures: 9 (LaTeX chart form),
+/// 10 (Chrome, Typst, LibreOffice charts), 117 (Word Fig. 2), 425 (ICASSP Fig. 1). A text
+/// box framed by four rules has 4; the USGS shaded sidebars have 1.
+pub const MIN_VECTOR_PATHS: usize = 6;
+/// A line with at least this many words inside a candidate region is prose. Corpus labels
+/// have at most 6 words ("National groundwater climate response network sites", "Valores
+/// fictícios, só para o teste."); body lines have 10–17.
+pub const PROSE_LINE_WORDS: usize = 8;
+/// Prose lines are at least this share of the page's body size. Word Fig. 2 has labels
+/// like "k=3, s=1, g 1 =g 2 =C out /2" at 3.9 pt on a 9 pt page: 11 words, subscripts
+/// split off. Chart labels: 0.53–0.93 of the body size.
+pub const PROSE_SIZE: f32 = 0.95;
+/// A candidate with this many prose lines inside is a text box, not a figure.
+pub const PROSE_MAX_LINES: usize = 2;
+/// Paths closer than this (em of the page's body text) belong to one cluster: axis ticks
+/// touch the axis, bars stand on it.
+pub const CLUSTER_GAP: f32 = 0.5;
+/// A path is a filled shape when both sides are at least this (em): chart bars measure
+/// 2.7–8.3 em; rules, ticks and highlight boxes (one text line, ≤ 1.1 em) do not.
+pub const SHAPE_MIN: f32 = 2.0;
+/// A vector cluster needs this many shapes that hold no text. Bar charts: 4 bars (the
+/// background holds the labels). Table backgrounds, row shading, code and highlight boxes
+/// all hold text, so they count 0.
+pub const MIN_INK_SHAPES: usize = 3;
+/// A text block is a label of the figure when at least this share of its box lies in
+/// the figure's region.
+pub const LABEL_OVERLAP: f32 = 0.5;
+/// The rendered region is padded by this (em) so strokes on its edge are not cut.
+pub const PAD: f32 = 0.2;
+/// An image object belongs to a figure when its box is inside the region by this (pt).
+pub const INSIDE_TOL: f32 = 1.0;
+/// Resolution of the rendered figure (same as scanned pages, achado 017).
+pub const RENDER_DPI: f32 = crate::scanned::RENDER_DPI;
+/// Longest side of a rendered figure, in pixels (a half-page figure at 150 dpi is about
+/// 1300 px wide on Letter; a hostile page could ask for far more).
+pub const MAX_RENDER_SIDE: f32 = 2000.0;
+
+// ---------------------------------------------------------------- types
+
+/// What a top-level drawing holds (recursively for forms).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Content {
+    pub images: usize,
+    pub paths: usize,
+    /// Text objects with an area (Chrome and Typst write one per glyph; empty ones, the
+    /// spaces, are left out).
+    pub texts: usize,
+}
+
+impl std::ops::AddAssign for Content {
+    fn add_assign(&mut self, o: Content) {
+        self.images += o.images;
+        self.paths += o.paths;
+        self.texts += o.texts;
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrawKind {
+    Path,
+    Image,
+    Text,
+    Form,
+    /// Shadings and anything else.
+    Other,
+}
+
+/// A top-level page object, as figure detection sees it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Drawing {
+    /// Index of the object in the page's object list (`FPDFPage_GetObject`).
+    pub index: usize,
+    pub kind: DrawKind,
+    /// Bounds on the page, top-origin. For forms, the union of the descendants that have
+    /// an area (the empty child form of the USGS map stretches PDFium's bounds to the page
+    /// corner, achado 015, item 5).
+    pub rect: Rect,
+    pub content: Content,
+    /// MCIDs of the object, or of a form and its descendants.
+    pub mcids: Vec<i32>,
+    /// Inside an `/Artifact` mark: page decoration (the USGS header band).
+    pub artifact: bool,
+}
+
+/// MCID → (index of the `Figure` element that owns it, its `/Alt`).
+pub type FigureTags = BTreeMap<i32, (usize, Option<String>)>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    Tag,
+    Form,
+    Vector,
+}
+
+/// A figure to render as one picture.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Region {
+    /// Region of the page to render, top-origin, padded.
+    pub rect: Rect,
+    /// `/Alt` of the `Figure` element, never invented. Hook for the caption stage
+    /// (0.2.0-f, `src/captions.rs`): the caption matched below the region replaces it,
+    /// exactly as for image objects ([`crate::markdown::Image::alt`]).
+    pub alt: Option<String>,
+    pub source: Source,
+    /// Top-level objects drawn in the figure (image objects among them are not exported
+    /// on their own).
+    pub objects: Vec<usize>,
+    /// Blocks of [`Page::blocks`] that are labels of the figure.
+    pub blocks: Vec<usize>,
+}
+
+impl Region {
+    /// The image object at top-level index `top` with box `r` is part of this figure.
+    pub fn holds_image(&self, top: usize, r: &Rect) -> bool {
+        self.objects.contains(&top)
+            || (r.left >= self.rect.left - INSIDE_TOL
+                && r.right <= self.rect.right + INSIDE_TOL
+                && r.top >= self.rect.top - INSIDE_TOL
+                && r.bottom <= self.rect.bottom + INSIDE_TOL)
+    }
+}
+
+// ---------------------------------------------------------------- tags
+
+/// For each MCID owned by a `Figure` element (or a non-`Caption` descendant of one), the
+/// innermost `Figure` and its `/Alt` (the nearest one up the tree when the innermost has
+/// none). Chrome nests `Figure > (Figure, Caption)`: the caption is left out.
+pub fn figure_tags(tree: &[Elem]) -> FigureTags {
+    fn go(
+        e: &Elem,
+        current: Option<(usize, Option<&str>)>,
+        next: &mut usize,
+        out: &mut FigureTags,
+        depth: usize,
+    ) {
+        let current = match e.kind.as_str() {
+            "Figure" => {
+                let id = *next;
+                *next += 1;
+                let own = e.alt.as_deref().map(str::trim).filter(|s| !s.is_empty());
+                Some((id, own.or(current.and_then(|c| c.1))))
+            }
+            "Caption" => None,
+            _ => current,
+        };
+        if let Some((id, alt)) = current {
+            for m in &e.mcids {
+                out.entry(*m).or_insert((id, alt.map(str::to_string)));
+            }
+        }
+        if depth < 64 {
+            for c in &e.children {
+                go(c, current, next, out, depth + 1);
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    let mut next = 0;
+    for e in tree {
+        go(e, None, &mut next, &mut out, 0);
+    }
+    out
+}
+
+// ---------------------------------------------------------------- detection
+
+/// Several images (the USGS map: 4), or drawing (an image, or [`MIN_VECTOR_PATHS`]
+/// paths) with text labels. One image with a frame path stays an image object; paths
+/// without any text (the USGS logo, shaded boxes behind text) are not rendered.
+pub fn content_is_figure(c: Content) -> bool {
+    c.images >= 2 || (c.texts >= 1 && (c.images >= 1 || c.paths >= MIN_VECTOR_PATHS))
+}
+
+/// Dominant font size of the page's body blocks (by characters); 10 when there is no text.
+fn page_em(page: &Page) -> f32 {
+    let mut sizes: BTreeMap<u32, usize> = BTreeMap::new();
+    for w in page
+        .blocks
+        .iter()
+        .flat_map(|b| &b.lines)
+        .flat_map(|l| &l.words)
+    {
+        if w.size.is_finite() && w.size > 0.0 {
+            *sizes.entry((w.size * 10.0).round() as u32).or_default() += w.len.max(1);
+        }
+    }
+    sizes
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
+        .map_or(10.0, |(s, _)| s as f32 / 10.0)
+}
+
+fn area(r: &Rect) -> f32 {
+    r.width().max(0.0) * r.height().max(0.0)
+}
+
+fn finite(r: &Rect) -> bool {
+    [r.left, r.top, r.right, r.bottom]
+        .iter()
+        .all(|v| v.is_finite())
+}
+
+fn intersection(a: &Rect, b: &Rect) -> f32 {
+    let w = a.right.min(b.right) - a.left.max(b.left);
+    let h = a.bottom.min(b.bottom) - a.top.max(b.top);
+    if w > 0.0 && h > 0.0 { w * h } else { 0.0 }
+}
+
+fn grow(r: &Rect, d: f32) -> Rect {
+    Rect::new(r.left - d, r.top - d, r.right + d, r.bottom + d)
+}
+
+fn contains_point(r: &Rect, x: f32, y: f32) -> bool {
+    x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+}
+
+fn center(r: &Rect) -> (f32, f32) {
+    (r.center_x(), (r.top + r.bottom) / 2.0)
+}
+
+/// Body-size lines of the page with at least [`PROSE_LINE_WORDS`] words centred in `r`.
+fn prose_lines(page: &Page, r: &Rect, em: f32) -> usize {
+    page.blocks
+        .iter()
+        .flat_map(|b| &b.lines)
+        .filter(|l| l.size >= PROSE_SIZE * em)
+        .filter(|l| {
+            l.words
+                .iter()
+                .filter(|w| {
+                    let (x, y) = center(&w.bbox);
+                    contains_point(r, x, y)
+                })
+                .count()
+                >= PROSE_LINE_WORDS
+        })
+        .count()
+}
+
+/// The form object every word of the block is drawn in (achado 012).
+fn block_form(b: &Block) -> Option<u32> {
+    let mut words = b.lines.iter().flat_map(|l| &l.words);
+    let first = words.next()?.figure?;
+    words
+        .all(|w| w.figure.is_some_and(|f| f.object == first.object))
+        .then_some(first.object)
+}
+
+struct Candidate {
+    rect: Rect,
+    alt: Option<String>,
+    source: Source,
+    objects: Vec<usize>,
+}
+
+/// Figures of one page, in no particular order (placement sorts them). Conservative:
+/// a region that fails a test is left as it is today (images exported one by one, labels
+/// as text).
+pub fn detect(page: &Page, drawings: &[Drawing], tags: &FigureTags) -> Vec<Region> {
+    let page_area = page.width * page.height;
+    if !(page_area.is_finite() && page_area > 0.0) {
+        return Vec::new();
+    }
+    let em = page_em(page);
+    let small = |r: &Rect| finite(r) && area(r) < FIGURE_MAX_PAGE_SHARE * page_area;
+    let mut used = vec![false; drawings.len()];
+    let mut cands: Vec<Candidate> = Vec::new();
+
+    // 1. Tagged figures: every object whose MCID a `Figure` owns.
+    let mut groups: BTreeMap<usize, (Option<String>, Vec<usize>)> = BTreeMap::new();
+    for (k, d) in drawings.iter().enumerate() {
+        if d.artifact {
+            continue;
+        }
+        if let Some((id, alt)) = d.mcids.iter().find_map(|m| tags.get(m)) {
+            let g = groups
+                .entry(*id)
+                .or_insert_with(|| (alt.clone(), Vec::new()));
+            g.1.push(k);
+            used[k] = true;
+        }
+    }
+    for (alt, members) in groups.into_values() {
+        let mut content = Content::default();
+        let mut rect: Option<Rect> = None;
+        for &k in &members {
+            let d = &drawings[k];
+            content += d.content;
+            if finite(&d.rect) && area(&d.rect) > 0.0 {
+                rect = Some(rect.map_or(d.rect, |r| r.union(&d.rect)));
+            }
+        }
+        if let Some(rect) = rect.filter(|r| small(r))
+            && content_is_figure(content)
+        {
+            cands.push(Candidate {
+                rect,
+                alt,
+                source: Source::Tag,
+                objects: members.iter().map(|&k| drawings[k].index).collect(),
+            });
+        }
+    }
+
+    // 2. Figure forms.
+    for (k, d) in drawings.iter().enumerate() {
+        if used[k] || d.artifact || d.kind != DrawKind::Form {
+            continue;
+        }
+        used[k] = true;
+        if small(&d.rect) && area(&d.rect) > 0.0 && content_is_figure(d.content) {
+            cands.push(Candidate {
+                rect: d.rect,
+                alt: None,
+                source: Source::Form,
+                objects: vec![d.index],
+            });
+        }
+    }
+
+    // 3. Vector clusters of top-level paths.
+    let paths: Vec<usize> = (0..drawings.len())
+        .filter(|&k| {
+            let d = &drawings[k];
+            !used[k] && !d.artifact && d.kind == DrawKind::Path && small(&d.rect)
+        })
+        .collect();
+    let gap = CLUSTER_GAP * em;
+    let mut parent: Vec<usize> = (0..paths.len()).collect();
+    fn root(p: &mut [usize], mut i: usize) -> usize {
+        while p[i] != i {
+            p[i] = p[p[i]];
+            i = p[i];
+        }
+        i
+    }
+    for a in 0..paths.len() {
+        let ra = grow(&drawings[paths[a]].rect, gap);
+        for b in a + 1..paths.len() {
+            let rb = &drawings[paths[b]].rect;
+            if ra.left <= rb.right
+                && rb.left <= ra.right
+                && ra.top <= rb.bottom
+                && rb.top <= ra.bottom
+            {
+                let (x, y) = (root(&mut parent, a), root(&mut parent, b));
+                if x != y {
+                    parent[x.max(y)] = x.min(y);
+                }
+            }
+        }
+    }
+    let mut comps: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (i, &k) in paths.iter().enumerate() {
+        let r = root(&mut parent, i);
+        comps.entry(r).or_default().push(k);
+    }
+    let word_centers: Vec<(f32, f32)> = page
+        .blocks
+        .iter()
+        .flat_map(|b| &b.lines)
+        .flat_map(|l| &l.words)
+        .map(|w| center(&w.bbox))
+        .collect();
+    for members in comps.into_values() {
+        if members.len() < MIN_VECTOR_PATHS {
+            continue;
+        }
+        let rect = members
+            .iter()
+            .map(|&k| drawings[k].rect)
+            .reduce(|a, b| a.union(&b));
+        let Some(rect) = rect.filter(|r| small(r)) else {
+            continue;
+        };
+        let ink = members
+            .iter()
+            .map(|&k| &drawings[k].rect)
+            .filter(|r| r.width() >= SHAPE_MIN * em && r.height() >= SHAPE_MIN * em)
+            .filter(|r| !word_centers.iter().any(|&(x, y)| contains_point(r, x, y)))
+            .count();
+        let labels = word_centers
+            .iter()
+            .filter(|&&(x, y)| contains_point(&rect, x, y))
+            .count();
+        let content = Content {
+            images: 0,
+            paths: members.len(),
+            texts: labels,
+        };
+        if ink >= MIN_INK_SHAPES && content_is_figure(content) {
+            cands.push(Candidate {
+                rect,
+                alt: None,
+                source: Source::Vector,
+                objects: members.iter().map(|&k| drawings[k].index).collect(),
+            });
+        }
+    }
+
+    // Prose guard, then overlapping candidates merge (a tagged figure and its form).
+    cands.retain(|c| prose_lines(page, &c.rect, em) < PROSE_MAX_LINES);
+    let mut merged: Vec<Candidate> = Vec::new();
+    for c in cands {
+        if let Some(m) = merged
+            .iter_mut()
+            .find(|m| intersection(&m.rect, &c.rect) > 0.0)
+        {
+            m.rect = m.rect.union(&c.rect);
+            m.objects.extend(c.objects);
+            if m.alt.is_none() {
+                m.alt = c.alt;
+            }
+        } else {
+            merged.push(c);
+        }
+    }
+
+    // Labels: blocks mostly inside the region, or drawn inside its form (Type3 glyphs
+    // placed outside the form, achado 010).
+    let pad = PAD * em;
+    let page_rect = Rect::new(0.0, 0.0, page.width, page.height);
+    let mut out = Vec::new();
+    let mut taken: BTreeSet<usize> = BTreeSet::new();
+    for mut c in merged {
+        c.objects.sort_unstable();
+        c.objects.dedup();
+        let mut rect = c.rect;
+        let mut blocks = Vec::new();
+        for (bi, b) in page.blocks.iter().enumerate() {
+            if taken.contains(&bi) {
+                continue;
+            }
+            let own_form = block_form(b).is_some_and(|f| c.objects.contains(&(f as usize)));
+            let inside = if area(&b.bbox) > 0.0 {
+                intersection(&b.bbox, &c.rect) >= LABEL_OVERLAP * area(&b.bbox)
+            } else {
+                let (x, y) = center(&b.bbox);
+                contains_point(&c.rect, x, y)
+            };
+            if inside {
+                rect = rect.union(&b.bbox);
+            }
+            if inside || own_form {
+                blocks.push(bi);
+                taken.insert(bi);
+            }
+        }
+        let rect = clip(&grow(&rect, pad), &page_rect);
+        if area(&rect) <= 0.0 {
+            continue;
+        }
+        out.push(Region {
+            rect,
+            alt: c.alt,
+            source: c.source,
+            objects: c.objects,
+            blocks,
+        });
+    }
+    out
+}
+
+fn clip(r: &Rect, to: &Rect) -> Rect {
+    Rect {
+        left: r.left.max(to.left),
+        top: r.top.max(to.top),
+        right: r.right.min(to.right),
+        bottom: r.bottom.min(to.bottom),
+    }
+}
+
+// ---------------------------------------------------------------- rendering
+
+/// Pixel geometry of a rendered region: page size in pixels, the region's offset and
+/// size. [`RENDER_DPI`], scaled down so the longer side fits [`MAX_RENDER_SIDE`]. None for
+/// a degenerate region.
+pub fn render_geometry(page: (f32, f32), r: &Rect) -> Option<RenderGeometry> {
+    let ok = |v: f32| v.is_finite() && v > 0.0;
+    if !(ok(page.0) && ok(page.1) && ok(r.width()) && ok(r.height()) && finite(r)) {
+        return None;
+    }
+    let mut scale = RENDER_DPI / 72.0;
+    let long = r.width().max(r.height()) * scale;
+    if long > MAX_RENDER_SIDE {
+        scale *= MAX_RENDER_SIDE / long;
+    }
+    let px = |v: f32| (v * scale).round();
+    let (x0, y0) = (px(r.left), px(r.top));
+    let (w, h) = ((px(r.right) - x0).max(1.0), (px(r.bottom) - y0).max(1.0));
+    Some(RenderGeometry {
+        page_w: px(page.0).max(1.0) as i32,
+        page_h: px(page.1).max(1.0) as i32,
+        x: x0 as i32,
+        y: y0 as i32,
+        w: w as i32,
+        h: h as i32,
+    })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RenderGeometry {
+    pub page_w: i32,
+    pub page_h: i32,
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+/// Renders `r` of the page to a PNG (white background, annotations left out).
+/// Deterministic for one PDFium build. Page rotation is not handled (as in the layout).
+pub fn render_region_png(
+    page: &pdfium_render::prelude::PdfPage,
+    r: &Rect,
+) -> anyhow::Result<Vec<u8>> {
+    use pdfium_render::prelude::*;
+    let g = render_geometry((page.width().value, page.height().value), r)
+        .ok_or_else(|| anyhow::anyhow!("figure region has no area"))?;
+    let mut bitmap = PdfBitmap::empty(g.w as Pixels, g.h as Pixels, PdfBitmapFormat::BGRA)
+        .map_err(|e| anyhow::anyhow!("cannot allocate the figure bitmap: {e}"))?;
+    // The page is laid out at its full pixel size and shifted so that the region's
+    // corner lands on the bitmap's origin; PDFium clips to the bitmap.
+    let config = PdfRenderConfig::new()
+        .set_fixed_size(g.page_w as Pixels, g.page_h as Pixels)
+        .set_origin(-g.x as Pixels, -g.y as Pixels)
+        .set_format(PdfBitmapFormat::BGRA)
+        .set_clear_color(PdfColor::WHITE)
+        .render_annotations(false);
+    page.render_into_bitmap_with_config(&mut bitmap, &config)
+        .map_err(|e| anyhow::anyhow!("PDFium cannot render the figure: {e}"))?;
+    let (bw, bh) = (
+        bitmap.width().max(0) as usize,
+        bitmap.height().max(0) as usize,
+    );
+    let bytes = bitmap.as_raw_bytes();
+    let stride = if bh > 0 { bytes.len() / bh } else { 0 };
+    crate::images::png_from_bgra(&bytes, bw, bh, stride)
+        .ok_or_else(|| anyhow::anyhow!("cannot encode the rendered figure"))
+}
+
+/// File name of a rendered figure: the image naming of ADR 0004 (`p003-02.png`); the
+/// number is shared with the page's image objects, in reading order.
+pub fn figure_name(page: usize, n: usize) -> String {
+    format!("p{page:03}-{n:02}.png")
+}

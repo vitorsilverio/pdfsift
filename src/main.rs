@@ -15,6 +15,7 @@ mod blocks;
 mod convert;
 mod dump;
 mod engine;
+mod figures;
 mod images;
 mod layout;
 mod markdown;
