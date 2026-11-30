@@ -8,7 +8,7 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 3. ~~Tabelas com células mescladas~~: [decisão 0006](decisoes/0006-celulas-mescladas.md) (proposta).
 4. **Metadados no topo:** comentário HTML (proposta atual) ou frontmatter YAML? O YAML é mais padrão, mas alguns consumidores o exibem como texto.
 5. **Figuras vetoriais:** renderizar a região como PNG ou só emitir um marcador?
-6. ~~Notas de rodapé~~: [decisão 0005](decisoes/0005-notas-de-rodape.md) (proposta).
+6. ~~Notas de rodapé~~: [decisão 0005](decisoes/0005-notas-de-rodape.md) (aceita; implementada na 0.4.0-c, achado 024).
 
 6b. ~~Texto de figura~~: resolvida na 0.2.0-h (achado 020): a figura vira um PNG e os rótulos saem do texto; sem imagem (`--no-images`), um comentário `<!-- figure text -->`.
 
