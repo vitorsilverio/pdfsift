@@ -1,0 +1,8 @@
+# A5 single column, 10pt; the pandoc Typst template justifies and sets `lang`
+# (hyphenation on). Footnotes are numbered through the whole document.
+variables:
+  papersize: a5
+  fontsize: 10pt
+  margin:
+    x: 1.5cm
+    y: 1.5cm

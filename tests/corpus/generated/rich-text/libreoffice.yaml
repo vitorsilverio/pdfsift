@@ -1,0 +1,2 @@
+# A5, 1.5 cm margins, pt-BR hyphenation, justified body (see make-libreoffice-reference.py).
+reference-doc: libreoffice-reference.odt
