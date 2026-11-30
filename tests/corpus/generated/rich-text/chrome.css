@@ -1,0 +1,7 @@
+@page { size: A5; margin: 1.5cm; }
+/* Headless Chrome does not hyphenate (no dictionary), so hyphens: auto is inert;
+   pandoc's default CSS already sets overflow-wrap: break-word, which lets the long
+   bare URL break mid-token. */
+html { font-size: 10pt; }
+body { max-width: none; margin: 0; padding: 0; text-align: justify; hyphens: auto; }
+table { display: table; }

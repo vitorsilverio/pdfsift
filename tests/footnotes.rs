@@ -216,3 +216,76 @@ fn footnote_texts_and_placement() {
     assert!(md.contains("Ee-Leng Tan¹, Jun Wei Yeow¹,"));
     assert!(md.contains("\n¹ Smart Nation TRANS Lab"));
 }
+
+/// Letters and digits only, links reduced to their text: what a definition must keep of
+/// the source note (emphasis, line breaks and paragraph breaks aside).
+fn norm(s: &str) -> String {
+    let mut out = String::new();
+    let mut in_url = false;
+    let mut prev = ' ';
+    for c in s.chars() {
+        if prev == ']' && c == '(' {
+            in_url = true;
+        } else if in_url && c == ')' {
+            in_url = false;
+        } else if !in_url && c.is_alphanumeric() {
+            out.extend(c.to_lowercase());
+        }
+        prev = c;
+    }
+    out
+}
+
+/// The source's footnote definitions, continuation paragraphs (indented) joined.
+fn source_notes(src: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut open = false;
+    for l in src.lines() {
+        if l.starts_with("[^") {
+            if let Some(i) = l.find("]: ") {
+                out.push(l[i + 3..].to_string());
+                open = true;
+                continue;
+            }
+        }
+        if open && l.starts_with("    ") {
+            if let Some(last) = out.last_mut() {
+                last.push(' ');
+                last.push_str(l.trim());
+            }
+        } else if !l.is_empty() {
+            open = false;
+        }
+    }
+    out
+}
+
+/// rich-text (0.4.0-b): every producer gives the seven notes with the source's text,
+/// a note of two paragraphs and a note cut across pages (LibreOffice) included.
+#[test]
+fn rich_text_note_texts() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/generated/rich-text");
+    let Ok(src) = std::fs::read_to_string(dir.join("source.md")) else {
+        eprintln!("skipping: no rich-text document");
+        return;
+    };
+    let want: Vec<String> = source_notes(&src.replace("\r\n", "\n"))
+        .iter()
+        .map(|n| norm(n))
+        .collect();
+    assert_eq!(want.len(), 7);
+    let mut pdfs = Vec::new();
+    pdfs_under(&dir.join("out"), &mut pdfs);
+    pdfs.sort();
+    for pdf in pdfs {
+        let Some(md) = convert(&pdf, &["--no-images"]) else {
+            return;
+        };
+        let got: Vec<String> = md
+            .lines()
+            .filter(|l| l.starts_with("[^"))
+            .filter_map(|l| l.find("]: ").map(|i| norm(&l[i + 3..])))
+            .collect();
+        assert_eq!(got, want, "{}", pdf.display());
+    }
+}

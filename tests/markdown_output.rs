@@ -243,6 +243,9 @@ fn footnote_marks_are_superscripts() {
                 md.contains("\n[^1]: Notas de rodapé"),
                 "{name}: footnote definition"
             );
+        } else if name.contains("/rich-text/") {
+            // Footnote document (achado 023): checked by tests/footnotes.rs.
+            continue;
         } else {
             // Only the source's own superscript chars (`m³` in hard-tables).
             let count = |s: &str| s.chars().filter(|c| SUPS.contains(c)).count();

@@ -185,6 +185,14 @@ fn merged_cells_become_a_layout_block() {
             "{}",
             pdf.display()
         );
+        // The vertically merged label is on the first row it spans, with values (Chrome
+        // centred it between the rows, LaTeX cut the table after it: achado 026).
+        assert!(
+            all.lines()
+                .any(|l| l.starts_with("Margem") && l.contains("21,0")),
+            "{}: `Margem` is not on the 21,0 row",
+            pdf.display()
+        );
     }
 }
 
