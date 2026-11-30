@@ -196,6 +196,10 @@ fn rich_text_matches_the_source() {
             assert!(md.contains(w), "{}: missing {w}", pdf.display());
         }
         // A fully bold paragraph is not wrapped.
-        assert!(!md.contains("**Este parágrafo inteiro"), "{}", pdf.display());
+        assert!(
+            !md.contains("**Este parágrafo inteiro"),
+            "{}",
+            pdf.display()
+        );
     }
 }
