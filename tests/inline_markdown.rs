@@ -159,3 +159,43 @@ fn third_party_links_and_run_in_headings() {
     assert!(icassp.contains("we propose **MeanFlowSE**"));
     assert!(icassp.contains("https://github.com/Hello3orld/MeanFlowSE."));
 }
+
+/// `rich-text` (achado 023): emphasis across line breaks, code spans, emphasis in list
+/// items and cells, short and long links, bare URLs broken across lines.
+#[test]
+fn rich_text_matches_the_source() {
+    let pdfs = generated("rich-text");
+    assert!(pdfs.len() >= 5, "rich-text PDFs not found");
+    for pdf in pdfs {
+        let Some(md) = convert(&pdf) else { return };
+        let latex = pdf.ends_with("pandoc-lualatex.pdf");
+        let mut want = vec![
+            "em **negrito**, outra em *itálico* e uma terceira em \
+             ***negrito e itálico ao mesmo tempo***,",
+            "a configuração **obrigatória** do servidor",
+            "no *x* de uma fórmula",
+            "*atravessa o fim da linha e continua na linha seguinte sem que o autor tenha \
+             marcado nada de especial no ponto da quebra*, e depois",
+            "o comando `pdfsift dump` mostra",
+            "a função `PdfPageText::chars()` devolve",
+            "- um item com *itálico* e com `código` na mesma linha;",
+            "como o [site do Pandoc](https://pandoc.org",
+            "ou pode ser o próprio endereço, como https://www.example.com.",
+            "extraído: https://www.example.com/documentacao/manual-do-usuario/capitulo-12/\
+             secao-quatro/exemplos-de-configuracao-avancada.html?versao=2026&idioma=pt-BR.",
+            "[este link aponta para a especificação do formato PDF publicada como norma \
+             internacional](https://www.iso.org/standard/75839.html)",
+            "como a seção sobre citações mais adiante",
+            "[repositório do Typst](https://github.com/typst/typst)",
+        ];
+        if !latex {
+            // LaTeX's table is a layout block (fenced, no inline markup).
+            want.extend(["| **importante** |", "| texto **forte** e *leve* |"]);
+        }
+        for w in want {
+            assert!(md.contains(w), "{}: missing {w}", pdf.display());
+        }
+        // A fully bold paragraph is not wrapped.
+        assert!(!md.contains("**Este parágrafo inteiro"), "{}", pdf.display());
+    }
+}

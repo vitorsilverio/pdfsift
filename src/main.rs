@@ -18,6 +18,7 @@ mod decorative;
 mod dump;
 mod engine;
 mod figures;
+mod footnotes;
 mod images;
 mod info;
 mod inline;
