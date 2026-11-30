@@ -169,10 +169,10 @@ fn decorative_images_are_dropped_and_content_icons_kept() {
             err.contains("decorative=5 (artifact=0 tiny=0 rule=0 repeated=5)"),
             "{rel}: {err}"
         );
-        // Without the scanned page's rendering (achado 017).
+        // Without the scanned page image (achado 017; a copied JPEG since 0.2.0-i).
         let imgs: Vec<_> = image_lines(&md)
             .into_iter()
-            .filter(|(_, d)| !d.ends_with("-page.png"))
+            .filter(|(_, d)| !d.contains("-page."))
             .collect();
         assert_eq!(imgs.len(), 7, "{rel}\n{md}");
         // No written file is the 360 × 24 ornament.
@@ -472,7 +472,8 @@ fn soft_masks_become_png_alpha() {
         assert_eq!(png_alpha(&bytes), (png::ColorType::Rgba, selo), "{rel}");
         // The photo (DCT, no mask) is still copied.
         assert!(
-            imgs.iter().any(|(_, d)| d.contains("p001-02.jpg")),
+            imgs.iter()
+                .any(|(_, d)| d.contains("p001-") && d.ends_with(".jpg")),
             "{rel}: {imgs:?}"
         );
     }
