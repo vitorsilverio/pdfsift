@@ -2,7 +2,7 @@
 //! outline, run the layout pipeline) and the output. The Markdown itself is built by
 //! the pure [`crate::markdown::render`].
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -29,15 +29,25 @@ pub struct Options {
     pub image_stats: bool,
 }
 
-/// Outline depth guard: a malicious outline can be arbitrarily deep or cyclic.
+/// Outline guards: a malicious outline can be arbitrarily deep, long or cyclic.
 const MAX_OUTLINE_DEPTH: usize = 16;
 const MAX_OUTLINE_ENTRIES: usize = 10_000;
 
+/// The outline, flattened in document order; entries without a page destination are
+/// skipped (their children are kept). `/Next` and `/First` links can form cycles that
+/// PDFium only breaks for a node pointing to itself, so every node is visited once
+/// and at most [`MAX_OUTLINE_ENTRIES`] nodes are visited in all.
 pub(crate) fn outline(doc: &PdfDocument) -> Vec<OutlineEntry> {
-    fn walk(first: &PdfBookmark, depth: usize, out: &mut Vec<OutlineEntry>) {
-        // iter_siblings() does not include the node itself.
-        for bm in std::iter::once(first.clone()).chain(first.iter_siblings()) {
-            if out.len() >= MAX_OUTLINE_ENTRIES {
+    fn walk<'a>(
+        first: PdfBookmark<'a>,
+        depth: usize,
+        seen: &mut HashSet<PdfBookmark<'a>>,
+        out: &mut Vec<OutlineEntry>,
+    ) {
+        let mut next = Some(first);
+        while let Some(bm) = next {
+            // The set is only queried, never iterated: the order stays the outline's.
+            if seen.len() >= MAX_OUTLINE_ENTRIES || !seen.insert(bm.clone()) {
                 return;
             }
             let page = bm
@@ -54,13 +64,14 @@ pub(crate) fn outline(doc: &PdfDocument) -> Vec<OutlineEntry> {
             if depth < MAX_OUTLINE_DEPTH
                 && let Some(child) = bm.first_child()
             {
-                walk(&child, depth + 1, out);
+                walk(child, depth + 1, seen, out);
             }
+            next = bm.next_sibling();
         }
     }
     let mut out = Vec::new();
     if let Some(root) = doc.bookmarks().root() {
-        walk(&root, 1, &mut out);
+        walk(root, 1, &mut HashSet::new(), &mut out);
     }
     out
 }

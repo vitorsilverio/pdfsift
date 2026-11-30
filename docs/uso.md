@@ -12,7 +12,7 @@ pdfsift - < arquivo.pdf            # lê de stdin
 pdfsift info <arquivo.pdf>         # diagnóstico antes de converter: páginas, metadados, criptografia, tags, outline,
                                    # tamanho das páginas, camada de texto (escaneadas/OCR), imagens, tokens estimados
                                    # do Markdown e o próximo comando sugerido; --json: o mesmo em uma linha JSON
-pdfsift toc <arquivo.pdf>          # só o sumário (outline ou títulos detectados), com o número de página
+pdfsift toc <arquivo.pdf> [--json] # sumário (outline, senão títulos detectados) com o intervalo de páginas de cada seção, p/ --pages
 pdfsift mcp                        # servidor MCP via stdio
 ```
 

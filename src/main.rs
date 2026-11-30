@@ -24,6 +24,7 @@ mod layout;
 mod markdown;
 mod scanned;
 mod tags;
+mod toc;
 
 use std::path::PathBuf;
 
@@ -38,6 +39,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 ///   pdfsift book.pdf --pages 10-12 | head -50
 ///   pdfsift book.pdf --no-page-markers
 ///   pdfsift paper.pdf -o paper.md --assets figures/
+///   pdfsift toc book.pdf        (sections with page ranges for --pages)
 ///
 /// Running headers, footers and page numbers are removed, columns are read in order,
 /// line-end hyphens are undone, and headings come from the outline, the tags or the
@@ -99,6 +101,15 @@ enum Command {
         /// PDF file to inspect.
         file: PathBuf,
         /// Print the same data as a JSON object (one line).
+        #[arg(long)]
+        json: bool,
+    },
+    /// Print the table of contents (outline, else detected headings) with the page
+    /// range of each section, for `pdfsift <file.pdf> --pages <range>`.
+    Toc {
+        /// PDF file to read.
+        file: PathBuf,
+        /// Print JSON: {source, pages, entries: [{level, title, page, end_page}]}.
         #[arg(long)]
         json: bool,
     },
@@ -179,6 +190,17 @@ fn main() -> Result<()> {
                 info.to_text()
             };
             convert::write_stdout(text.as_bytes())
+        }
+        Some(Command::Toc { file, json }) => {
+            let t = toc::toc(&file)?;
+            let out = if json {
+                serde_json::to_string(&t)?
+                    + "
+"
+            } else {
+                toc::text(&t)
+            };
+            convert::write_stdout(out.as_bytes())
         }
         Some(Command::Dump {
             file,
