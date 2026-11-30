@@ -92,12 +92,51 @@ Proposta:
 
 ## Modo MCP
 
-`pdfsift mcp` expõe as ferramentas via stdio:
+`pdfsift mcp` é um servidor [MCP](https://modelcontextprotocol.io) via stdio: JSON-RPC 2.0, uma mensagem por linha; stdout só leva protocolo, o resto vai para stderr. Implementação própria, sem SDK ([decisão 0008](decisoes/0008-mcp-manual.md)); revisões 2025-11-25 a 2024-11-05.
 
 | Ferramenta | Parâmetros | Retorno |
 |---|---|---|
-| `pdf_info` | `path` | metadados e diagnóstico |
-| `pdf_toc` | `path` | sumário com páginas |
-| `pdf_to_markdown` | `path`, `pages?`, `images?` | Markdown, mais os caminhos das imagens |
+| `pdf_info` | `path` | metadados e diagnóstico (no merge da 0.3.0-a) |
+| `pdf_toc` | `path` | sumário com páginas (no merge da 0.3.0-b) |
+| `pdf_to_markdown` | `path`, `pages?` (`"2-4"`), `images?` (padrão `true`) | Markdown, com as imagens em `<tmp>/pdfsift/…` por caminho absoluto; avisos num segundo bloco de texto |
 
-A configuração no cliente será algo como `{"command": "npx", "args": ["-y", "pdfsift", "mcp"]}`.
+- **Fluxo sugerido ao modelo** (nas descrições e no `instructions` do `initialize`): `pdf_info` primeiro; em PDF longo, `pdf_toc` e depois `pdf_to_markdown` com `pages`.
+- **Caminhos**: absolutos, ou relativos ao diretório de trabalho do servidor (que o cliente escolhe; no Claude Desktop não é o projeto). Arquivo inexistente responde com o diretório usado.
+- **Teto**: respostas acima de 200 000 caracteres são cortadas no fim de uma linha, com um comentário dizendo onde parou e sugerindo `pages`.
+- **Erros** de argumento ou de conversão voltam como resultado com `isError: true` e a mensagem acionável; erros de protocolo, como erro JSON-RPC.
+
+### Configuração nos clientes
+
+Pelo npm (baixa o binário com o PDFium na primeira vez):
+
+```sh
+# Claude Code
+claude mcp add pdfsift -- npx -y @vitorsilverio/pdfsift mcp
+# com o pdfsift já instalado no PATH
+claude mcp add pdfsift -- pdfsift mcp
+```
+
+Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`) e a maioria dos clientes:
+
+```json
+{
+  "mcpServers": {
+    "pdfsift": {
+      "command": "npx",
+      "args": ["-y", "@vitorsilverio/pdfsift", "mcp"]
+    }
+  }
+}
+```
+
+VS Code (`.vscode/mcp.json`):
+
+```json
+{
+  "servers": {
+    "pdfsift": { "type": "stdio", "command": "npx", "args": ["-y", "@vitorsilverio/pdfsift", "mcp"] }
+  }
+}
+```
+
+Genérico: qualquer cliente MCP com transporte stdio, comando `pdfsift` e argumento `mcp` (ou `npx -y @vitorsilverio/pdfsift mcp`). Para depurar: `npx @modelcontextprotocol/inspector pdfsift mcp`.
