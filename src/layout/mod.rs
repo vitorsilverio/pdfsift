@@ -190,6 +190,9 @@ pub struct CharSource {
     /// Level (1–6) of the nearest `H1`..`H6` structure element above the MCID (Chrome and
     /// Typst tag headings; Chrome also tags the document title `H1`).
     pub struct_heading: Option<u8>,
+    /// Number of `BlockQuote` structure elements above the MCID (0: none). Chrome and
+    /// Typst nest them; LibreOffice tagged does not (achado 025).
+    pub struct_quote: u8,
     /// The MCID is inside a `Note` or `FENote` structure element (a footnote or endnote
     /// body; Typst tags its footnotes `Note`, achado 024).
     pub struct_note: bool,
