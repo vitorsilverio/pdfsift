@@ -5,9 +5,9 @@
 //!
 //! Measured on the corpus (achados 015 and 018; gaps from the image's bottom edge to
 //! the caption block's loose top, in em of the caption's size):
-//! - below the image in 15/16 captions, 0.23–1.47 em; beside it in 1/16 (USGS Fig. 1,
+//! - below the image in 18/19 captions, 0.23–1.47 em; beside it in 1/19 (USGS Fig. 1,
 //!   left of the map, bottom-aligned); none above (tables have theirs above);
-//! - 12/16 start with a label (`Figura 1:`, `Fig. 1.`, `Figure 2.`); the unlabelled
+//! - 11/19 start with a label (`Figura 1:`, `Fig. 1.`, `Figure 2.`); the unlabelled
 //!   ones (Chrome, LibreOffice via pandoc) sit 0.23–0.55 em under the image, closer
 //!   than the next paragraph (0.90–1.03 em) or in italic;
 //! - USGS cuts a caption into blocks: the bold `Figure 2.` label, the rest of its line,
@@ -48,7 +48,7 @@ pub const BESIDE_BOTTOM_TOL: f32 = 2.0;
 /// An `/Alt` adds nothing to a caption when this share of its words is in the caption.
 /// Corpus: equal (Chrome, Typst kitchen-sink: 1.0), caption without the label (USGS
 /// Fig. 2 and 3: 1.0), paraphrase (USGS Fig. 1: 10/12 = 0.83); the real descriptions
-/// of the images document share 0.11–0.13 with their caption.
+/// of the images document share 0.14 and 0.27 with their caption.
 pub const REDUNDANT_SHARE: f32 = 0.75;
 
 /// Caption labels seen in the corpus (Portuguese and English), lowercase.
