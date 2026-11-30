@@ -258,6 +258,7 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
         images: found,
         scans,
         figures: figure_labels,
+        links: crate::links::document_links(&doc),
     };
     let text = if opts.json {
         let mut jdoc = json::document(&pages, &outline(&doc), &mopts);

@@ -504,6 +504,14 @@ pub fn strip_subset(name: &str) -> &str {
 /// Bold/italic/mono from the font name first, descriptor flags second.
 /// The reported weight is ignored on purpose: LaTeX mono reports 840 and LibreOffice
 /// reports 400 even for `Arial-BoldMT` (docs/achados/001-kitchen-sink.md, finding 2).
+/// Weight relative to the body does not help either: Chrome reports 610 for
+/// `TimesNewRomanPS-ItalicMT` and 415 for `TimesNewRomanPS-BoldMT` (achado 022).
+///
+/// Besides the usual words, the style part of the name (after the last `-` or `,`) is
+/// read for the codes of real fonts (achado 010): URW `Medi`/`MediItal`
+/// (`NimbusRomNo9L-Medi`, weight 700), Adobe `It`/`BoldIt`/`Ital`/`Obl`, and the
+/// Linux Libertine/Biolinum Type 1 codes after `T` (`TB` bold, `TI` italic with
+/// ItalicAngle −12, `TBO` bold with ItalicAngle 0: the `O` is not oblique).
 pub fn style_from_font(
     name: &str,
     force_bold: bool,
@@ -512,9 +520,25 @@ pub fn style_from_font(
 ) -> Style {
     let lower = name.to_ascii_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| lower.contains(w));
+    // Style part of `Family-Style` / `Family,Style`; empty without a separator.
+    let token = lower.rfind(['-', ',']).map_or("", |i| &lower[i + 1..]);
+    // `medium` is a different weight (500) in most families; only URW's `Medi` is bold.
+    let urw_bold = token.starts_with("medi") && !token.starts_with("medium");
+    let adobe_italic = token.ends_with("it") || token.contains("ital") || token.contains("obl");
+    let libertine = ["linlibertine", "linbiolinum"]
+        .iter()
+        .find_map(|f| lower.strip_prefix(f))
+        .and_then(|code| code.strip_prefix('t'))
+        .filter(|code| code.len() <= 3 && code.chars().all(|c| c.is_ascii_alphabetic()));
     Style {
-        bold: force_bold || has(&["bold", "black", "heavy", "semibold", "demibold"]),
-        italic: italic_flag || has(&["italic", "oblique", "slant"]),
+        bold: force_bold
+            || urw_bold
+            || libertine.is_some_and(|c| c.contains('b'))
+            || has(&["bold", "black", "heavy", "semibold", "demibold"]),
+        italic: italic_flag
+            || adobe_italic
+            || libertine.is_some_and(|c| c.contains('i'))
+            || has(&["italic", "oblique", "slant"]),
         mono: fixed_pitch
             || has(&[
                 "mono",
@@ -719,6 +743,32 @@ mod tests {
         assert!(s.bold);
         let s = style_from_font("TimesNewRomanPSMT", false, false, false);
         assert_eq!(s, Style::default());
+    }
+
+    #[test]
+    fn style_codes_of_real_fonts() {
+        let st = |n: &str| style_from_font(n, false, false, false);
+        let (b, i) = (|s: Style| s.bold, |s: Style| s.italic);
+        // achado 010: URW and Linux Libertine codes without "Bold" in the name.
+        assert!(b(st("NimbusRomNo9L-Medi")) && !i(st("NimbusRomNo9L-Medi")));
+        let s = st("NimbusRomNo9L-MediItal");
+        assert!(s.bold && s.italic);
+        assert_eq!(st("NimbusRomNo9L-Regu"), Style::default());
+        assert!(i(st("NimbusRomNo9L-ReguItal")) && !b(st("NimbusRomNo9L-ReguItal")));
+        assert!(b(st("LinLibertineTB")) && !i(st("LinLibertineTB")));
+        assert!(i(st("LinLibertineTI")) && !b(st("LinLibertineTI")));
+        assert!(b(st("LinBiolinumTBO")) && !i(st("LinBiolinumTBO")));
+        let s = st("LinLibertineTBI");
+        assert!(s.bold && s.italic);
+        assert_eq!(st("LinLibertineT"), Style::default());
+        assert_eq!(st("LinBiolinumT"), Style::default());
+        assert!(i(st("MinionPro-It")) && i(st("MinionPro-BoldIt")) && b(st("MinionPro-BoldIt")));
+        assert!(i(st("Helvetica-Oblique")) && i(st("Helvetica-BoldObl")));
+        // Not bold: Medium is another weight; names that merely end in letters.
+        assert_eq!(st("Roboto-Medium"), Style::default());
+        assert_eq!(st("Univers-Condensed"), Style::default());
+        assert_eq!(st("Calibri"), Style::default());
+        assert_eq!(st("Arial-Light"), Style::default());
     }
 
     #[test]
