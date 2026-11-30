@@ -91,7 +91,7 @@ Depois da 0.2.0 (achados 019 e 020): ícones inline na célula da tabela ou na f
 
 Microtarefas, 1ª leva (agentes em paralelo):
 - [x] **0.3.0-a** (`agent/info`): `pdfsift info` (texto curto e `--json`)
-- [ ] **0.3.0-b** (`agent/toc`): `pdfsift toc` (outline, senão títulos detectados; texto curto e `--json`)
+- [x] **0.3.0-b** (`agent/toc`): `pdfsift toc` (outline, senão títulos detectados; texto curto e `--json`)
 - [ ] **0.3.0-c** (`agent/json`): `--json` na conversão (espelho estruturado: blocos, títulos, tabelas, imagens, avisos)
 - [ ] **0.3.0-d** (`agent/avisos`): avisos acionáveis e códigos de saída (criptografado, corrompido, sem texto; questão 7 → decisão 0007)
 - [ ] **0.3.0-e** (`agent/mcp`): `pdfsift mcp` por stdio (`pdf_to_markdown`, depois `pdf_info`/`pdf_toc` no merge)
