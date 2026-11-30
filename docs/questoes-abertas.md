@@ -5,7 +5,7 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 ## Formato de saída
 1. ~~Imagens em modo stdout~~: [decisão 0004](decisoes/0004-imagens-caminhos.md).
 2. **Marcadores de página por padrão?** Custam poucos tokens e ajudam a citar. A proposta é deixá-los ligados.
-3. ~~Tabelas com células mescladas~~: [decisão 0006](decisoes/0006-celulas-mescladas.md) (proposta).
+3. ~~Tabelas com células mescladas~~: [decisão 0006](decisoes/0006-celulas-mescladas.md) (aceita).
 4. **Metadados no topo:** comentário HTML (proposta atual) ou frontmatter YAML? O YAML é mais padrão, mas alguns consumidores o exibem como texto.
 5. **Figuras vetoriais:** renderizar a região como PNG ou só emitir um marcador?
 6. ~~Notas de rodapé~~: [decisão 0005](decisoes/0005-notas-de-rodape.md) (aceita; implementada na 0.4.0-c, achado 024).
@@ -13,7 +13,7 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 6b. ~~Texto de figura~~: resolvida na 0.2.0-h (achado 020): a figura vira um PNG e os rótulos saem do texto; sem imagem (`--no-images`), um comentário `<!-- figure text -->`.
 
 ## Comportamento
-7. **Código de saída 4** (nenhum texto no documento): é erro ou sucesso com aviso? Um agente se beneficia de saber disso sem precisar ler o stderr.
+7. ~~Código de saída 4~~: [decisão 0007](decisoes/0007-codigos-de-saida.md) (aceita: código 4, Markdown escrito mesmo assim).
 8. **Hifenização:** como tratar palavras com hífen legítimo que quebram no fim da linha? Usar um dicionário? Qual idioma?
 9. **Idiomas da direita para a esquerda** (árabe, hebraico) e escrita vertical (CJK): quanto suportar no início?
 
@@ -25,7 +25,7 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 
 9e. **Célula vazia ou continuação?** Uma linha sem tinta na 1ª coluna pode ser continuação da anterior ou ter a 1ª célula vazia; no LaTeX e no LibreOffice o passo vertical é igual. (Achado 006.)
 
-9f. **Colspan só pela geometria:** quando o texto mesclado cruza a fronteira, a faixa vazia some. Dá para inferir o span sem tags nem fios? (Achado 006.)
+9f. ~~Colspan só pela geometria~~: [decisão 0009](decisoes/0009-spans-e-legendas-de-tabela.md): só no cabeçalho (rótulo centrado sobre colunas que o corpo confirma); no corpo, só com tags ou fios.
 
 9g. **Mobília em página avulsa:** remover também números de rodapé cujo valor é o número da página (31/31 no corpus, 0 falsos) ou só o `1` isolado, como hoje? E o título corrente sem número na mesma linha? (Achado 008.)
 

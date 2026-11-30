@@ -1,6 +1,6 @@
 # 0006: Tabelas com células mescladas
 
-- **Status:** proposta (recomendação; o usuário delegou a escolha ao que for mais claro para a LLM)
+- **Status:** aceita (confirmada pelo usuário em 2026-11-30; complementada pela [decisão 0009](0009-spans-e-legendas-de-tabela.md))
 - **Data:** 2026-11-29
 
 ## Contexto

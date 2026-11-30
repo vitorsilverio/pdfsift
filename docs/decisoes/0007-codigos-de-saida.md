@@ -1,6 +1,6 @@
 # 0007: Códigos de saída, erros e avisos
 
-- **Status:** proposta (recomendação para o usuário; implementada na 0.3.0-d)
+- **Status:** aceita (aprovada pelo usuário em 2026-11-30; implementada na 0.3.0-d)
 - **Data:** 2026-11-30
 
 ## Contexto
