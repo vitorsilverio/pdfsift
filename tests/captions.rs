@@ -31,6 +31,9 @@ const SEAL: &str = "Selo circular com centro vazado e anel semitransparente";
 const PHOTO_ALT: &str = "Paisagem com céu azul";
 const SEAL_ALT: &str = "Disco avermelhado";
 const CHART: &str = "Gráfico de barras de exemplo";
+/// The vector chart of the `images` document, rendered as one picture (achado 020).
+const BARS: &str = "Desempenho fictício de quatro produtores de PDF";
+const BARS_ALT: &str = "Gráfico de barras: LaTeX 42";
 
 /// Per PDF, the captioned images in reading order: the caption (start of the alt) and
 /// the start of the title (the tag `/Alt` when it adds a description).
@@ -55,25 +58,34 @@ const CASES: &[Case] = &[
     ),
     (
         "generated/images/out/chrome.pdf",
-        &[(PHOTO, Some(PHOTO_ALT)), (SEAL, Some(SEAL_ALT))],
+        &[
+            (PHOTO, Some(PHOTO_ALT)),
+            (SEAL, Some(SEAL_ALT)),
+            (BARS, Some(BARS_ALT)),
+        ],
     ),
     (
         "generated/images/out/libreoffice.pdf",
-        &[(PHOTO, None), (SEAL, None)],
+        &[(PHOTO, None), (SEAL, None), (BARS, None)],
     ),
     (
         "generated/images/out/libreoffice-tagged.pdf",
-        &[(PHOTO, None), (SEAL, None)],
+        &[(PHOTO, None), (SEAL, None), (BARS, None)],
     ),
     (
         "generated/images/out/pandoc-lualatex.pdf",
-        &[("Figura 1: Pôr do sol", None), ("Figura 2: Selo", None)],
+        &[
+            ("Figura 1: Pôr do sol", None),
+            ("Figura 2: Selo", None),
+            ("Figura 3: Desempenho", None),
+        ],
     ),
     (
         "generated/images/out/pandoc-typst.pdf",
         &[
             ("Figura 1: Pôr do sol", Some(PHOTO_ALT)),
             ("Figura 2: Selo", Some(SEAL_ALT)),
+            ("Figura 3: Desempenho", Some(BARS_ALT)),
         ],
     ),
     (
@@ -82,7 +94,14 @@ const CASES: &[Case] = &[
     ),
     (
         "third-party/arxiv/2509.09931v1.pdf",
-        &[("Fig. 1. Averaged mel-spectrograms", None)],
+        &[
+            ("Fig. 1. Averaged mel-spectrograms", None),
+            ("Fig. 2. Proposed GRU-CNN model", None),
+        ],
+    ),
+    (
+        "third-party/arxiv/2509.23299v2.pdf",
+        &[("Fig. 1: Overview of the proposed MeanFlowSE", None)],
     ),
     (
         "third-party/usgs/fs20243057.pdf",

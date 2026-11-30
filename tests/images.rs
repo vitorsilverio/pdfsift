@@ -61,12 +61,17 @@ fn image_lines(md: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// The Markdown without the metadata line, image lines (also `--no-images` alt text)
-/// and blank lines.
+/// The Markdown without the metadata line, image lines (also `--no-images` alt text),
+/// the labels of a figure without a picture (achado 020) and blank lines.
 fn text_only(md: &str) -> Vec<&str> {
     md.lines()
         .skip(1)
-        .filter(|l| !l.is_empty() && !l.starts_with("![") && !l.starts_with(r"\[image: "))
+        .filter(|l| {
+            !l.is_empty()
+                && !l.starts_with("![")
+                && !l.starts_with(r"\[image: ")
+                && !l.starts_with("<!-- figure text: ")
+        })
         .collect()
 }
 
@@ -103,9 +108,12 @@ const EXPECTED: &[(&str, usize, &str, (u32, u32))] = &[
         (480, 280),
     ),
     ("third-party/arxiv/2502.12447v3.pdf", 1, "png", (817, 606)),
-    ("third-party/arxiv/2509.09931v1.pdf", 1, "jpg", (652, 219)),
-    ("third-party/usgs/fs20243057.pdf", 6, "png", (167, 150)),
-    ("third-party/arxiv/2509.23299v2.pdf", 0, "", (0, 0)),
+    // Fig. 1 (JPEG) and Fig. 2, a vector form rendered as one picture (achado 020).
+    ("third-party/arxiv/2509.09931v1.pdf", 2, "jpg", (652, 219)),
+    // The map (a form with 4 images and a legend) is one rendered picture, then the two
+    // photos (achado 020).
+    ("third-party/usgs/fs20243057.pdf", 3, "png", (907, 525)),
+    ("third-party/arxiv/2509.23299v2.pdf", 1, "png", (740, 383)),
     ("generated/two-columns/out/chrome.pdf", 0, "", (0, 0)),
 ];
 
@@ -164,7 +172,8 @@ fn decorative_images_are_dropped_and_content_icons_kept() {
         let Some((md, dir, err)) = to_file(&pdf, &format!("decorative-{producer}"), &[]) else {
             return;
         };
-        assert!(err.contains("found=12 placed=7 "), "{rel}: {err}");
+        // 7 images and the vector chart rendered as one picture (achado 020).
+        assert!(err.contains("found=12 placed=8 "), "{rel}: {err}");
         assert!(
             err.contains("decorative=5 (artifact=0 tiny=0 rule=0 repeated=5)"),
             "{rel}: {err}"
@@ -174,7 +183,7 @@ fn decorative_images_are_dropped_and_content_icons_kept() {
             .into_iter()
             .filter(|(_, d)| !d.contains("-page."))
             .collect();
-        assert_eq!(imgs.len(), 7, "{rel}\n{md}");
+        assert_eq!(imgs.len(), 8, "{rel}\n{md}");
         // No written file is the 360 × 24 ornament.
         for (_, dest) in &imgs {
             let bytes = std::fs::read(dir.join(dest)).expect("image file");
@@ -223,23 +232,19 @@ fn alt_text_comes_from_the_caption_and_is_said_once_per_figure() {
         return;
     };
     assert_eq!(image_lines(&md)[0].0, "Gráfico de barras de exemplo");
-    // USGS: the map is one form with 4 images; its caption (beside it, achado 018) is
-    // given once, and the four images come together.
+    // USGS: the map is one form with 4 images and a text legend, rendered as one
+    // picture (achado 020); its caption (beside it, achado 018) is the alt, given once,
+    // and the legend is not repeated.
     let Some((md, ..)) = to_file(&corpus("third-party/usgs/fs20243057.pdf"), "usgs", &[]) else {
         return;
     };
-    let lines: Vec<&str> = md.lines().filter(|l| !l.is_empty()).collect();
-    let first = lines
-        .iter()
-        .position(|l| l.starts_with("![Figure 1. The 2024"))
-        .expect("map caption as alt");
-    for k in 1..4 {
-        assert!(
-            lines[first + k].starts_with(&format!("![](out_assets/p001-0{}", k + 1)),
-            "{}",
-            lines[first + k]
-        );
-    }
+    let map: Vec<&str> = md
+        .lines()
+        .filter(|l| l.starts_with("![") && l.contains("out_assets/p001-"))
+        .collect();
+    assert_eq!(map.len(), 1, "{md}");
+    assert!(map[0].starts_with("![Figure 1. The 2024"), "{}", map[0]);
+    assert!(!md.contains("EXPLANATION"), "{md}");
     // --no-images keeps the alt text only (the caption, not repeated as a paragraph).
     let Some((plain, _)) = run(&corpus("third-party/usgs/fs20243057.pdf"), &["--no-images"]) else {
         return;
@@ -259,7 +264,7 @@ fn stdout_uses_absolute_links_and_is_deterministic() {
         return;
     };
     assert_eq!(a, b);
-    let (_, dest) = image_lines(&a).pop().expect("one image");
+    let (_, dest) = image_lines(&a).into_iter().next().expect("one image");
     let dest = dest.trim_start_matches('<').trim_end_matches('>');
     assert!(Path::new(dest).is_absolute(), "{dest}");
     assert!(!dest.contains('\\'), "{dest}");

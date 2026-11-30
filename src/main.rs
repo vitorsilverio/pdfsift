@@ -17,6 +17,7 @@ mod convert;
 mod decorative;
 mod dump;
 mod engine;
+mod figures;
 mod images;
 mod layout;
 mod markdown;

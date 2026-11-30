@@ -14,7 +14,7 @@ use crate::decorative::{self, Reason};
 use crate::images::{self, Stats};
 
 use crate::markdown::{self, HeadingSource, OutlineEntry, ScanNote};
-use crate::{engine, layout, scanned, tags};
+use crate::{engine, figures, layout, scanned, tags};
 
 pub struct Options {
     /// 0-based page indices; None = all.
@@ -155,7 +155,8 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         assets.as_mut().map(|a| a as &mut dyn scanned::AssetSink),
     );
     warnings.extend(scan_warnings);
-    let (found, report) = collect_images(
+    let (found, figure_labels, report) = collect_images(
+        &doc,
         raw_doc.as_ref(),
         &pages,
         selected.as_ref(),
@@ -167,7 +168,8 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         let s = &report.stats;
         eprintln!(
             "images: found={} placed={} written={} reused={} decorative={} (artifact={} \
-             tiny={} rule={} repeated={}) failed={} capped={} jpeg={} png={}",
+             tiny={} rule={} repeated={}) failed={} capped={} jpeg={} png={} figures={} \
+             merged={} labels={}",
             s.found,
             report.placed,
             assets.as_ref().map_or(0, Assets::written),
@@ -181,7 +183,13 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
             s.capped,
             report.jpeg,
             report.png,
+            report.figures,
+            report.merged,
+            report.labels,
         );
+        for f in &report.figure_log {
+            eprintln!("figure: {f}");
+        }
     }
     let mopts = markdown::Options {
         source_name: file
@@ -197,6 +205,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
             .map(|a| a.display_dir().to_string()),
         images: found,
         scans,
+        figures: figure_labels,
     };
     let out = markdown::render(&pages, &outline(&doc), &mopts);
     warnings.extend(out.warnings);
@@ -224,6 +233,18 @@ struct ImageReport {
     decorative: BTreeMap<Reason, usize>,
     jpeg: usize,
     png: usize,
+    /// Figures rendered as one picture (achado 020), image objects merged into them,
+    /// label blocks taken out of the text, and one line per figure for `--image-stats`.
+    figures: usize,
+    merged: usize,
+    labels: usize,
+    figure_log: Vec<String>,
+}
+
+/// One thing to place on a page: an image object or a figure region.
+enum Entry<'a> {
+    Image(&'a images::Candidate),
+    Figure(&'a figures::Region),
 }
 
 /// Finds, writes and names the images of the selected pages (achado 016). Names follow
@@ -233,17 +254,23 @@ struct ImageReport {
 /// (achado 019) are left out; repetition is judged over the whole document, whatever
 /// `--pages` selects, so the decision does not depend on the selection.
 fn collect_images(
+    doc: &PdfDocument,
     raw: Option<&tags::RawDoc>,
     pages: &[layout::Page],
     selected: Option<&BTreeSet<usize>>,
     scans: &BTreeMap<usize, ScanNote>,
     mut assets: Option<&mut Assets>,
     warnings: &mut Vec<String>,
-) -> (Vec<markdown::Image>, ImageReport) {
+) -> (
+    Vec<markdown::Image>,
+    Vec<markdown::FigureLabels>,
+    ImageReport,
+) {
     let mut report = ImageReport::default();
     let mut out = Vec::new();
+    let mut labels = Vec::new();
     let Some(raw) = raw else {
-        return (out, report);
+        return (out, labels, report);
     };
     // Pass 1: the candidates of every page (no decoding), for the decorative filter.
     let mut per_page: Vec<Vec<images::Candidate>> = Vec::with_capacity(pages.len());
@@ -299,31 +326,131 @@ fn collect_images(
                 None => found.push(c),
             }
         }
-        if !wanted || found.is_empty() {
+        let scanned = matches!(
+            scans.get(&number),
+            Some(ScanNote::Scanned { .. } | ScanNote::OcrLayer)
+        );
+        if !wanted || scanned {
             continue;
         }
         let Some(rp) = PdfPageIndex::try_from(i).ok().and_then(|i| raw.page(i)) else {
             continue;
         };
-        // Images of one figure form are placed together, at the form's bounds.
-        let rects: Vec<layout::Rect> = found
+        let page = PdfPageIndex::try_from(i)
+            .ok()
+            .and_then(|i| doc.pages().get(i).ok());
+        // Figures rendered as one picture (achado 020); their image objects are merged.
+        let regions = match &page {
+            Some(page) => figures::detect(
+                lp,
+                &layout::extract::page_drawings(page, &rp.object_marks()),
+                &figures::figure_tags(&rp.structure()),
+            ),
+            None => Vec::new(),
+        };
+        let before = found.len();
+        found.retain(|c| {
+            let top = c.path.first().copied().unwrap_or(usize::MAX);
+            !regions.iter().any(|r| r.holds_image(top, &c.rect))
+        });
+        report.merged += before - found.len();
+        if found.is_empty() && regions.is_empty() {
+            continue;
+        }
+        let entries: Vec<Entry> = found
             .iter()
-            .map(|f| f.figure.map_or(f.rect, |(_, r)| r))
+            .map(Entry::Image)
+            .chain(regions.iter().map(Entry::Figure))
             .collect();
+        // Images of one figure form are placed together, at the form's bounds.
+        let rects: Vec<layout::Rect> = entries
+            .iter()
+            .map(|e| match e {
+                Entry::Image(f) => f.figure.map_or(f.rect, |(_, r)| r),
+                Entry::Figure(r) => r.rect,
+            })
+            .collect();
+        let own = |e: &Entry| match e {
+            Entry::Image(f) => f.rect,
+            Entry::Figure(r) => r.rect,
+        };
         let slots = markdown::place_images(lp, &rects);
-        let mut order: Vec<usize> = (0..found.len()).collect();
+        let mut order: Vec<usize> = (0..entries.len()).collect();
         order.sort_by(|&a, &b| {
             slots[a]
                 .cmp(&slots[b])
                 .then(rects[a].top.total_cmp(&rects[b].top))
                 .then(rects[a].left.total_cmp(&rects[b].left))
-                .then(found[a].rect.top.total_cmp(&found[b].rect.top))
-                .then(found[a].rect.left.total_cmp(&found[b].rect.left))
+                .then(own(&entries[a]).top.total_cmp(&own(&entries[b]).top))
+                .then(own(&entries[a]).left.total_cmp(&own(&entries[b]).left))
         });
         let mut n = 0;
         let mut prev: Option<(usize, String)> = None;
         for &k in &order {
-            let c = &found[k];
+            let c = match entries[k] {
+                Entry::Image(c) => c,
+                Entry::Figure(r) => {
+                    prev = None;
+                    // No picture (`--no-images`, the cap, a failed render): the
+                    // placeholder and the labels as one comment (markdown).
+                    let dest = match (assets.as_deref_mut(), &page) {
+                        (Some(_), _) if budget == 0 => {
+                            report.stats.capped += 1;
+                            None
+                        }
+                        (Some(a), Some(page)) => {
+                            let written =
+                                figures::render_region_png(page, &r.rect).and_then(|png| {
+                                    a.write(&figures::figure_name(number, n + 1), &png)
+                                });
+                            match written {
+                                Ok(link) => {
+                                    n += 1;
+                                    budget -= 1;
+                                    report.png += 1;
+                                    Some(link)
+                                }
+                                Err(e) => {
+                                    warnings.push(format!(
+                                        "page {number}: a figure could not be rendered: {e:#}"
+                                    ));
+                                    None
+                                }
+                            }
+                        }
+                        _ => None,
+                    };
+                    let rendered = dest.is_some();
+                    report.figures += 1;
+                    if rendered {
+                        report.labels += r.blocks.len();
+                    }
+                    report.figure_log.push(format!(
+                        "page {number} {:?} x={:.1} y={:.1} w={:.1} h={:.1} objects={} labels={}",
+                        r.source,
+                        r.rect.left,
+                        r.rect.top,
+                        r.rect.width(),
+                        r.rect.height(),
+                        r.objects.len(),
+                        r.blocks.len()
+                    ));
+                    labels.push(markdown::FigureLabels {
+                        page: number,
+                        rect: r.rect,
+                        blocks: r.blocks.clone(),
+                        rendered,
+                    });
+                    report.placed += 1;
+                    out.push(markdown::Image {
+                        page: number,
+                        rect: r.rect,
+                        dest,
+                        alt: r.alt.clone().unwrap_or_default(),
+                    });
+                    continue;
+                }
+            };
             let dest = match assets.as_deref_mut() {
                 None => None,
                 Some(_) if written.contains_key(&c.key) => {
@@ -383,7 +510,7 @@ fn collect_images(
             images::MAX_IMAGES
         ));
     }
-    (out, report)
+    (out, labels, report)
 }
 
 /// One line to stdout for the streaming debug commands (see the `outln!` macro). These

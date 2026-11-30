@@ -57,6 +57,24 @@ pub struct Options {
     /// Scan classification by 1-based page (achado 017). A page missing here was not
     /// classified (an empty one is then reported as possibly scanned).
     pub scans: BTreeMap<usize, ScanNote>,
+    /// Label blocks of the figures rendered as one picture (achado 020).
+    pub figures: Vec<FigureLabels>,
+}
+
+/// Blocks drawn inside a figure that [`crate::figures`] found (achado 020).
+#[derive(Clone, Debug, PartialEq)]
+pub struct FigureLabels {
+    /// 1-based page number.
+    pub page: usize,
+    /// Bounds of the figure: the [`Image`] with the same page and rect is its picture.
+    pub rect: Rect,
+    /// Indices into [`Page::blocks`]. They leave the text flow either way, so paragraphs
+    /// around the figure join as without it.
+    pub blocks: Vec<usize>,
+    /// The figure was written as a picture: its labels are dropped (the reader sees
+    /// them in the image; token economy). Otherwise (`--no-images`, a failed render)
+    /// they follow the figure's placeholder as one `figure text` comment.
+    pub rendered: bool,
 }
 
 /// An image of the document, already written (or not, with `--no-images`).
@@ -1044,11 +1062,21 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         let mut order: Vec<(usize, &Image)> = slots.into_iter().zip(page_images).collect();
         // Stable: same slot keeps the top-to-bottom order.
         order.sort_by_key(|(s, _)| *s);
+        // Labels of figures found by `figures` (achado 020) leave the text flow.
+        let labels: BTreeSet<usize> = opts
+            .figures
+            .iter()
+            .filter(|f| f.page == p.number)
+            .flat_map(|f| f.blocks.iter().copied())
+            .collect();
         // Tables first: their blocks are replaced by one item (achado 013). Headings,
         // figure text and code never take part.
         let tables = table::detect(p, |bi| {
             let b = &p.blocks[bi];
-            figure_of(b).is_none() && level_of((pi, bi)).is_none() && !b.style.mono
+            figure_of(b).is_none()
+                && !labels.contains(&bi)
+                && level_of((pi, bi)).is_none()
+                && !b.style.mono
         });
         let mut in_table = vec![None; p.blocks.len()];
         for (ti, t) in tables.iter().enumerate() {
@@ -1068,6 +1096,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                 let b = &p.blocks[bi];
                 in_table[bi].is_none()
                     && figure_of(b).is_none()
+                    && !labels.contains(&bi)
                     && level_of((pi, bi)).is_none()
                     && !b.style.mono
                     && !starts_with_list_marker(b)
@@ -1101,6 +1130,18 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
             {
                 let (alt, desc) = alts[next_image].clone();
                 items.push(Item::Image(img.dest.clone(), alt, desc));
+                // Labels of a figure without a picture (achado 020).
+                if let Some(f) = opts.figures.iter().find(|f| {
+                    !f.rendered && f.page == img.page && f.rect == img.rect && !f.blocks.is_empty()
+                }) {
+                    let texts = f
+                        .blocks
+                        .iter()
+                        .filter_map(|&bi| p.blocks.get(bi))
+                        .map(block_text)
+                        .collect();
+                    items.push(Item::FigureText((p.number, u32::MAX), texts));
+                }
                 next_image += 1;
             }
         };
@@ -1169,6 +1210,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                     .collect()
             };
             let kind = match (figure_of(b), level_of((pi, bi))) {
+                _ if labels.contains(&bi) => continue,
                 (Some(f), _) => Kind::Figure((p.number, f)),
                 (None, Some(l)) => Kind::Heading(l),
                 (None, None) if b.style.mono => Kind::Code,
@@ -1479,8 +1521,9 @@ fn continue_paragraph(items: &[Item], b: &Block, new_region: bool) -> bool {
     for it in items.iter().rev() {
         match it {
             // An image between a paragraph and its continuation (top of the next column)
-            // stays after the joined paragraph.
-            Item::PageMarker(_) | Item::Image(..) => {}
+            // stays after the joined paragraph; so do the labels of a figure without a
+            // picture (achado 020), which follow its placeholder.
+            Item::PageMarker(_) | Item::Image(..) | Item::FigureText((_, u32::MAX), _) => {}
             Item::Paragraph {
                 segs,
                 size,
