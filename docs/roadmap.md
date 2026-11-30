@@ -98,7 +98,7 @@ Microtarefas, 1ª leva (agentes em paralelo):
 
 2ª leva: **0.3.0-f** `--help` para LLMs, Agent Skill, trecho para AGENTS.md, experimento com agentes; **0.3.0-z** README, CHANGELOG, release.
 
-### 0.4.0: texto rico
+### 0.4.0: texto rico (publicada em 2026-12-01)
 - [x] Defeitos expostos pela avaliação (achado 021; resolvidos no achado 026, avaliação 95% → 97%; resta a tabela de layout cortada pela página no LaTeX): URL quebrada na linha com espaço (`usgs. gov`), item de lista que engole o parágrafo seguinte (arXiv 2509.09931), tabela de layout cortada por quebra de página, hífen não desfeito (`classifi-cation`, `submis-sions`)
 - [x] Nota de rodapé do Chrome sai como lista ordenada (`1. Notas…↩︎`)
 - [x] Ênfase inline (negrito, itálico) só no trecho; negrito por sufixos (`Medi`, `TB`, `TBO`) e peso relativo (achado 010)
@@ -116,15 +116,15 @@ Microtarefas, 1ª leva (agentes em paralelo):
 - [x] **0.4.0-e** (`agent/defeitos-021`, achado 026): URL quebrada na linha sem espaço, hífens não desfeitos (`classifi-cation`, `submis-sions`) com idioma pelo `/Lang`, tabela de layout cortada por quebra de página
 
 Microtarefas, 2ª leva:
-- [ ] **0.4.0-f** (`agent/tabela-quebra`, achado 027): tabela que continua depois da quebra de página (juntar à parte anterior, cabeçalho repetido descartado; achado 026) e célula mono que sai da tabela (achado 022)
+- [x] **0.4.0-f** (`agent/tabela-quebra`, achado 027): tabela que continua depois da quebra de página (juntar à parte anterior, cabeçalho repetido descartado; achado 026) e célula mono que sai da tabela (achado 022)
 - [x] **0.4.0-g** (`agent/titulo-em-linha`, achado 028): título em linha que se separa quando a linha justificada já foi partida (ICASSP `Baseline Systems.`, `ABSTRACT`; achado 022)
-- [ ] **0.4.0-z** (coordenador): README, CHANGELOG, release
+- [x] **0.4.0-z** (coordenador): README, CHANGELOG, release
 
 Adiados para depois da 0.4.0: campo `links` no JSON; experimento com agentes reais (adocao.md, vai para a fase de adoção da 1.0).
 
 ### 0.5.0: tabelas II
 - [ ] Células mescladas conforme a [decisão 0006](decisoes/0006-celulas-mescladas.md), com spans das tags (`/ColSpan`, `/RowSpan`, `/Scope`) por caractere
-- [ ] Tabela que continua na página seguinte (cabeçalho repetido)
+- [x] Tabela que continua na página seguinte (cabeçalho repetido) — feito na 0.4.0-f (achado 027)
 - [ ] Legenda ligada à tabela
 - [ ] Fios vetoriais (Chrome, booktabs) como confirmação de fronteiras
 - [ ] Intrusão pela coluna da direita (colunas, achado 012)

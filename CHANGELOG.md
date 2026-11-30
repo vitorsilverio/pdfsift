@@ -4,6 +4,24 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-01
+
+### Added
+- Inline emphasis (`**bold**`, `*italic*`, `***both***`) and inline code on the exact span; bold and italic also from font-name codes (`Medi`, `TB`, `It`, `Obl`…). Emphasis covering a whole heading, paragraph or quote is dropped.
+- Links from `/Link` annotations as `[text](url)` (http, https, mailto, ftp), joined across line breaks; a bare URL comes out whole from its annotation. Internal links stay plain text.
+- Footnotes as `[^n]` with `[^n]: text` at the end of the page (ADR 0005, accepted); unique labels `[^p2-1]` when numbering restarts; endnotes keep their place; JSON `footnote` items.
+- Block quotes as `>` with nesting (indentation or `BlockQuote` tags); JSON `quote` items.
+- Lists continue across page breaks; extra paragraphs of an item stay in the item; numbered markers glued to the text (`10.Remover`) are split.
+- A table split across pages is joined into one table (repeated header dropped); monospace cells stay in their table.
+- The document language (`/Lang`) is read for hyphenation.
+
+### Fixed
+- A URL broken at a line end no longer gets a space.
+- Hyphens at line ends in Word PDFs and English text are undone correctly (`classifi-cation`); real compounds kept.
+- A merged-cell label stays on its row in laid-out tables.
+- A list item no longer swallows the paragraph after it; an em dash at the start of a line is not a list marker.
+- A bold run-in heading (`**Baseline Systems.** We compare…`) stays in its paragraph.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added
@@ -64,7 +82,8 @@ First alpha.
 - Debug commands `dump` (objects, marks, ActualText, structure tree, characters) and `blocks` (layout regions and blocks).
 - Prebuilt binaries for Linux, macOS and Windows (x86_64 and arm64) with PDFium bundled, on GitHub Releases, PyPI, npm and Homebrew; source on crates.io.
 
-[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/vitorsilverio/pdfsift/compare/v0.1.0...v0.1.1
