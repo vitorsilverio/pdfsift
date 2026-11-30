@@ -1,0 +1,525 @@
+//! `pdfsift mcp`: a Model Context Protocol server over stdio (decision 0008).
+//!
+//! Transport: newline-delimited JSON-RPC 2.0 on stdin/stdout. Stdout carries protocol
+//! messages only; everything else (panics, debug) goes to stderr. Requests are handled
+//! one at a time, in order: a conversion holds the process anyway, and a sequential
+//! server needs no async runtime.
+//!
+//! Implemented: `initialize` (version negotiation), `notifications/initialized`, `ping`,
+//! `tools/list`, `tools/call`. Other notifications are ignored; other requests get
+//! "method not found".
+//!
+//! `pdf_info` and `pdf_toc` are wired through [`INFO`] and [`TOC`]: until `src/info.rs`
+//! (0.3.0-a) and `src/toc.rs` (0.3.0-b) are merged they answer with a tool error.
+
+use std::io::{self, BufRead, IsTerminal, Write};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, bail};
+use serde_json::{Value, json};
+
+use crate::{convert, dump, markdown};
+
+/// Protocol revisions this server speaks, newest first. The tools-only subset used here
+/// (text content, `isError`, `instructions`) is the same in all of them.
+const PROTOCOL_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+/// Cap on the Markdown returned by one `pdf_to_markdown` call, in characters. About
+/// 50k tokens: more than that fills a model's context with one tool result. The note
+/// that replaces the rest points to `pdf_toc` and `pages`.
+pub const MAX_CHARS: usize = 200_000;
+
+// JSON-RPC 2.0 error codes.
+const PARSE_ERROR: i64 = -32700;
+const INVALID_REQUEST: i64 = -32600;
+const METHOD_NOT_FOUND: i64 = -32601;
+const INVALID_PARAMS: i64 = -32602;
+
+/// A tool that takes only a path and answers with text.
+type PathTool = fn(&Path) -> Result<String>;
+
+/// Wiring point for 0.3.0-a: replace with a function that calls
+/// `crate::info::info(path)` and formats the `Info` as `pdfsift info` prints it.
+const INFO: PathTool =
+    |_| bail!("pdf_info is not available in this build yet; use pdf_to_markdown with \"pages\"");
+
+/// Wiring point for 0.3.0-b: replace with a function that calls
+/// `crate::toc::toc(path)` and formats the `Toc` as `pdfsift toc` prints it.
+const TOC: PathTool =
+    |_| bail!("pdf_toc is not available in this build yet; use pdf_to_markdown with \"pages\"");
+
+const INSTRUCTIONS: &str = "pdfsift converts local PDF files into structured Markdown \
+(headings, paragraphs, lists, tables, image links) with heuristics, offline. For a PDF you \
+have not seen, call pdf_info first; for long ones (more than ~20 pages) call pdf_toc and \
+then pdf_to_markdown with \"pages\" to read only the sections you need. Paths are local \
+file paths, absolute or relative to the server's working directory.";
+
+pub fn run() -> Result<()> {
+    if io::stdin().is_terminal() {
+        eprintln!(
+            "pdfsift mcp: MCP server on stdio, waiting for JSON-RPC messages. \
+             Configure it in an MCP client instead of running it by hand; Ctrl+C to quit."
+        );
+    }
+    let mut input = io::stdin().lock();
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        if input
+            .read_until(b'\n', &mut line)
+            .context("cannot read stdin")?
+            == 0
+        {
+            return Ok(()); // the client closed the stream: shut down
+        }
+        if let Some(reply) = handle_line(&line) {
+            send(&reply)?;
+        }
+    }
+}
+
+fn send(msg: &Value) -> Result<()> {
+    // Compact serialization escapes newlines inside strings: one message per line.
+    let mut text = msg.to_string();
+    text.push('\n');
+    let mut so = io::stdout().lock();
+    match so.write_all(text.as_bytes()).and_then(|()| so.flush()) {
+        // The client is gone: nothing left to serve.
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => std::process::exit(0),
+        r => r.context("cannot write to stdout"),
+    }
+}
+
+/// One line of input to at most one line of output.
+fn handle_line(line: &[u8]) -> Option<Value> {
+    let text = match std::str::from_utf8(line) {
+        Ok(t) => t.trim(),
+        Err(_) => return Some(error(Value::Null, PARSE_ERROR, "message is not UTF-8")),
+    };
+    if text.is_empty() {
+        return None;
+    }
+    let msg: Value = match serde_json::from_str(text) {
+        Ok(v) => v,
+        Err(e) => {
+            return Some(error(
+                Value::Null,
+                PARSE_ERROR,
+                &format!("parse error: {e}"),
+            ));
+        }
+    };
+    match msg {
+        // Batches were part of the 2025-03-26 revision only; answering them is cheap.
+        Value::Array(items) if items.is_empty() => {
+            Some(error(Value::Null, INVALID_REQUEST, "empty batch"))
+        }
+        Value::Array(items) => {
+            let replies: Vec<Value> = items.into_iter().filter_map(handle_message).collect();
+            (!replies.is_empty()).then_some(Value::Array(replies))
+        }
+        msg => handle_message(msg),
+    }
+}
+
+fn handle_message(msg: Value) -> Option<Value> {
+    let Value::Object(obj) = msg else {
+        return Some(error(
+            Value::Null,
+            INVALID_REQUEST,
+            "expected a JSON object",
+        ));
+    };
+    let id = obj.get("id").cloned();
+    let Some(method) = obj.get("method").and_then(Value::as_str) else {
+        // A response to a request we never send, or garbage: answer only if it has an id.
+        if obj.contains_key("result") || obj.contains_key("error") {
+            return None;
+        }
+        return id.map(|id| error(id, INVALID_REQUEST, "missing \"method\""));
+    };
+    // No id: a notification, never answered (`notifications/initialized`,
+    // `notifications/cancelled`: a request runs to completion before the next is read).
+    let id = id?;
+    if !matches!(id, Value::String(_) | Value::Number(_)) {
+        return Some(error(
+            Value::Null,
+            INVALID_REQUEST,
+            "\"id\" must be a string or a number",
+        ));
+    }
+    if obj.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
+        return Some(error(id, INVALID_REQUEST, "\"jsonrpc\" must be \"2.0\""));
+    }
+    let params = obj.get("params");
+    let result = match method {
+        "initialize" => Ok(initialize(params)),
+        "ping" => Ok(json!({})),
+        "tools/list" => Ok(json!({ "tools": tools() })),
+        "tools/call" => call_tool(params),
+        _ => Err((METHOD_NOT_FOUND, format!("method not found: {method}"))),
+    };
+    Some(match result {
+        Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
+        Err((code, message)) => error(id, code, &message),
+    })
+}
+
+fn error(id: Value, code: i64, message: &str) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
+}
+
+fn initialize(params: Option<&Value>) -> Value {
+    // Echo the client's revision when we speak it, else offer our newest; the client
+    // disconnects if it cannot use that one.
+    let asked = params
+        .and_then(|p| p.get("protocolVersion"))
+        .and_then(Value::as_str);
+    let version = asked
+        .and_then(|v| PROTOCOL_VERSIONS.iter().find(|&&s| s == v))
+        .unwrap_or(&PROTOCOL_VERSIONS[0]);
+    json!({
+        "protocolVersion": version,
+        "capabilities": { "tools": { "listChanged": false } },
+        "serverInfo": {
+            "name": "pdfsift",
+            "title": "pdfsift",
+            "version": env!("CARGO_PKG_VERSION"),
+        },
+        "instructions": INSTRUCTIONS,
+    })
+}
+
+fn path_schema() -> Value {
+    json!({
+        "type": "string",
+        "description": "Path of the PDF file: absolute, or relative to the server's working directory."
+    })
+}
+
+fn tools() -> Value {
+    // Annotations: the tools only read the PDF and talk to no network. pdf_to_markdown
+    // writes image files into a temporary directory, so it is not marked read-only.
+    json!([
+        {
+            "name": "pdf_info",
+            "title": "PDF info",
+            "description": "Metadata and diagnosis of a PDF: page count, title, author, \
+    whether pages have a text layer (scanned pages need OCR), whether it is tagged or \
+    encrypted. Cheap: call it first on a PDF you have not seen, to decide how much to read.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "path": path_schema() },
+                "required": ["path"],
+                "additionalProperties": false
+            },
+            "annotations": { "readOnlyHint": true, "openWorldHint": false }
+        },
+        {
+            "name": "pdf_toc",
+            "title": "PDF table of contents",
+            "description": "Table of contents of a PDF with the page where each section \
+    starts (from the PDF outline, else from detected headings). Use it on long PDFs (more than \
+    ~20 pages) to find the pages you need, then call pdf_to_markdown with \"pages\".",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "path": path_schema() },
+                "required": ["path"],
+                "additionalProperties": false
+            },
+            "annotations": { "readOnlyHint": true, "openWorldHint": false }
+        },
+        {
+            "name": "pdf_to_markdown",
+            "title": "PDF to Markdown",
+            "description": "Convert a PDF, or some of its pages, into structured Markdown: \
+    headings, paragraphs, lists, tables and image links, with running headers and footers \
+    removed and columns in reading order. `<!-- page: N -->` comments mark where each page \
+    starts, so you can cite pages. Images are written to a temporary directory and linked by \
+    absolute path (open the file to see a figure); images=false skips them. Output longer \
+    than 200000 characters is cut: for long PDFs call pdf_toc first and read the relevant \
+    pages. Scanned pages have no text (no OCR); they come back as page images.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "path": path_schema(),
+                    "pages": {
+                        "type": "string",
+                        "description": "Pages to convert, 1-based: \"3\", \"2-4\", \"1,5-7\". Default: all."
+                    },
+                    "images": {
+                        "type": "boolean",
+                        "description": "Write the images and link them (default true). false: text only.",
+                        "default": true
+                    }
+                },
+                "required": ["path"],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+            }
+        }
+    ])
+}
+
+type RpcResult = std::result::Result<Value, (i64, String)>;
+
+fn call_tool(params: Option<&Value>) -> RpcResult {
+    let Some(name) = params.and_then(|p| p.get("name")).and_then(Value::as_str) else {
+        return Err((INVALID_PARAMS, "missing tool \"name\"".into()));
+    };
+    let empty = json!({});
+    let args = params
+        .and_then(|p| p.get("arguments"))
+        .filter(|a| !a.is_null())
+        .unwrap_or(&empty);
+    let run: fn(&Value) -> Result<Vec<String>> = match name {
+        "pdf_info" => |a| Ok(vec![INFO(&pdf_path(a)?)?]),
+        "pdf_toc" => |a| Ok(vec![TOC(&pdf_path(a)?)?]),
+        "pdf_to_markdown" => to_markdown,
+        _ => return Err((INVALID_PARAMS, format!("unknown tool: {name}"))),
+    };
+    // Bad arguments and failed conversions are tool errors (isError), not protocol
+    // errors: the model reads them and can correct the call. A panic on a hostile PDF
+    // must not take the server down with it.
+    let texts = match catch_unwind(AssertUnwindSafe(|| run(args))) {
+        Ok(Ok(texts)) => return Ok(tool_result(texts, false)),
+        Ok(Err(e)) => vec![format!("error: {e:#}")],
+        Err(_) => vec![
+            "error: pdfsift crashed on this file (a bug: please report it with the PDF \
+             at https://github.com/vitorsilverio/pdfsift/issues)"
+                .to_string(),
+        ],
+    };
+    Ok(tool_result(texts, true))
+}
+
+fn tool_result(texts: Vec<String>, is_error: bool) -> Value {
+    let content: Vec<Value> = texts
+        .into_iter()
+        .map(|t| json!({ "type": "text", "text": t }))
+        .collect();
+    json!({ "content": content, "isError": is_error })
+}
+
+/// The `path` argument, checked so that a wrong path gets a message that says how
+/// paths are resolved.
+fn pdf_path(args: &Value) -> Result<PathBuf> {
+    let Some(raw) = args.get("path").and_then(Value::as_str) else {
+        bail!("missing \"path\": pass the path of a PDF file");
+    };
+    if raw.trim().is_empty() {
+        bail!("\"path\" is empty: pass the path of a PDF file");
+    }
+    let path = PathBuf::from(raw);
+    if !path.exists() {
+        let cwd = std::env::current_dir()
+            .map(|d| d.display().to_string())
+            .unwrap_or_else(|_| "unknown".into());
+        bail!(
+            "file not found: {raw} (relative paths are resolved against the server's \
+             working directory, {cwd}; pass an absolute path)"
+        );
+    }
+    if path.is_dir() {
+        bail!("{raw} is a directory: pass the path of a PDF file");
+    }
+    Ok(path)
+}
+
+fn to_markdown(args: &Value) -> Result<Vec<String>> {
+    let spec = match args.get("pages") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => Some(s.as_str()),
+        Some(_) => bail!("\"pages\" must be a string like \"3\", \"2-4\" or \"1,5-7\""),
+    };
+    let images = match args.get("images") {
+        None | Some(Value::Null) => true,
+        Some(Value::Bool(b)) => *b,
+        Some(_) => bail!("\"images\" must be true or false"),
+    };
+    let path = pdf_path(args)?;
+    let pages = dump::parse_pages(spec).map_err(|e| {
+        anyhow::anyhow!(
+            "invalid \"pages\" {:?} ({e}): use 1-based pages like \"3\", \"2-4\" or \"1,5-7\"",
+            spec.unwrap_or_default()
+        )
+    })?;
+    let opts = convert::Options {
+        pages,
+        output: None,
+        page_markers: true,
+        quiet: true,
+        heading_source: markdown::HeadingSource::Auto,
+        // Some(None): the default directory for stdout output, `<tmp>/pdfsift/…` with
+        // absolute links (decision 0004).
+        images: images.then_some(None),
+        image_stats: false,
+    };
+    let out = convert::convert(&path, &opts)?;
+    // An empty selection comes back as a header alone (`pages=none/N`): say so.
+    if let Some(spec) = spec
+        && let Some(total) = out
+            .markdown
+            .lines()
+            .next()
+            .and_then(|header| header.split_once(" pages=none/"))
+            .and_then(|(_, r)| r.split(|c: char| !c.is_ascii_digit()).next())
+    {
+        bail!("pages \"{spec}\" are not in this PDF, which has {total} pages");
+    }
+    let mut texts = vec![cap(out.markdown, MAX_CHARS)];
+    if !out.warnings.is_empty() {
+        let mut w = String::from("pdfsift warnings:");
+        for line in &out.warnings {
+            w.push_str("\n- ");
+            w.push_str(line);
+        }
+        texts.push(w);
+    }
+    Ok(texts)
+}
+
+/// Cuts `md` to at most `max` characters, at a line end, and says what is missing and
+/// how to get it.
+fn cap(md: String, max: usize) -> String {
+    let total = md.chars().count();
+    if total <= max {
+        return md;
+    }
+    // Byte offset of the `max`-th character, then back to the last full line.
+    let end = md.char_indices().nth(max).map_or(md.len(), |(i, _)| i);
+    let end = md[..end].rfind('\n').map_or(end, |i| i + 1);
+    let kept = &md[..end];
+    let last_page = kept
+        .rmatch_indices("<!-- page: ")
+        .next()
+        .and_then(|(i, m)| {
+            let rest = &kept[i + m.len()..];
+            rest[..rest.find(' ')?].parse::<usize>().ok()
+        });
+    let shown = kept.chars().count();
+    let next = match last_page {
+        Some(p) => format!(
+            "page {p} is cut short and the pages after it are missing. Call \
+             pdf_to_markdown again with \"pages\" (e.g. \"{p}-{}\"), or call pdf_toc to \
+             find the sections you need",
+            p + 9
+        ),
+        None => "call pdf_toc to find the sections you need, then pdf_to_markdown with \
+                 \"pages\""
+            .to_string(),
+    };
+    format!(
+        "{kept}\n<!-- pdfsift: output truncated: showing {shown} of {total} characters; \
+         {next}. -->\n"
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reply(line: &str) -> Value {
+        handle_line(line.as_bytes()).expect("a reply")
+    }
+
+    #[test]
+    fn initialize_negotiates_the_version() {
+        let r = reply(
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}"#,
+        );
+        assert_eq!(r["id"], 1);
+        assert_eq!(r["result"]["protocolVersion"], "2025-06-18");
+        assert_eq!(r["result"]["serverInfo"]["name"], "pdfsift");
+        assert!(r["result"]["capabilities"]["tools"].is_object());
+        // An unknown revision gets our newest.
+        let r = reply(
+            r#"{"jsonrpc":"2.0","id":"a","method":"initialize","params":{"protocolVersion":"1999-01-01"}}"#,
+        );
+        assert_eq!(r["id"], "a");
+        assert_eq!(r["result"]["protocolVersion"], PROTOCOL_VERSIONS[0]);
+    }
+
+    #[test]
+    fn notifications_get_no_reply() {
+        assert!(
+            handle_line(br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_none()
+        );
+        assert!(handle_line(b"\n").is_none());
+    }
+
+    #[test]
+    fn protocol_errors() {
+        assert_eq!(reply("{oops")["error"]["code"], PARSE_ERROR);
+        assert_eq!(reply("[]")["error"]["code"], INVALID_REQUEST);
+        let r = reply(r#"{"jsonrpc":"2.0","id":7,"method":"resources/list"}"#);
+        assert_eq!(r["error"]["code"], METHOD_NOT_FOUND);
+        assert_eq!(r["id"], 7);
+        let r = reply(
+            r#"{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"nope","arguments":{}}}"#,
+        );
+        assert_eq!(r["error"]["code"], INVALID_PARAMS);
+    }
+
+    #[test]
+    fn batch_and_ping() {
+        let r = reply(
+            r#"[{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","method":"notifications/initialized"}]"#,
+        );
+        let items = r.as_array().expect("a batch reply");
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0]["result"], json!({}));
+    }
+
+    #[test]
+    fn tools_are_listed_with_schemas() {
+        let r = reply(r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#);
+        let names: Vec<&str> = r["result"]["tools"]
+            .as_array()
+            .expect("tools")
+            .iter()
+            .map(|t| {
+                assert_eq!(t["inputSchema"]["type"], "object");
+                t["name"].as_str().expect("name")
+            })
+            .collect();
+        assert_eq!(names, ["pdf_info", "pdf_toc", "pdf_to_markdown"]);
+    }
+
+    #[test]
+    fn bad_arguments_are_tool_errors() {
+        for args in [
+            r#"{}"#,
+            r#"{"path":""}"#,
+            r#"{"path":"no/such/file.pdf"}"#,
+            r#"{"path":"x.pdf","pages":3}"#,
+            r#"{"path":"x.pdf","images":"yes"}"#,
+        ] {
+            let r = reply(&format!(
+                r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"pdf_to_markdown","arguments":{args}}}}}"#
+            ));
+            assert_eq!(r["result"]["isError"], true, "{args}");
+            let text = r["result"]["content"][0]["text"].as_str().expect("text");
+            assert!(text.starts_with("error: "), "{text}");
+        }
+    }
+
+    #[test]
+    fn cap_cuts_at_a_line_and_points_to_pages() {
+        let md = "<!-- page: 1 -->\nééé\n<!-- page: 2 -->\nabc\ndef\n".to_string();
+        assert_eq!(cap(md.clone(), 1000), md);
+        let out = cap(md, 40);
+        assert!(out.starts_with("<!-- page: 1 -->\nééé\n<!-- page: 2 -->\n\n<!-- pdfsift:"));
+        assert!(
+            out.contains("truncated: showing 38 of 46 characters"),
+            "{out}"
+        );
+        assert!(out.contains("\"2-11\""), "{out}");
+    }
+}

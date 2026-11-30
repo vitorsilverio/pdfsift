@@ -120,7 +120,29 @@ fn scan_notes(
     (notes, warnings)
 }
 
+/// The Markdown of a conversion and its warnings, before any output.
+pub struct Converted {
+    pub markdown: String,
+    pub warnings: Vec<String>,
+}
+
 pub fn run(file: &Path, opts: &Options) -> Result<()> {
+    let out = convert(file, opts)?;
+    if !opts.quiet {
+        for w in &out.warnings {
+            eprintln!("warning: {w}");
+        }
+    }
+    match &opts.output {
+        Some(path) => std::fs::write(path, out.markdown.as_bytes())
+            .with_context(|| format!("cannot write {}", path.display())),
+        None => write_stdout(out.markdown.as_bytes()),
+    }
+}
+
+/// Converts `file` and returns the Markdown instead of writing it (the CLI and the MCP
+/// server share it). Images are still written, where `opts` says.
+pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
     let pdfium = engine::load()?;
     let doc = pdfium.load_pdf_from_file(file, None).with_context(|| {
         format!(
@@ -209,16 +231,10 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
     };
     let out = markdown::render(&pages, &outline(&doc), &mopts);
     warnings.extend(out.warnings);
-    if !opts.quiet {
-        for w in &warnings {
-            eprintln!("warning: {w}");
-        }
-    }
-    match &opts.output {
-        Some(path) => std::fs::write(path, out.markdown.as_bytes())
-            .with_context(|| format!("cannot write {}", path.display())),
-        None => write_stdout(out.markdown.as_bytes()),
-    }
+    Ok(Converted {
+        markdown: out.markdown,
+        warnings,
+    })
 }
 
 /// What image export did, for `--image-stats` and the tests.

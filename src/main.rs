@@ -21,6 +21,7 @@ mod figures;
 mod images;
 mod layout;
 mod markdown;
+mod mcp;
 mod scanned;
 mod tags;
 
@@ -133,6 +134,11 @@ enum Command {
         #[arg(long)]
         chars: bool,
     },
+    /// Run as an MCP server on stdio (tools: pdf_info, pdf_toc, pdf_to_markdown).
+    ///
+    /// For MCP clients, e.g. `claude mcp add pdfsift -- pdfsift mcp`. Speaks
+    /// newline-delimited JSON-RPC on stdin/stdout; logs go to stderr.
+    Mcp,
 }
 
 fn main() -> Result<()> {
@@ -192,5 +198,6 @@ fn main() -> Result<()> {
             };
             blocks::run(&file, &opts)
         }
+        Some(Command::Mcp) => mcp::run(),
     }
 }

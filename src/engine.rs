@@ -17,6 +17,7 @@
 //! the current directory, hence no system fallback there.
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use anyhow::{Context, Result, anyhow};
 use pdfium_render::prelude::*;
@@ -77,7 +78,20 @@ fn candidates() -> Vec<PathBuf> {
     libs
 }
 
-pub fn load() -> Result<Pdfium> {
+/// PDFium binds once per process (pdfium-render keeps the bindings in a global and
+/// refuses a second `bind_to_library`), so the instance is kept for the next caller:
+/// the MCP server converts many files in one process.
+static PDFIUM: OnceLock<Pdfium> = OnceLock::new();
+
+pub fn load() -> Result<&'static Pdfium> {
+    if let Some(p) = PDFIUM.get() {
+        return Ok(p);
+    }
+    let pdfium = bind()?;
+    Ok(PDFIUM.get_or_init(|| pdfium))
+}
+
+fn bind() -> Result<Pdfium> {
     let libs = candidates();
     for lib in &libs {
         if lib.is_file() {
