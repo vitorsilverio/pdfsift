@@ -25,9 +25,12 @@ mod scanned;
 mod tags;
 
 use std::path::PathBuf;
+use std::process::ExitCode;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use clap::{Parser, Subcommand, ValueEnum};
+
+use engine::PdfError;
 
 /// PDF to structured Markdown for LLM agents.
 ///
@@ -41,7 +44,10 @@ use clap::{Parser, Subcommand, ValueEnum};
 /// Running headers, footers and page numbers are removed, columns are read in order,
 /// line-end hyphens are undone, and headings come from the outline, the tags or the
 /// typography. `<!-- page: N -->` comments mark page starts. Warnings go to stderr.
-/// Exit codes: 0 success (maybe with warnings), 1 error, 2 invalid usage.
+/// Exit codes: 0 success (maybe with warnings), 1 error (missing, not a PDF, damaged),
+/// 2 invalid usage, 3 encrypted (use --password), 4 no extractable text in the selected
+/// pages (scans: the Markdown is still written; run OCR).
+/// Every error and warning is one stderr line that says what to do.
 #[derive(Parser)]
 #[command(
     version,
@@ -73,9 +79,12 @@ struct Cli {
     /// Debug: print image counts (found, written, deduplicated, skipped) to stderr.
     #[arg(long, hide = true)]
     image_stats: bool,
-    /// Suppress warnings on stderr.
+    /// Suppress warnings on stderr (errors are still printed).
     #[arg(short, long)]
     quiet: bool,
+    /// Password of an encrypted PDF.
+    #[arg(long, value_name = "PASSWORD")]
+    password: Option<String>,
     /// Debug: force the heading source (validation of each source on the corpus).
     #[arg(long, value_enum, default_value_t = Headings::Auto, hide = true)]
     heading_source: Headings,
@@ -135,15 +144,40 @@ enum Command {
     },
 }
 
-fn main() -> Result<()> {
-    let cli = Cli::parse();
+fn main() -> ExitCode {
+    match run(Cli::parse()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: {e:#}");
+            // Codes of decision 0007; anything else (PDFium missing, write errors) is 1.
+            ExitCode::from(e.downcast_ref::<PdfError>().map_or(1, PdfError::exit_code))
+        }
+    }
+}
+
+/// `--pages` parsing, as a usage error (exit 2) that shows the accepted syntax.
+fn pages(spec: Option<&str>) -> Result<Option<Vec<pdfium_render::prelude::PdfPageIndex>>> {
+    dump::parse_pages(spec).map_err(|e| {
+        PdfError::Usage(format!(
+            "invalid --pages {:?} ({e}); use 1-based pages like \"3\", \"2-4\" or \"1,5-7\"",
+            spec.unwrap_or_default()
+        ))
+        .into()
+    })
+}
+
+fn run(cli: Cli) -> Result<()> {
     match cli.command {
         None => {
             let Some(file) = cli.file else {
-                bail!("no input file: run `pdfsift <file.pdf>` (see `pdfsift --help`)");
+                return Err(PdfError::Usage(
+                    "no input file: run `pdfsift <file.pdf>` (see `pdfsift --help`)".into(),
+                )
+                .into());
             };
             let opts = convert::Options {
-                pages: dump::parse_pages(cli.pages.as_deref())?,
+                pages: pages(cli.pages.as_deref())?,
+                password: cli.password,
                 output: cli.output,
                 page_markers: !cli.no_page_markers,
                 quiet: cli.quiet,
@@ -169,7 +203,7 @@ fn main() -> Result<()> {
             images,
         }) => {
             let opts = dump::Options {
-                pages: dump::parse_pages(pages.as_deref())?,
+                pages: self::pages(pages.as_deref())?,
                 paths,
                 tags: !no_tags,
                 chars,
@@ -186,7 +220,7 @@ fn main() -> Result<()> {
             chars,
         }) => {
             let opts = blocks::Options {
-                pages: dump::parse_pages(pages.as_deref())?,
+                pages: self::pages(pages.as_deref())?,
                 words,
                 chars,
             };
