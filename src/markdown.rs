@@ -19,6 +19,7 @@ use crate::layout::group::{
 use crate::layout::hyphen::{self, Candidate, Decision, DocEvidence, HyphenSignals};
 use crate::layout::table::{self, Align, Body};
 use crate::layout::{Block, Char, CharKind, Line, Page, Rect, Word};
+use crate::quotes;
 
 /// One outline (bookmark) entry, flattened in document order.
 #[derive(Clone, Debug, PartialEq)]
@@ -148,6 +149,10 @@ enum Kind {
     Code,
     /// Text drawn inside a figure: (page number, form object).
     Figure((usize, u32)),
+    /// A block quote of this depth (achado 025).
+    Quote(u8),
+    /// A further paragraph of the list item above.
+    ListPara,
 }
 
 /// The figure (form object) every word of the block is drawn in.
@@ -917,13 +922,25 @@ pub(crate) enum Item<'a> {
         size: f32,
         /// The last line reaches the block's right edge (see [`full_last_line`]).
         full_last: bool,
+        /// Block quote depth (0: not quoted; achado 025).
+        quote: u8,
     },
-    /// Marker text, marker left x and size (for nesting), the item's lines.
+    /// Marker text, marker left x and size (for nesting), the item's lines, and the x of
+    /// the item's text (a later paragraph there belongs to the item).
     List {
         marker: String,
         x: f32,
         size: f32,
         segs: Vec<Seg<'a>>,
+        text_x: f32,
+    },
+    /// A further paragraph of the list item above it, indented like its text (achado 025).
+    /// `x` and `text_x` are the item's.
+    ListPara {
+        segs: Vec<Seg<'a>>,
+        size: f32,
+        x: f32,
+        text_x: f32,
     },
     Code(String),
     /// A table (achado 013): a grid, or rows laid out by x when the grid is uncertain.
@@ -955,10 +972,18 @@ fn ends_with_colon(segs: &[Seg]) -> bool {
 const FULL_LINE_TOL: f32 = 1.0;
 
 fn full_last_line(b: &Block) -> bool {
-    b.lines.len() >= 2
-        && b.lines
+    full_last(&b.lines, b.size)
+}
+
+fn full_last(lines: &[Line], size: f32) -> bool {
+    let right = lines
+        .iter()
+        .map(|l| l.bbox.right)
+        .fold(f32::NEG_INFINITY, f32::max);
+    lines.len() >= 2
+        && lines
             .last()
-            .is_some_and(|l| l.bbox.right >= b.bbox.right - FULL_LINE_TOL * b.size)
+            .is_some_and(|l| l.bbox.right >= right - FULL_LINE_TOL * size)
 }
 
 fn starts_lowercase(b: &Block) -> bool {
@@ -1051,6 +1076,9 @@ pub(crate) fn prepare(pages: &[Page]) -> Vec<Page> {
     let mut pages = pages.to_vec();
     pages.iter_mut().for_each(mark_superscripts);
     pages
+        .iter_mut()
+        .for_each(crate::lists::split_glued_enumerators);
+    pages
 }
 
 /// Converts analysed pages into Markdown.
@@ -1090,6 +1118,8 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
     let mut ocr: Vec<usize> = Vec::new();
 
     let mut items: Vec<Item> = Vec::new();
+    // A quote the previous page ended in (achado 025).
+    let mut quote_open: Option<quotes::Open> = None;
     for (pi, p) in pages.iter().enumerate() {
         if !selected(p.number) {
             continue;
@@ -1170,6 +1200,48 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
                 })
                 .collect()
         };
+        // Block quotes and list paragraphs (achado 025): body text only.
+        let body_block = |bi: usize| {
+            let b = &p.blocks[bi];
+            !is_caption[bi]
+                && in_table[bi].is_none()
+                && figure_of(b).is_none()
+                && !labels.contains(&bi)
+                && level_of((pi, bi)).is_none()
+                && !b.style.mono
+        };
+        let list_para = list_paragraphs(p, &body_block, open_item(&items));
+        // Front matter (page 1 up to the first heading after the title): authors and
+        // abstracts are indented like quotes (LibreOffice two-columns), so only tags
+        // make a quote there.
+        let front_end = if pi == 0 {
+            let hs: Vec<usize> = (0..p.blocks.len())
+                .filter(|&bi| level_of((pi, bi)).is_some())
+                .collect();
+            match hs.as_slice() {
+                [] => p.blocks.len(),
+                [0, rest @ ..] => rest.first().copied().unwrap_or(p.blocks.len()),
+                [h, ..] => *h,
+            }
+        } else {
+            0
+        };
+        let quote_text = |bi: usize| {
+            let b = &p.blocks[bi];
+            body_block(bi)
+                && !list_para[bi]
+                && (!starts_with_list_marker(b) || quotes::attribution(b))
+        };
+        let quoted = quotes::detect(
+            p,
+            &quotes::Context {
+                eligible: &quote_text,
+                geometric: &|bi| bi >= front_end,
+                body,
+            },
+            quote_open.as_ref(),
+        );
+        quote_open = quoted.open.clone();
         let mut next_image = 0;
         let mut push_images = |items: &mut Vec<Item<'_>>, upto: usize| {
             while let Some((s, img)) = order.get(next_image)
@@ -1227,8 +1299,10 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
                 }
                 continue;
             }
-            let segs = |skip: bool| -> Vec<Seg> {
+            let range_segs = |r: std::ops::Range<usize>, skip: bool| -> Vec<Seg> {
                 b.lines
+                    .get(r)
+                    .unwrap_or(&[])
                     .iter()
                     .enumerate()
                     .map(|(k, l)| Seg {
@@ -1241,11 +1315,14 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
                     })
                     .collect()
             };
+            let segs = |skip: bool| range_segs(0..b.lines.len(), skip);
             let kind = match (figure_of(b), level_of((pi, bi))) {
                 _ if labels.contains(&bi) => continue,
                 (Some(f), _) => Kind::Figure((p.number, f)),
                 (None, Some(l)) => Kind::Heading(l),
                 (None, None) if b.style.mono => Kind::Code,
+                (None, None) if list_para[bi] => Kind::ListPara,
+                (None, None) if quoted.depth[bi] > 0 => Kind::Quote(quoted.depth[bi]),
                 (None, None) if starts_with_list_marker(b) => Kind::ListItem,
                 (None, None) => Kind::Paragraph,
             };
@@ -1275,22 +1352,56 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
                     }
                 }
                 Kind::ListItem => {
-                    let m = &b.lines[0].words[0];
-                    items.push(Item::List {
-                        marker: m.text.clone(),
-                        x: m.bbox.left,
-                        size: b.size,
-                        segs: segs(true),
-                    });
+                    // An item's block may hold more items (glued enumerators) and the
+                    // paragraph after the list (achado 025).
+                    for part in crate::lists::split_item(b) {
+                        let lines = b.lines.get(part.lines.clone()).unwrap_or(&[]);
+                        if part.item {
+                            let Some(l) = lines.first() else { continue };
+                            let Some(m) = l.words.first() else { continue };
+                            let text_x = l.words.get(1).map_or(m.bbox.right, |w| w.bbox.left);
+                            items.push(Item::List {
+                                marker: m.text.clone(),
+                                x: m.bbox.left,
+                                size: b.size,
+                                segs: range_segs(part.lines, true),
+                                text_x,
+                            });
+                        } else {
+                            items.push(Item::Paragraph {
+                                full_last: full_last(lines, b.size),
+                                segs: range_segs(part.lines, false),
+                                size: b.size,
+                                quote: 0,
+                            });
+                        }
+                    }
                 }
-                Kind::Paragraph => {
+                Kind::ListPara => {
+                    if let Some((x, text_x, _)) = open_item(&items) {
+                        items.push(Item::ListPara {
+                            segs: segs(false),
+                            size: b.size,
+                            x,
+                            text_x,
+                        });
+                    }
+                }
+                Kind::Paragraph | Kind::Quote(_) => {
+                    let quote = match kind {
+                        Kind::Quote(d) => d,
+                        _ => 0,
+                    };
                     // First block of a column or page: maybe the continuation of the
                     // last paragraph (achado 005: paragraphs cross column and page breaks).
                     let new_region = bi == 0 || p.blocks[bi - 1].region != b.region;
-                    if continue_paragraph(&items, b, new_region) {
+                    if continue_paragraph(&items, b, new_region, quote) {
                         if let Some(Item::Paragraph {
                             segs: s, full_last, ..
-                        }) = items.iter_mut().rev().find(|it| is_target(it, b.size))
+                        }) = items
+                            .iter_mut()
+                            .rev()
+                            .find(|it| is_target(it, b.size, quote))
                         {
                             s.extend(segs(false));
                             *full_last = full_last_line(b);
@@ -1301,12 +1412,14 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
                         segs: segs(false),
                         size: b.size,
                         full_last: full_last_line(b),
+                        quote,
                     });
                 }
             }
         }
         push_images(&mut items, usize::MAX);
     }
+    let items = defer_notes(items);
     Built {
         items,
         ev,
@@ -1328,6 +1441,11 @@ pub(crate) struct Nesting(Vec<(f32, usize)>);
 impl Nesting {
     pub(crate) fn clear(&mut self) {
         self.0.clear();
+    }
+
+    /// The content indent (columns) of the innermost open item.
+    pub(crate) fn content(&self) -> usize {
+        self.0.last().map_or(0, |(_, i)| *i)
     }
 
     /// Opens an item whose marker is at `x` and whose prefix is `width` columns wide;
@@ -1379,20 +1497,42 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
     ));
     let mut stack = Nesting::default();
     let mut prev_list = false;
+    // Depth of the previous item when it is a quote paragraph.
+    let mut prev_quote = 0u8;
     // The metadata comment, like a page marker, is followed directly by the next item.
     let mut prev_marker = true;
-    for it in &built.items {
+    for (idx, it) in built.items.iter().enumerate() {
         if matches!(it, Item::PageMarker(_)) && !opts.page_markers {
             continue;
         }
-        let is_list = matches!(it, Item::List { .. });
+        let is_item = matches!(it, Item::List { .. });
+        let is_list = is_item || matches!(it, Item::ListPara { .. });
         let is_marker = matches!(it, Item::PageMarker(_));
+        let quote = match it {
+            Item::Paragraph { quote, .. } => *quote,
+            _ => 0,
+        };
         if !is_list && !is_marker {
             stack.clear();
         }
+        // A page marker inside a list or a quote that goes on after it: no blank line,
+        // so the two parts read as one.
+        let inside = is_marker
+            && (prev_list || prev_quote > 0)
+            && built.items[idx + 1..]
+                .iter()
+                .find(|n| !matches!(n, Item::PageMarker(_)))
+                .is_some_and(|n| match n {
+                    Item::List { .. } => prev_list,
+                    Item::Paragraph { quote, .. } => prev_quote > 0 && *quote > 0,
+                    _ => false,
+                });
         // Separator: none after a comment, a newline between items of one list (already
-        // there), a blank line otherwise.
-        if !(prev_marker || is_list && prev_list) {
+        // there), a `>` line between paragraphs of one quote, a blank line otherwise.
+        if prev_quote > 0 && quote > 0 && !prev_marker {
+            out.push_str(&vec![">"; usize::from(prev_quote.min(quote))].join(" "));
+            out.push('\n');
+        } else if !(prev_marker || is_item && prev_list || inside) {
             out.push('\n');
         }
         match it {
@@ -1429,7 +1569,13 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
                 out.push_str(&t);
                 out.push('\n');
             }
-            Item::Paragraph { segs, .. } => {
+            Item::Paragraph { segs, quote, .. } => {
+                out.push_str(&"> ".repeat(usize::from(*quote)));
+                out.push_str(&escape_block_start(&join_lines(segs, ev)));
+                out.push('\n');
+            }
+            Item::ListPara { segs, .. } => {
+                out.push_str(&" ".repeat(stack.content()));
                 out.push_str(&escape_block_start(&join_lines(segs, ev)));
                 out.push('\n');
             }
@@ -1449,6 +1595,7 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
                 x,
                 size,
                 segs,
+                ..
             } => {
                 let prefix = list_prefix(marker);
                 let (indent, _) = stack.open(*x, *size, prefix_width(&prefix));
@@ -1458,7 +1605,10 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
                 out.push('\n');
             }
         }
-        prev_list = is_list;
+        if !is_marker {
+            prev_list = is_list;
+            prev_quote = quote;
+        }
         prev_marker = is_marker
             || matches!(
                 it,
@@ -1617,8 +1767,9 @@ pub(crate) fn group_bullet(marker: &str) -> bool {
 
 /// The paragraph a continuation block may join: the last paragraph, with only page
 /// markers and smaller paragraphs (footnotes at the bottom of the page) after it.
-fn is_target(it: &Item, size: f32) -> bool {
-    matches!(it, Item::Paragraph { size: s, .. } if (s - size).abs() <= SIZE_TOL * s.max(size))
+fn is_target(it: &Item, size: f32, quote: u8) -> bool {
+    matches!(it, Item::Paragraph { size: s, quote: q, .. }
+        if *q == quote && (s - size).abs() <= SIZE_TOL * s.max(size))
 }
 
 /// Whether block `b` continues the last paragraph, which must not end a sentence:
@@ -1627,7 +1778,7 @@ fn is_target(it: &Item, size: f32) -> bool {
 ///   Typst's run-in `Resumo` label cuts the abstract's first line into its own block;
 /// - or `b` opens a column or page and the paragraph's last line is full (a paragraph's
 ///   last line is short; Chrome two-columns p. 2 → 3 continues with `Markdown final…`).
-fn continue_paragraph(items: &[Item], b: &Block, new_region: bool) -> bool {
+fn continue_paragraph(items: &[Item], b: &Block, new_region: bool, quote: u8) -> bool {
     for it in items.iter().rev() {
         match it {
             // An image between a paragraph and its continuation (top of the next column)
@@ -1638,8 +1789,9 @@ fn continue_paragraph(items: &[Item], b: &Block, new_region: bool) -> bool {
                 segs,
                 size,
                 full_last,
+                ..
             } => {
-                if is_target(it, b.size) {
+                if is_target(it, b.size, quote) {
                     return open_ended(segs)
                         && (starts_lowercase(b)
                             || new_region && *full_last && !ends_with_colon(segs));
@@ -1653,6 +1805,148 @@ fn continue_paragraph(items: &[Item], b: &Block, new_region: bool) -> bool {
         }
     }
     false
+}
+
+/// Items a list or a quote may continue across: page markers, and the notes at the bottom
+/// of a page (paragraphs smaller than [`FOOTNOTE_RATIO`] × the list's size).
+fn crossable(it: &Item, size: f32) -> bool {
+    match it {
+        Item::PageMarker(_) => true,
+        Item::Paragraph { size: s, quote, .. } => *quote == 0 && *s < FOOTNOTE_RATIO * size,
+        _ => false,
+    }
+}
+
+/// The list item a paragraph may still belong to: the last list item or list paragraph,
+/// with only page markers and page-bottom notes after it. Its marker x, text x and size.
+fn open_item(items: &[Item]) -> Option<(f32, f32, f32)> {
+    let mut seen: Vec<&Item> = Vec::new();
+    for it in items.iter().rev() {
+        let found = match it {
+            Item::List {
+                x, text_x, size, ..
+            }
+            | Item::ListPara {
+                x, text_x, size, ..
+            } => Some((*x, *text_x, *size)),
+            _ => None,
+        };
+        if let Some(f) = found {
+            return seen.iter().all(|s| crossable(s, f.2)).then_some(f);
+        }
+        if !matches!(it, Item::PageMarker(_) | Item::Paragraph { .. }) {
+            return None;
+        }
+        seen.push(it);
+    }
+    None
+}
+
+/// Blocks that are a further paragraph of the list item above them (achado 025): every
+/// line at the item's text x (rich-text: `E um segundo parágrafo, recuado como o item`,
+/// 4 producers), which is right of the marker. Page-bottom notes between them are
+/// skipped; anything else closes the item. `open`: the item open at the page's start.
+fn list_paragraphs(
+    p: &Page,
+    body: &dyn Fn(usize) -> bool,
+    open: Option<(f32, f32, f32)>,
+) -> Vec<bool> {
+    let mut out = vec![false; p.blocks.len()];
+    let mut state = open;
+    for (bi, b) in p.blocks.iter().enumerate() {
+        if !body(bi) {
+            state = None;
+            continue;
+        }
+        if quotes::list_marker(b) {
+            let parts = crate::lists::split_item(b);
+            state = parts.last().filter(|pt| pt.item).and_then(|pt| {
+                let l = b.lines.get(pt.lines.start)?;
+                let m = l.words.first()?;
+                let tx = l.words.get(1)?.bbox.left;
+                Some((m.bbox.left, tx, b.size))
+            });
+            continue;
+        }
+        let Some((x, tx, size)) = state else {
+            continue;
+        };
+        let tol = ALIGN_TOL * size;
+        let same_size = (b.size - size).abs() <= SIZE_TOL * size.max(b.size);
+        let at_text = quotes::aligned_left(b).is_some_and(|l| (l - tx).abs() <= tol);
+        if same_size && at_text && tx - x > tol {
+            out[bi] = true;
+        } else if b.size >= FOOTNOTE_RATIO * size {
+            state = None;
+        }
+    }
+    out
+}
+
+/// Which structure an item continues across a page break: lists (items and their
+/// paragraphs) and quotes, with the item's size.
+fn run_of(it: &Item) -> Option<(bool, f32)> {
+    match it {
+        Item::List { size, .. } | Item::ListPara { size, .. } => Some((true, *size)),
+        Item::Paragraph { size, quote, .. } if *quote > 0 => Some((false, *size)),
+        _ => None,
+    }
+}
+
+/// A list or quote that goes on after a page break keeps its notes out of the way: the
+/// page-bottom notes between the two parts move after the continued part, so the list
+/// keeps its numbering and nesting (achado 011 known failure, achado 025). Paragraphs
+/// continued across pages already do the same (the note comes after the joined text).
+fn defer_notes(mut items: Vec<Item<'_>>) -> Vec<Item<'_>> {
+    let mut i = 0;
+    while i < items.len() {
+        let Some((kind, size)) = run_of(&items[i]) else {
+            i += 1;
+            continue;
+        };
+        let mut j = i + 1;
+        while j < items.len() && crossable(&items[j], size) {
+            j += 1;
+        }
+        let between = &items[i + 1..j];
+        let continues = run_of(items.get(j).unwrap_or(&Item::Code(String::new())))
+            .is_some_and(|(k, s)| k == kind && (s - size).abs() <= SIZE_TOL * s.max(size));
+        let has_break = between.iter().any(|it| matches!(it, Item::PageMarker(_)));
+        let has_note = between
+            .iter()
+            .any(|it| matches!(it, Item::Paragraph { .. }));
+        if !(continues && has_break && has_note) {
+            i += 1;
+            continue;
+        }
+        // End of the continued part: its last item of the same kind.
+        let mut end = j;
+        let mut k = j;
+        while k < items.len() {
+            match run_of(&items[k]) {
+                Some((kk, _)) if kk == kind => end = k + 1,
+                _ if matches!(items[k], Item::PageMarker(_)) => {}
+                _ => break,
+            }
+            k += 1;
+        }
+        let tail: Vec<Item> = items.drain(i + 1..end).collect();
+        let mut notes = Vec::new();
+        let mut rest = Vec::new();
+        for (n, it) in tail.into_iter().enumerate() {
+            if n < j - i - 1 && matches!(it, Item::Paragraph { .. }) {
+                notes.push(it);
+            } else {
+                rest.push(it);
+            }
+        }
+        let moved = rest.len();
+        let at = i + 1;
+        items.splice(at..at, rest.into_iter().chain(notes));
+        // Go on from the last item of the continued part (it may go on again).
+        i = at + moved - 1;
+    }
+    items
 }
 
 /// `![alt](dest)`, or `![alt](dest "description")` when the `/Alt` describes more than

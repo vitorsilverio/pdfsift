@@ -196,6 +196,8 @@ pub struct PageSignals {
     struct_actual: BTreeMap<i32, String>,
     /// MCID -> level of the nearest `H1`..`H6` ancestor element.
     struct_heading: BTreeMap<i32, u8>,
+    /// MCID -> number of `BlockQuote` elements above it (achado 025).
+    struct_quote: BTreeMap<i32, u8>,
     /// Top-level object index of the form XObject each raw char is drawn in (None
     /// outside forms).
     char_form: Vec<Option<u32>>,
@@ -234,11 +236,16 @@ impl PageSignals {
         for e in tree {
             collect_struct_heading(e, None, &mut struct_heading, 0);
         }
+        let mut struct_quote = BTreeMap::new();
+        for e in tree {
+            collect_struct_quote(e, 0, &mut struct_quote, 0);
+        }
         PageSignals {
             char_obj,
             objects,
             struct_actual,
             struct_heading,
+            struct_quote,
             char_form,
         }
     }
@@ -277,6 +284,10 @@ impl PageSignals {
             actual_text: obj.actual_text.clone(),
             struct_actual_text: obj.mcid.and_then(|m| self.struct_actual.get(&m).cloned()),
             struct_heading: obj.mcid.and_then(|m| self.struct_heading.get(&m).copied()),
+            struct_quote: obj
+                .mcid
+                .and_then(|m| self.struct_quote.get(&m).copied())
+                .unwrap_or(0),
             artifact: obj.artifact.clone(),
             hidden_text_before,
             figure: None,
@@ -390,6 +401,24 @@ fn collect_struct_heading(
     if depth < MAX_DEPTH {
         for c in &e.children {
             collect_struct_heading(c, level, out, depth + 1);
+        }
+    }
+}
+
+/// MCID -> number of `BlockQuote` elements at or above it. Chrome and Typst nest them
+/// like the source (a quote inside a quote is depth 2); LibreOffice tagged writes one
+/// flat `BlockQuote` per paragraph, so its depth is 1 at most (achado 025). Only the
+/// standard name is read (no RoleMap).
+fn collect_struct_quote(e: &Elem, inherited: u8, out: &mut BTreeMap<i32, u8>, depth: usize) {
+    let own = inherited.saturating_add(u8::from(e.kind == "BlockQuote"));
+    if own > 0 {
+        for m in &e.mcids {
+            out.entry(*m).or_insert(own);
+        }
+    }
+    if depth < MAX_DEPTH {
+        for c in &e.children {
+            collect_struct_quote(c, own, out, depth + 1);
         }
     }
 }

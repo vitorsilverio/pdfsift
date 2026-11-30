@@ -46,6 +46,12 @@ pub enum Node {
         page: usize,
         text: String,
     },
+    /// Consecutive paragraphs of a block quote; nesting is each paragraph's `depth`
+    /// (1 = quoted once, 2 = a quote inside the quote; achado 025).
+    Quote {
+        page: usize,
+        paragraphs: Vec<QuoteParagraph>,
+    },
     /// Consecutive list items of one page; nesting is each entry's `depth`.
     List {
         page: usize,
@@ -106,8 +112,16 @@ pub enum Node {
 }
 
 #[derive(Debug, PartialEq, Serialize)]
+pub struct QuoteParagraph {
+    pub text: String,
+    /// 1 = top-level quote.
+    pub depth: u8,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
 pub struct ListEntry {
     /// The item's text; an enumerator other than a number (`a)`, `(iv)`) stays in front.
+    /// Further paragraphs of the item follow after a blank line (two newlines).
     pub text: String,
     /// 0 = top level.
     pub depth: usize,
@@ -166,8 +180,10 @@ fn nodes(built: &markdown::Built) -> Vec<Node> {
     // Same nesting as the Markdown: kept across a page break, reset by any other item.
     let mut nest = Nesting::default();
     let mut prev_list = false;
+    let mut prev_quote = false;
     for it in &built.items {
-        let is_list = matches!(it, Item::List { .. });
+        let is_list = matches!(it, Item::List { .. } | Item::ListPara { .. });
+        let is_quote = matches!(it, Item::Paragraph { quote, .. } if *quote > 0);
         if !is_list && !matches!(it, Item::PageMarker(_)) {
             nest.clear();
         }
@@ -210,10 +226,35 @@ fn nodes(built: &markdown::Built) -> Vec<Node> {
                 level: *level,
                 text: text(segs),
             }),
+            Item::Paragraph { segs, quote, .. } if *quote > 0 => {
+                let para = QuoteParagraph {
+                    text: text(segs),
+                    depth: *quote,
+                };
+                match out.last_mut() {
+                    Some(Node::Quote { paragraphs, .. }) if prev_quote => paragraphs.push(para),
+                    _ => out.push(Node::Quote {
+                        page: segs.first().map_or(page, |s| s.page.number),
+                        paragraphs: vec![para],
+                    }),
+                }
+            }
             Item::Paragraph { segs, .. } => out.push(Node::Paragraph {
                 page: segs.first().map_or(page, |s| s.page.number),
                 text: text(segs),
             }),
+            Item::ListPara { segs, .. } => {
+                let t = text(segs);
+                match out.last_mut() {
+                    Some(Node::List { items, .. }) if prev_list => {
+                        if let Some(e) = items.last_mut() {
+                            e.text.push_str("\n\n");
+                            e.text.push_str(&t);
+                        }
+                    }
+                    _ => out.push(Node::Paragraph { page, text: t }),
+                }
+            }
             Item::FigureText(_, texts) => out.push(Node::FigureText {
                 page,
                 texts: texts.clone(),
@@ -228,6 +269,7 @@ fn nodes(built: &markdown::Built) -> Vec<Node> {
                 x,
                 size,
                 segs,
+                ..
             } => {
                 let prefix = markdown::list_prefix(marker);
                 let (_, depth) = nest.open(*x, *size, markdown::prefix_width(&prefix));
@@ -252,6 +294,7 @@ fn nodes(built: &markdown::Built) -> Vec<Node> {
             }
         }
         prev_list = is_list;
+        prev_quote = is_quote;
     }
     out
 }

@@ -190,6 +190,9 @@ pub struct CharSource {
     /// Level (1–6) of the nearest `H1`..`H6` structure element above the MCID (Chrome and
     /// Typst tag headings; Chrome also tags the document title `H1`).
     pub struct_heading: Option<u8>,
+    /// Number of `BlockQuote` structure elements above the MCID (0: none). Chrome and
+    /// Typst nest them; LibreOffice tagged does not (achado 025).
+    pub struct_quote: u8,
     /// Inside an `/Artifact` mark (pagination, layout, background content).
     pub artifact: Option<Artifact>,
     /// ActualText of the object right before this char's object in the content stream,
