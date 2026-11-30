@@ -254,6 +254,53 @@ impl RawDoc<'_> {
     }
 }
 
+impl RawPage<'_> {
+    /// Index of the page's only drawing, when the page (`/Rotate 0`) holds one top-level
+    /// image object drawn upright (`b = c = 0`, `a > 0`, `d > 0`) and otherwise only text
+    /// objects: the shape of a scanned page whose JPEG can be copied as the page image
+    /// (achado 017, "Cópia do JPEG"). Paths, shadings, forms or a second image (strips)
+    /// give None: the page is rendered then. Whether the text is visible is the caller's
+    /// business (furniture only, from the classification).
+    pub fn sole_image(&self) -> Option<usize> {
+        let b = self.b;
+        unsafe {
+            if b.FPDFPage_GetRotation(self.page) != 0 {
+                return None;
+            }
+            let mut image = None;
+            for i in 0..b.FPDFPage_CountObjects(self.page).max(0) {
+                let obj = b.FPDFPage_GetObject(self.page, i);
+                if obj.is_null() {
+                    return None;
+                }
+                match b.FPDFPageObj_GetType(obj) {
+                    PAGEOBJ_TEXT => {}
+                    PAGEOBJ_IMAGE if image.is_none() => image = Some((i, obj)),
+                    _ => return None,
+                }
+            }
+            let (i, obj) = image?;
+            let mut m = FS_MATRIX {
+                a: 0.0,
+                b: 0.0,
+                c: 0.0,
+                d: 0.0,
+                e: 0.0,
+                f: 0.0,
+            };
+            let upright = b.FPDFPageObj_GetMatrix(obj, &mut m) != 0
+                && m.b == 0.0
+                && m.c == 0.0
+                && m.a > 0.0
+                && m.d > 0.0;
+            if !upright {
+                return None;
+            }
+            usize::try_from(i).ok()
+        }
+    }
+}
+
 /// Scale applied to an image's clip path while measuring its mask
 /// ([`RawDoc::image_rendered_native`]). A clip 1 pt wide becomes 10 000 pt, wider than any
 /// image the pixel cap lets through at 1 px per point in either coordinate reading.
@@ -501,6 +548,7 @@ const MAX_DEPTH: usize = 64;
 
 // Values from PDFium's public headers (fpdf_edit.h / fpdfview.h). pdfium-render 0.9.6 does
 // not re-export these constants, and they are part of PDFium's stable C ABI.
+const PAGEOBJ_TEXT: c_int = 1;
 const PAGEOBJ_IMAGE: c_int = 3;
 const PAGEOBJ_FORM: c_int = 5;
 // FPDFBitmap_GetFormat values (fpdfview.h).

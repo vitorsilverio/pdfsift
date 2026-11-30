@@ -178,6 +178,29 @@ pub fn encode(raw: &RawDoc, page: &RawPage, c: &Candidate) -> Option<(Format, Ve
     Some((Format::Png, png_from_pixels(&px)?))
 }
 
+/// The JPEG of a scanned page, to write instead of rendering it (achado 017, "Cópia do
+/// JPEG"): the page is one upright image and text objects only ([`RawPage::sole_image`]),
+/// the image passes the same copy rules as any other (achado 015 rule 3, EXIF
+/// orientation) and has no mask. A noisy A4 scan rendered to PNG is ~2 MB; its JPEG is
+/// the original pixels at a fraction of that. None: render the page.
+pub fn scan_jpeg(raw: &RawDoc, page: &RawPage) -> Option<Vec<u8>> {
+    let index = page.sole_image()?;
+    let info = raw
+        .page_image_objects(page)
+        .into_iter()
+        .find(|i| i.path == [index])?;
+    if !jpeg_copyable(&info) || info.raw_len > MAX_JPEG_BYTES {
+        return None;
+    }
+    let rendered = raw.image_rendered_native(page, &info.path, MAX_PIXELS)?;
+    if translucent_alpha(&rendered).is_some() {
+        return None;
+    }
+    let data = raw.image_raw_data(page, &info.path);
+    (data.starts_with(&[0xFF, 0xD8, 0xFF]) && fnv1a(&data) == info.raw_hash && !jpeg_rotated(&data))
+        .then_some(data)
+}
+
 /// The stored JPEG stream of a copyable candidate, re-checked on the bytes themselves.
 fn copyable_jpeg(raw: &RawDoc, page: &RawPage, c: &Candidate) -> Option<Vec<u8>> {
     if !c.jpeg || c.key.0 > MAX_JPEG_BYTES {
