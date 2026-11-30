@@ -61,6 +61,55 @@ Decisões de formato:
 - **Texto alternativo da imagem:** usa a legenda detectada ("Figura 1: …"), se houver. Senão, o atributo `/Alt` da tag. Senão, fica vazio.
 - **Tabelas com células mescladas** saem como pipe table achatada, com o valor repetido em cada célula coberta ([decisão 0006](decisoes/0006-celulas-mescladas.md), proposta); sem grade segura, como bloco de layout.
 
+## Saída estruturada (`--json`)
+
+`pdfsift arquivo.pdf --json` (ou `--json -o saida.json`) emite um documento JSON espelho da conversão, para programas e agentes que querem a estrutura em vez do texto. É escrito a partir da **mesma lista de itens** que o Markdown (`markdown::build`), então as decisões são idênticas: títulos, parágrafos juntados entre colunas e páginas, listas, tabelas, imagens e legendas, avisos de página. As imagens são gravadas como no Markdown ([decisão 0004](decisoes/0004-imagens-caminhos.md)), e `path` é o mesmo link que o Markdown usaria.
+
+Diferenças só de forma:
+- os marcadores de página viram o campo `page` de cada item (a página onde o item começa); não há itens de página;
+- o texto é **simples**, sem escape de Markdown (`*`, `_`, `[`… saem como estão): quem consome JSON lê strings, não Markdown;
+- os avisos aparecem em `warnings` (os mesmos de stderr, na mesma ordem; stderr continua recebendo-os, salvo com `-q`).
+
+Chaves em ordem fixa, UTF-8, JSON indentado com 2 espaços e uma quebra de linha final; mesma entrada, mesma saída.
+
+```json
+{
+  "source": "relatorio.pdf",
+  "pages": { "selected": [1, 2], "total": 12 },
+  "images_dir": "relatorio_assets/",
+  "warnings": ["page 2 has no text layer (scanned?): saved to relatorio_assets/p002-page.png; run OCR if its text is needed"],
+  "items": [
+    { "type": "heading", "page": 1, "level": 1, "text": "Relatório Anual 2025" },
+    { "type": "paragraph", "page": 1, "text": "Texto do parágrafo, já sem hifenização." },
+    { "type": "list", "page": 1, "ordered": true, "items": [
+        { "text": "Primeiro", "depth": 0, "number": 1 },
+        { "text": "Subitem", "depth": 1 } ] },
+    { "type": "table", "page": 1, "header": ["Trimestre", "Receita"],
+      "rows": [["T1", "1,2M"]], "align": ["left", "right"] },
+    { "type": "image", "page": 1, "path": "relatorio_assets/p001-01.png",
+      "alt": "Figura 1: Evolução da receita", "kind": "image" },
+    { "type": "scanned_page", "page": 2 },
+    { "type": "image", "page": 2, "path": "relatorio_assets/p002-page.png", "alt": "", "kind": "scan" }
+  ]
+}
+```
+
+Tipos de item (`type`), todos com `page`:
+
+| `type` | Campos | Markdown correspondente |
+|---|---|---|
+| `heading` | `level` (1–6), `text` | `#`… |
+| `paragraph` | `text` | parágrafo |
+| `list` | `ordered` (o primeiro item é numerado), `items: [{text, depth, number?}]` | itens consecutivos da mesma página; `depth` 0 = topo; um rótulo como `a)` fica no início de `text` |
+| `code` | `text` | bloco cercado |
+| `table` | `header`, `rows`, `align` (`left`/`right`/`center` por coluna) | pipe table |
+| `table_layout` | `text` (palavras dispostas por x) | bloco de layout de tabela incerta |
+| `image` | `path` (null com `--no-images`), `alt`, `title?` (o `/Alt` quando diz mais que a legenda), `kind`: `image` \| `figure` (figura renderizada inteira, achado 020) \| `scan` (página digitalizada) | `![alt](path "title")` |
+| `figure_text` | `texts` | `<!-- figure text: … -->` |
+| `scanned_page` / `ocr_page` / `no_text_layer` / `blank_page` | — | comentários `<!-- pdfsift: page N … -->` |
+
+`images_dir` é null quando nenhuma imagem foi gravada. Com `--no-images`, uma imagem sem texto alternativo não gera item (como no Markdown).
+
 ## Onde ficam as imagens **(?)**
 
 Proposta:

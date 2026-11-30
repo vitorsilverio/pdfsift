@@ -1,6 +1,6 @@
 //! `pdfsift <file.pdf>`: the PDFium side of the conversion (open the file, read the
 //! outline, run the layout pipeline) and the output. The Markdown itself is built by
-//! the pure [`crate::markdown::render`].
+//! the pure [`crate::markdown::render`] (or, with `--json`, [`crate::json::document`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io::{self, Write};
@@ -14,7 +14,7 @@ use crate::decorative::{self, Reason};
 use crate::images::{self, Stats};
 
 use crate::markdown::{self, HeadingSource, OutlineEntry, ScanNote};
-use crate::{engine, figures, layout, scanned, tags};
+use crate::{engine, figures, json, layout, scanned, tags};
 
 pub struct Options {
     /// 0-based page indices; None = all.
@@ -27,6 +27,15 @@ pub struct Options {
     pub images: Option<Option<PathBuf>>,
     /// Debug: print image counts to stderr (hidden `--image-stats`).
     pub image_stats: bool,
+    /// Emit the JSON document ([`crate::json`]) instead of Markdown.
+    pub json: bool,
+}
+
+/// The converted text (Markdown, or JSON with [`Options::json`]) and every warning of
+/// the conversion. Images are already written.
+pub struct Converted {
+    pub text: String,
+    pub warnings: Vec<String>,
 }
 
 /// Outline guards: a malicious outline can be arbitrarily deep, long or cyclic.
@@ -131,7 +140,26 @@ pub(crate) fn scan_notes(
     (notes, warnings)
 }
 
+/// `pdfsift <file.pdf>`: converts, prints the warnings (unless `--quiet`) and writes
+/// the output to the `-o` file or stdout.
 pub fn run(file: &Path, opts: &Options) -> Result<()> {
+    let out = convert(file, opts)?;
+    if !opts.quiet {
+        for w in &out.warnings {
+            eprintln!("warning: {w}");
+        }
+    }
+    match &opts.output {
+        Some(path) => std::fs::write(path, out.text.as_bytes())
+            .with_context(|| format!("cannot write {}", path.display())),
+        None => write_stdout(out.text.as_bytes()),
+    }
+}
+
+/// Converts `file` without printing anything (`opts.output` and `opts.quiet` only
+/// decide where images go and nothing else): for `run` and for callers that want the
+/// text in memory.
+pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
     let pdfium = engine::load()?;
     let doc = pdfium.load_pdf_from_file(file, None).with_context(|| {
         format!(
@@ -218,18 +246,17 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         scans,
         figures: figure_labels,
     };
-    let out = markdown::render(&pages, &outline(&doc), &mopts);
-    warnings.extend(out.warnings);
-    if !opts.quiet {
-        for w in &warnings {
-            eprintln!("warning: {w}");
-        }
-    }
-    match &opts.output {
-        Some(path) => std::fs::write(path, out.markdown.as_bytes())
-            .with_context(|| format!("cannot write {}", path.display())),
-        None => write_stdout(out.markdown.as_bytes()),
-    }
+    let text = if opts.json {
+        let mut jdoc = json::document(&pages, &outline(&doc), &mopts);
+        warnings.append(&mut jdoc.warnings);
+        jdoc.warnings = warnings.clone();
+        json::to_string(&jdoc)
+    } else {
+        let out = markdown::render(&pages, &outline(&doc), &mopts);
+        warnings.extend(out.warnings);
+        out.markdown
+    };
+    Ok(Converted { text, warnings })
 }
 
 /// What image export did, for `--image-stats` and the tests.
