@@ -110,6 +110,9 @@ pub struct Output {
     pub warnings: Vec<String>,
     /// Which heading source was used (for debugging and tests).
     pub heading_source: Option<HeadingSource>,
+    /// The emitted headings in order: level, plain text (not escaped), 1-based page.
+    /// `pdfsift toc` lists them when the PDF has no outline.
+    pub headings: Vec<(u8, String, usize)>,
 }
 
 // ---------------------------------------------------------------- tolerances
@@ -1055,10 +1058,19 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
     let pages = prepare(pages);
     let built = build(&pages, outline, opts);
     let markdown = markdown_text(&built, opts);
+    let headings = built
+        .items
+        .iter()
+        .filter_map(|it| match it {
+            Item::Heading(l, segs, (page, _, _)) => Some((*l, join_lines(segs, &built.ev), *page)),
+            _ => None,
+        })
+        .collect();
     Output {
         markdown,
         warnings: built.warnings,
         heading_source: Some(built.heading_source),
+        headings,
     }
 }
 

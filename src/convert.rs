@@ -2,7 +2,7 @@
 //! outline, run the layout pipeline) and the output. The Markdown itself is built by
 //! the pure [`crate::markdown::render`] (or, with `--json`, [`crate::json::document`]).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -38,15 +38,25 @@ pub struct Converted {
     pub warnings: Vec<String>,
 }
 
-/// Outline depth guard: a malicious outline can be arbitrarily deep or cyclic.
+/// Outline guards: a malicious outline can be arbitrarily deep, long or cyclic.
 const MAX_OUTLINE_DEPTH: usize = 16;
 const MAX_OUTLINE_ENTRIES: usize = 10_000;
 
-fn outline(doc: &PdfDocument) -> Vec<OutlineEntry> {
-    fn walk(first: &PdfBookmark, depth: usize, out: &mut Vec<OutlineEntry>) {
-        // iter_siblings() does not include the node itself.
-        for bm in std::iter::once(first.clone()).chain(first.iter_siblings()) {
-            if out.len() >= MAX_OUTLINE_ENTRIES {
+/// The outline, flattened in document order; entries without a page destination are
+/// skipped (their children are kept). `/Next` and `/First` links can form cycles that
+/// PDFium only breaks for a node pointing to itself, so every node is visited once
+/// and at most [`MAX_OUTLINE_ENTRIES`] nodes are visited in all.
+pub(crate) fn outline(doc: &PdfDocument) -> Vec<OutlineEntry> {
+    fn walk<'a>(
+        first: PdfBookmark<'a>,
+        depth: usize,
+        seen: &mut HashSet<PdfBookmark<'a>>,
+        out: &mut Vec<OutlineEntry>,
+    ) {
+        let mut next = Some(first);
+        while let Some(bm) = next {
+            // The set is only queried, never iterated: the order stays the outline's.
+            if seen.len() >= MAX_OUTLINE_ENTRIES || !seen.insert(bm.clone()) {
                 return;
             }
             let page = bm
@@ -63,13 +73,14 @@ fn outline(doc: &PdfDocument) -> Vec<OutlineEntry> {
             if depth < MAX_OUTLINE_DEPTH
                 && let Some(child) = bm.first_child()
             {
-                walk(&child, depth + 1, out);
+                walk(child, depth + 1, seen, out);
             }
+            next = bm.next_sibling();
         }
     }
     let mut out = Vec::new();
     if let Some(root) = doc.bookmarks().root() {
-        walk(&root, 1, &mut out);
+        walk(root, 1, &mut HashSet::new(), &mut out);
     }
     out
 }
@@ -78,7 +89,7 @@ fn outline(doc: &PdfDocument) -> Vec<OutlineEntry> {
 /// `sink` (None with `--no-images`): the page's own JPEG when it is the whole page
 /// ([`images::scan_jpeg`]), a rendered PNG otherwise. A page whose only visible text is page furniture (a stamped page number on a
 /// scan: [`scanned::PageKind::Mixed`] with no body block) is a scan too.
-fn scan_notes(
+pub(crate) fn scan_notes(
     doc: &PdfDocument,
     raw: Option<&tags::RawDoc>,
     pages: &[layout::Page],
@@ -250,7 +261,7 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
 
 /// What image export did, for `--image-stats` and the tests.
 #[derive(Default)]
-struct ImageReport {
+pub(crate) struct ImageReport {
     stats: Stats,
     /// Images placed in the Markdown (each reference counts).
     placed: usize,
@@ -262,10 +273,12 @@ struct ImageReport {
     png: usize,
     /// Figures rendered as one picture (achado 020), image objects merged into them,
     /// label blocks taken out of the text, and one line per figure for `--image-stats`.
-    figures: usize,
+    pub figures: usize,
     merged: usize,
     labels: usize,
     figure_log: Vec<String>,
+    /// Distinct image data placed (decorative ones left out), for `pdfsift info`.
+    pub distinct: BTreeSet<images::Key>,
 }
 
 /// One thing to place on a page: an image object or a figure region.
@@ -280,7 +293,7 @@ enum Entry<'a> {
 /// pages are skipped: the page itself is rendered (achado 017). Decorative images
 /// (achado 019) are left out; repetition is judged over the whole document, whatever
 /// `--pages` selects, so the decision does not depend on the selection.
-fn collect_images(
+pub(crate) fn collect_images(
     doc: &PdfDocument,
     raw: Option<&tags::RawDoc>,
     pages: &[layout::Page],
@@ -523,6 +536,7 @@ fn collect_images(
             }
             prev = key;
             report.placed += 1;
+            report.distinct.insert(c.key);
             out.push(markdown::Image {
                 page: number,
                 rect: rects[k],
