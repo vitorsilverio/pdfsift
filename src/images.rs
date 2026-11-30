@@ -159,14 +159,127 @@ fn jpeg_copyable(info: &ImageInfo) -> bool {
 /// The file contents: the JPEG stream as stored, or a PNG of the native pixels. None
 /// when PDFium cannot decode it or it is over the caps.
 pub fn encode(raw: &RawDoc, page: &RawPage, c: &Candidate) -> Option<(Format, Vec<u8>)> {
-    if c.jpeg && c.key.0 <= MAX_JPEG_BYTES {
-        let data = raw.image_raw_data(page, &c.path);
-        if data.starts_with(&[0xFF, 0xD8, 0xFF]) && fnv1a(&data) == c.key.1 {
+    // `GetBitmap` ignores `/SMask` and `FPDFPageObj_HasTransparency` does not see it
+    // (achado 015, items 2–3), so the only way to know is to render: every image pays
+    // one native-size render. A JPEG with a mask (LibreOffice stores PNGs with alpha as
+    // DCT + SMask, achado 014) is decoded and written as PNG with the alpha.
+    let rendered = raw.image_rendered_native(page, &c.path, MAX_PIXELS);
+    let alpha = rendered.as_ref().and_then(translucent_alpha);
+    if c.jpeg && alpha.is_none() {
+        if let Some(data) = copyable_jpeg(raw, page, c) {
             return Some((Format::Jpeg, data));
         }
     }
     let px = raw.image_pixels(page, &c.path, MAX_PIXELS)?;
+    let px = match alpha {
+        Some(a) => with_alpha(&px, &a)?,
+        None => px,
+    };
     Some((Format::Png, png_from_pixels(&px)?))
+}
+
+/// The stored JPEG stream of a copyable candidate, re-checked on the bytes themselves.
+fn copyable_jpeg(raw: &RawDoc, page: &RawPage, c: &Candidate) -> Option<Vec<u8>> {
+    if !c.jpeg || c.key.0 > MAX_JPEG_BYTES {
+        return None;
+    }
+    let data = raw.image_raw_data(page, &c.path);
+    (data.starts_with(&[0xFF, 0xD8, 0xFF]) && fnv1a(&data) == c.key.1 && !jpeg_rotated(&data))
+        .then_some(data)
+}
+
+/// True when the JPEG carries an EXIF orientation other than "normal" (1). PDF ignores
+/// EXIF (the page draws the pixels as stored), but image viewers apply it: the copy
+/// would open rotated or mirrored compared to the page. Such files are decoded to PNG.
+/// Only the segments before the scan data are read; a malformed header counts as normal.
+pub fn jpeg_rotated(data: &[u8]) -> bool {
+    let mut i = 2;
+    while i + 4 <= data.len() && data[i] == 0xFF {
+        let marker = data[i + 1];
+        if marker == 0xDA || marker == 0xD9 {
+            break;
+        }
+        let len = usize::from(u16::from_be_bytes([data[i + 2], data[i + 3]]));
+        let Some(seg) = data.get(i + 4..i + 2 + len.max(2)) else {
+            break;
+        };
+        if marker == 0xE1 && seg.starts_with(b"Exif  ") {
+            return exif_orientation(&seg[6..]).is_some_and(|o| o > 1);
+        }
+        i += 2 + len;
+    }
+    false
+}
+
+/// Orientation tag (0x0112) of IFD0 in a TIFF block.
+fn exif_orientation(tiff: &[u8]) -> Option<u16> {
+    let le = match tiff.get(..2)? {
+        b"II" => true,
+        b"MM" => false,
+        _ => return None,
+    };
+    let u16_at = |o: usize| -> Option<u16> {
+        let b = [*tiff.get(o)?, *tiff.get(o + 1)?];
+        Some(if le {
+            u16::from_le_bytes(b)
+        } else {
+            u16::from_be_bytes(b)
+        })
+    };
+    let u32_at = |o: usize| -> Option<u32> {
+        let b = [
+            *tiff.get(o)?,
+            *tiff.get(o + 1)?,
+            *tiff.get(o + 2)?,
+            *tiff.get(o + 3)?,
+        ];
+        Some(if le {
+            u32::from_le_bytes(b)
+        } else {
+            u32::from_be_bytes(b)
+        })
+    };
+    let ifd = usize::try_from(u32_at(4)?).ok()?;
+    let n = usize::from(u16_at(ifd)?);
+    (0..n.min(256)).find_map(|k| {
+        let e = ifd + 2 + 12 * k;
+        (u16_at(e)? == 0x0112).then(|| u16_at(e + 8)).flatten()
+    })
+}
+
+/// The alpha plane of a native-size render ([`RawDoc::image_rendered_native`]) when some
+/// pixel is not fully opaque; None for an opaque image (no mask, or a mask that is all
+/// 255, like the three USGS map insets of achado 015), which keeps its old output.
+pub fn translucent_alpha(rendered: &NativePixels) -> Option<Vec<u8>> {
+    if rendered.channels != 4 {
+        return None;
+    }
+    let alpha: Vec<u8> = rendered.data.chunks_exact(4).map(|p| p[3]).collect();
+    alpha.iter().any(|&a| a < 255).then_some(alpha)
+}
+
+/// `GetBitmap`'s exact colours (grey or RGB) with the render's alpha, as RGBA. The colour
+/// comes from the decoder, not from the render, so it is the image's own pixels even under
+/// fully transparent areas. None when the sizes disagree.
+pub fn with_alpha(px: &NativePixels, alpha: &[u8]) -> Option<NativePixels> {
+    let n = usize::try_from(px.width).ok()? * usize::try_from(px.height).ok()?;
+    let ch = usize::from(px.channels);
+    if alpha.len() != n || px.data.len() != n * ch || !matches!(ch, 1 | 3 | 4) {
+        return None;
+    }
+    let mut data = Vec::with_capacity(n * 4);
+    for (p, &a) in px.data.chunks_exact(ch).zip(alpha) {
+        match ch {
+            1 => data.extend_from_slice(&[p[0], p[0], p[0], a]),
+            _ => data.extend_from_slice(&[p[0], p[1], p[2], a]),
+        }
+    }
+    Some(NativePixels {
+        width: px.width,
+        height: px.height,
+        channels: 4,
+        data,
+    })
 }
 
 /// PNG with the smallest pixel format that loses nothing: alpha dropped when every pixel
@@ -329,6 +442,93 @@ mod tests {
         let mut bad = px(3, &[1, 2, 3]);
         bad.data.pop();
         assert!(png_from_pixels(&bad).is_none());
+    }
+
+    #[test]
+    fn alpha_is_kept_only_when_some_pixel_is_not_opaque() {
+        let rendered = |a: [u8; 4]| NativePixels {
+            width: 2,
+            height: 2,
+            channels: 4,
+            data: a.iter().flat_map(|&x| [9, 9, 9, x]).collect(),
+        };
+        assert_eq!(translucent_alpha(&rendered([255; 4])), None);
+        assert_eq!(
+            translucent_alpha(&rendered([255, 0, 115, 255])),
+            Some(vec![255, 0, 115, 255])
+        );
+        // Colour from the decoder, alpha from the render; grey is expanded.
+        let grey = NativePixels {
+            width: 2,
+            height: 1,
+            channels: 1,
+            data: vec![10, 20],
+        };
+        let rgba = with_alpha(&grey, &[0, 200]).unwrap();
+        assert_eq!(rgba.channels, 4);
+        assert_eq!(rgba.data, vec![10, 10, 10, 0, 20, 20, 20, 200]);
+        let (c, .., d) = decode(&png_from_pixels(&rgba).unwrap());
+        assert_eq!(
+            (c, d),
+            (png::ColorType::GrayscaleAlpha, vec![10, 0, 20, 200])
+        );
+        assert!(
+            with_alpha(&grey, &[0]).is_none(),
+            "size mismatch is refused"
+        );
+    }
+
+    /// SOI, APP0 (JFIF), APP1 (Exif, IFD0 with one Orientation entry), SOS.
+    fn jpeg_with_orientation(little_endian: bool, orientation: u16) -> Vec<u8> {
+        let u16b = |v: u16| {
+            if little_endian {
+                v.to_le_bytes()
+            } else {
+                v.to_be_bytes()
+            }
+        };
+        let u32b = |v: u32| {
+            if little_endian {
+                v.to_le_bytes()
+            } else {
+                v.to_be_bytes()
+            }
+        };
+        let mut tiff = Vec::new();
+        tiff.extend_from_slice(if little_endian { b"II" } else { b"MM" });
+        tiff.extend_from_slice(&u16b(42));
+        tiff.extend_from_slice(&u32b(8));
+        tiff.extend_from_slice(&u16b(1));
+        tiff.extend_from_slice(&u16b(0x0112));
+        tiff.extend_from_slice(&u16b(3));
+        tiff.extend_from_slice(&u32b(1));
+        tiff.extend_from_slice(&u16b(orientation));
+        tiff.extend_from_slice(&[0, 0]);
+        tiff.extend_from_slice(&u32b(0));
+        let mut app1 = b"Exif  ".to_vec();
+        app1.extend_from_slice(&tiff);
+        let mut j = vec![0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 0, 0, 0xFF, 0xE1];
+        j.extend_from_slice(&u16::try_from(app1.len() + 2).unwrap().to_be_bytes());
+        j.extend_from_slice(&app1);
+        j.extend_from_slice(&[0xFF, 0xDA, 0, 2, 0xFF, 0xD9]);
+        j
+    }
+
+    #[test]
+    fn exif_orientation_other_than_normal_blocks_the_copy() {
+        for le in [true, false] {
+            assert!(!jpeg_rotated(&jpeg_with_orientation(le, 1)));
+            assert!(jpeg_rotated(&jpeg_with_orientation(le, 6)));
+        }
+        // No Exif, truncated or garbage: treated as normal, never a panic.
+        assert!(!jpeg_rotated(&[
+            0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 0, 0, 0xFF, 0xDA
+        ]));
+        let mut cut = jpeg_with_orientation(true, 6);
+        cut.truncate(20);
+        assert!(!jpeg_rotated(&cut));
+        assert!(!jpeg_rotated(&[0xFF, 0xD8, 0xFF, 0xE1, 0xFF, 0xFF]));
+        assert!(!jpeg_rotated(&[]));
     }
 
     #[test]

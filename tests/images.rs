@@ -342,3 +342,89 @@ fn repeated_images_are_written_once_and_tiny_ones_skipped() {
     let after = body.iter().position(|l| *l == "After the images.").unwrap();
     assert_eq!(after - before, 3, "{md}");
 }
+
+/// Colour type and alpha histogram (alpha 0, 1–254, 255) of a PNG.
+fn png_alpha(png_bytes: &[u8]) -> (png::ColorType, [usize; 3]) {
+    let mut r = png::Decoder::new(std::io::Cursor::new(png_bytes))
+        .read_info()
+        .expect("PNG");
+    let mut buf = vec![0; r.output_buffer_size().expect("size")];
+    let info = r.next_frame(&mut buf).expect("frame");
+    buf.truncate(info.buffer_size());
+    let step = match info.color_type {
+        png::ColorType::Rgba => 4,
+        png::ColorType::GrayscaleAlpha => 2,
+        c => return (c, [0, 0, 0]),
+    };
+    let mut h = [0; 3];
+    for p in buf.chunks_exact(step) {
+        h[match p[step - 1] {
+            0 => 0,
+            255 => 2,
+            _ => 1,
+        }] += 1;
+    }
+    (info.color_type, h)
+}
+
+/// `/SMask` is applied (achado 016, "Máscara e alfa"): `selo.png` (red disk, transparent
+/// hole, translucent ring) comes back with the source's exact alpha in all 5 producers,
+/// including LibreOffice's DCT + SMask (written as PNG, not copied); the ACM figure gets
+/// its mask; images without a mask stay opaque (the USGS photos' rounded clip paths are
+/// not a mask).
+#[test]
+fn soft_masks_become_png_alpha() {
+    // selo.png: 160 × 160, 8960 transparent, 3424 translucent, 13216 opaque pixels.
+    let selo = [8960, 3424, 13216];
+    for name in [
+        "chrome",
+        "libreoffice",
+        "libreoffice-tagged",
+        "pandoc-lualatex",
+        "pandoc-typst",
+    ] {
+        let rel = format!("generated/images/out/{name}.pdf");
+        let Some((md, dir, err)) = to_file(&corpus(&rel), &format!("alpha-{name}"), &[]) else {
+            return;
+        };
+        let imgs = image_lines(&md);
+        let selo_link = imgs
+            .iter()
+            .find(|(_, d)| d.contains("p002-01"))
+            .unwrap_or_else(|| panic!("{rel}: no p002-01\n{md}\n{err}"));
+        assert!(selo_link.1.ends_with(".png"), "{rel}: {selo_link:?}");
+        let bytes = std::fs::read(dir.join(&selo_link.1)).expect("selo");
+        assert_eq!(png_size(&bytes), (160, 160), "{rel}");
+        assert_eq!(png_alpha(&bytes), (png::ColorType::Rgba, selo), "{rel}");
+        // The photo (DCT, no mask) is still copied.
+        assert!(
+            imgs.iter().any(|(_, d)| d.contains("p001-02.jpg")),
+            "{rel}: {imgs:?}"
+        );
+    }
+    let Some((md, dir, _)) = to_file(
+        &corpus("third-party/arxiv/2502.12447v3.pdf"),
+        "alpha-acm",
+        &[],
+    ) else {
+        return;
+    };
+    let (_, dest) = &image_lines(&md)[0];
+    let (color, h) = png_alpha(&std::fs::read(dir.join(dest)).expect("ACM figure"));
+    assert_eq!(color, png::ColorType::Rgba);
+    assert_eq!(h, [326_504, 29_099, 139_499], "ACM SMask: 66 % transparent");
+    let Some((md, dir, _)) = to_file(
+        &corpus("third-party/usgs/fs20243057.pdf"),
+        "alpha-usgs",
+        &[],
+    ) else {
+        return;
+    };
+    for (_, dest) in image_lines(&md) {
+        let (color, _) = png_alpha(&std::fs::read(dir.join(&dest)).expect("USGS image"));
+        assert!(
+            matches!(color, png::ColorType::Rgb | png::ColorType::Grayscale),
+            "{dest}: {color:?}"
+        );
+    }
+}
