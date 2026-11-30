@@ -171,6 +171,174 @@ impl RawDoc<'_> {
     }
 }
 
+impl RawDoc<'_> {
+    /// The image object at `path` rendered with its own masks (`/SMask`, `/Mask`) at its
+    /// **native** pixel size, as RGBA (achado 016, "Máscara e alfa").
+    ///
+    /// `FPDFImageObj_GetRenderedBitmap` sizes its output from the object's matrix (1 px
+    /// per point: 72 dpi, achado 015, item 2), so the matrix is set to `[w 0 0 h 0 0]`
+    /// for the call: the image is drawn 1:1, pixel on pixel (colours equal `GetBitmap`'s
+    /// on every corpus image), and only the mask is new. The call also applies the
+    /// object's **clip path** (USGS p. 2: InDesign's rounded frame left a 2 px transparent
+    /// border on two photos without any mask), which is page geometry, not image data: the
+    /// clip is scaled [`CLIP_NEUTRAL_SCALE`] times about its centre for the call, so it
+    /// covers the whole image. Matrix and clip are restored before returning. This mutates
+    /// the raw document only, never the one rendered or read for text. None when PDFium
+    /// cannot render it, the size is over `max_pixels`, or the bitmap is not `w × h`.
+    pub fn image_rendered_native(
+        &self,
+        page: &RawPage,
+        path: &[usize],
+        max_pixels: u64,
+    ) -> Option<NativePixels> {
+        let b = self.b;
+        unsafe {
+            let obj = object_at(b, page.page, path)?;
+            if b.FPDFPageObj_GetType(obj) != PAGEOBJ_IMAGE {
+                return None;
+            }
+            let (mut pw, mut ph) = (0u32, 0u32);
+            if b.FPDFImageObj_GetImagePixelSize(obj, &mut pw, &mut ph) == 0
+                || pw == 0
+                || ph == 0
+                || u64::from(pw) * u64::from(ph) > max_pixels
+                // The sides go through f32, exact only up to 2^24.
+                || pw > 1 << 24
+                || ph > 1 << 24
+            {
+                return None;
+            }
+            let mut saved = FS_MATRIX {
+                a: 0.0,
+                b: 0.0,
+                c: 0.0,
+                d: 0.0,
+                e: 0.0,
+                f: 0.0,
+            };
+            if b.FPDFPageObj_GetMatrix(obj, &mut saved) == 0 {
+                return None;
+            }
+            let native = FS_MATRIX {
+                a: pw as f32,
+                b: 0.0,
+                c: 0.0,
+                d: ph as f32,
+                e: 0.0,
+                f: 0.0,
+            };
+            if b.FPDFPageObj_SetMatrix(obj, &native) == 0 {
+                return None;
+            }
+            let centre = clip_centre(b, obj);
+            if let Some((cx, cy)) = centre {
+                let k = CLIP_NEUTRAL_SCALE;
+                b.FPDFPageObj_TransformClipPath(obj, k, 0.0, 0.0, k, cx - k * cx, cy - k * cy);
+            }
+            let bm = b.FPDFImageObj_GetRenderedBitmap(self.doc, page.page, obj);
+            // Restore before anything can return: later calls (bounds, other images of a
+            // form) must see the document as it was. The clip comes back within ~1e-4 pt
+            // (f32 points scaled up and down).
+            if let Some((cx, cy)) = centre {
+                let k = 1.0 / CLIP_NEUTRAL_SCALE;
+                b.FPDFPageObj_TransformClipPath(obj, k, 0.0, 0.0, k, cx - k * cx, cy - k * cy);
+            }
+            b.FPDFPageObj_SetMatrix(obj, &saved);
+            if bm.is_null() {
+                return None;
+            }
+            let px = bitmap_pixels(b, bm);
+            b.FPDFBitmap_Destroy(bm);
+            px.filter(|p| p.width == pw && p.height == ph && p.channels == 4)
+        }
+    }
+}
+
+impl RawPage<'_> {
+    /// Index of the page's only drawing, when the page (`/Rotate 0`) holds one top-level
+    /// image object drawn upright (`b = c = 0`, `a > 0`, `d > 0`) and otherwise only text
+    /// objects: the shape of a scanned page whose JPEG can be copied as the page image
+    /// (achado 017, "Cópia do JPEG"). Paths, shadings, forms or a second image (strips)
+    /// give None: the page is rendered then. Whether the text is visible is the caller's
+    /// business (furniture only, from the classification).
+    pub fn sole_image(&self) -> Option<usize> {
+        let b = self.b;
+        unsafe {
+            if b.FPDFPage_GetRotation(self.page) != 0 {
+                return None;
+            }
+            let mut image = None;
+            for i in 0..b.FPDFPage_CountObjects(self.page).max(0) {
+                let obj = b.FPDFPage_GetObject(self.page, i);
+                if obj.is_null() {
+                    return None;
+                }
+                match b.FPDFPageObj_GetType(obj) {
+                    PAGEOBJ_TEXT => {}
+                    PAGEOBJ_IMAGE if image.is_none() => image = Some((i, obj)),
+                    _ => return None,
+                }
+            }
+            let (i, obj) = image?;
+            let mut m = FS_MATRIX {
+                a: 0.0,
+                b: 0.0,
+                c: 0.0,
+                d: 0.0,
+                e: 0.0,
+                f: 0.0,
+            };
+            let upright = b.FPDFPageObj_GetMatrix(obj, &mut m) != 0
+                && m.b == 0.0
+                && m.c == 0.0
+                && m.a > 0.0
+                && m.d > 0.0;
+            if !upright {
+                return None;
+            }
+            usize::try_from(i).ok()
+        }
+    }
+}
+
+/// Scale applied to an image's clip path while measuring its mask
+/// ([`RawDoc::image_rendered_native`]). A clip 1 pt wide becomes 10 000 pt, wider than any
+/// image the pixel cap lets through at 1 px per point in either coordinate reading.
+const CLIP_NEUTRAL_SCALE: f64 = 1e4;
+
+/// Centre of the bounding box of the object's clip path points, None without a clip.
+unsafe fn clip_centre(b: &dyn PdfiumLibraryBindings, obj: FPDF_PAGEOBJECT) -> Option<(f64, f64)> {
+    unsafe {
+        let clip = b.FPDFPageObj_GetClipPath(obj);
+        if clip.is_null() {
+            return None;
+        }
+        let mut bb: Option<[f32; 4]> = None;
+        for p in 0..b.FPDFClipPath_CountPaths(clip).clamp(0, 1024) {
+            for k in 0..b.FPDFClipPath_CountPathSegments(clip, p).clamp(0, 1 << 16) {
+                let seg = b.FPDFClipPath_GetPathSegment(clip, p, k);
+                let (mut x, mut y) = (0f32, 0f32);
+                if seg.is_null()
+                    || b.FPDFPathSegment_GetPoint(seg, &mut x, &mut y) == 0
+                    || !x.is_finite()
+                    || !y.is_finite()
+                {
+                    continue;
+                }
+                bb = Some(match bb {
+                    None => [x, y, x, y],
+                    Some(r) => [r[0].min(x), r[1].min(y), r[2].max(x), r[3].max(y)],
+                });
+            }
+        }
+        let r = bb?;
+        Some((
+            (f64::from(r[0]) + f64::from(r[2])) / 2.0,
+            (f64::from(r[1]) + f64::from(r[3])) / 2.0,
+        ))
+    }
+}
+
 /// Decoded pixels, packed rows, 8 bits per channel: 1 = grey, 3 = RGB, 4 = RGBA.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NativePixels {
@@ -380,6 +548,7 @@ const MAX_DEPTH: usize = 64;
 
 // Values from PDFium's public headers (fpdf_edit.h / fpdfview.h). pdfium-render 0.9.6 does
 // not re-export these constants, and they are part of PDFium's stable C ABI.
+const PAGEOBJ_TEXT: c_int = 1;
 const PAGEOBJ_IMAGE: c_int = 3;
 const PAGEOBJ_FORM: c_int = 5;
 // FPDFBitmap_GetFormat values (fpdfview.h).

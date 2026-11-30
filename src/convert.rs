@@ -65,11 +65,13 @@ fn outline(doc: &PdfDocument) -> Vec<OutlineEntry> {
     out
 }
 
-/// Classifies the selected pages (achado 017) and renders the scanned ones through
-/// `sink` (None with `--no-images`). A page whose only visible text is page furniture (a stamped page number on a
+/// Classifies the selected pages (achado 017) and writes the scanned ones through
+/// `sink` (None with `--no-images`): the page's own JPEG when it is the whole page
+/// ([`images::scan_jpeg`]), a rendered PNG otherwise. A page whose only visible text is page furniture (a stamped page number on a
 /// scan: [`scanned::PageKind::Mixed`] with no body block) is a scan too.
 fn scan_notes(
     doc: &PdfDocument,
+    raw: Option<&tags::RawDoc>,
     pages: &[layout::Page],
     selected: Option<&BTreeSet<usize>>,
     mut sink: Option<&mut dyn scanned::AssetSink>,
@@ -95,8 +97,16 @@ fn scan_notes(
             let Some(sink) = sink.as_deref_mut() else {
                 return ScanNote::Scanned { image: None };
             };
-            let image = scanned::render_page_png(&page)
-                .and_then(|png| sink.write(&scanned::page_image_name(p.number), &png));
+            // One upright JPEG and nothing else visible: copy it (achado 017).
+            let jpeg = raw.and_then(|r| {
+                let rp = r.page(PdfPageIndex::try_from(i).ok()?)?;
+                images::scan_jpeg(r, &rp)
+            });
+            let image = match jpeg {
+                Some(jpg) => sink.write(&scanned::page_image_name(p.number, "jpg"), &jpg),
+                None => scanned::render_page_png(&page)
+                    .and_then(|png| sink.write(&scanned::page_image_name(p.number, "png"), &png)),
+            };
             match image {
                 Ok(link) => ScanNote::Scanned { image: Some(link) },
                 Err(e) => {
@@ -139,6 +149,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
     };
     let (scans, scan_warnings) = scan_notes(
         &doc,
+        raw_doc.as_ref(),
         &pages,
         selected.as_ref(),
         assets.as_mut().map(|a| a as &mut dyn scanned::AssetSink),

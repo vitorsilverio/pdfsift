@@ -304,9 +304,10 @@ pub trait AssetSink {
     fn write(&mut self, name: &str, bytes: &[u8]) -> anyhow::Result<String>;
 }
 
-/// File name of a rendered page (ADR 0004 naming, `page` instead of the image number).
-pub fn page_image_name(page: usize) -> String {
-    format!("p{page:03}-page.png")
+/// File name of a page image (ADR 0004 naming, `page` instead of the image number):
+/// `ext` is `png` for a rendered page, `jpg` for a copied scan JPEG.
+pub fn page_image_name(page: usize, ext: &str) -> String {
+    format!("p{page:03}-page.{ext}")
 }
 
 #[cfg(test)]
@@ -322,7 +323,8 @@ mod tests {
         assert!((w as f32 - 2400.0 * 2384.0 / 3370.0).abs() <= 1.0);
         assert_eq!(render_size(0.0, 842.0), None);
         assert_eq!(render_size(f32::NAN, 842.0), None);
-        assert_eq!(page_image_name(7), "p007-page.png");
+        assert_eq!(page_image_name(7, "png"), "p007-page.png");
+        assert_eq!(page_image_name(4, "jpg"), "p004-page.jpg");
     }
 
     const A4: (f32, f32) = (595.0, 842.0);

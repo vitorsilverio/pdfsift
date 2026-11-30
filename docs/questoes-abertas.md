@@ -35,7 +35,7 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 
 9j. **Texto invisível em páginas normais** (render mode 3 fora de scans): filtrar ou manter? E uma página `Mixed` com pouco texto visível sobre um scan sem OCR deveria gerar aviso? (Achado 017.)
 
-9k. **Alfa nas imagens:** imagem RGBA com cor preta sob a transparência deve ser exportada com alfa (hoje o `GetBitmap` ignora a SMask)? A moldura de alfa das fotos JPX do USGS é reamostragem ou opacidade real? (Achado 015.)
+9k. ~~**Alfa nas imagens**~~ resolvida na 0.2.0-i (achado 016, "Máscara e alfa"): PNG RGBA quando algum pixel é translúcido. Texto original: imagem RGBA com cor preta sob a transparência deve ser exportada com alfa (hoje o `GetBitmap` ignora a SMask)? A moldura de alfa das fotos JPX do USGS é reamostragem ou opacidade real? (Achado 015.)
 
 9l. **`--no-images`:** hoje emite `\[image: alt\]` (escolha da 0.2.0-c). Manter, ou só o alt como texto, ou nada quando não houver alt? (Achado 016.)
 

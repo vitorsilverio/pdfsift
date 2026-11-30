@@ -1150,7 +1150,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                 items.push(Item::Scanned(p.number, image.clone()));
                 warnings.push(match image {
                     Some(path) => format!(
-                        "page {} has no text layer (scanned?): rendered to {path}; run OCR \
+                        "page {} has no text layer (scanned?): saved to {path}; run OCR \
                          if its text is needed",
                         p.number
                     ),
