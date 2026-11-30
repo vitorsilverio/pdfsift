@@ -5,19 +5,22 @@ Estado atual para retomar uma sessão interrompida. Atualize ao fim de cada roda
 ## Prioridade (definida pelo usuário em 2026-11-29)
 Não precisamos ser perfeitos: **bom o bastante para ser a melhor opção**. Primeiro, ser claramente melhor que `pdftotext` e publicar rápido (alfa 0.1.0); depois, subir versões com melhorias.
 
-## Última rodada (2026-11-29, concluída)
-Dois agentes `heuristic-implementer` em worktrees manuais (`.worktrees/<nome>`, branch `agent/<nome>`; o isolamento de worktree do harness não funciona nesta máquina):
+## Rodada atual (2026-11-30, em andamento): 0.5.0 tabelas II
+Cinco agentes em worktrees manuais (`.worktrees/<nome>`, branch `agent/<nome>`):
 
-| Branch | Tarefa | Achado |
+| Branch | Microtarefa | Achado |
 |---|---|---|
-| ~~`agent/markdown`~~ | Feito: merge em main (achado 011). Primeira saída Markdown: `pdfsift <arquivo.pdf>` → títulos, parágrafos (fusão entre colunas/páginas), desifenização ligada, listas simples; comparação com `pdftotext` | 011 |
-| ~~`agent/colunas2`~~ | Feito: merge em main ([achado 012](achados/012-colunas-robustas.md)) | 012 |
+| `agent/tabela-tags` | 0.5.0-a: spans pelas tags `TD`/`/ColSpan`/`/RowSpan`, emissão achatada | 029 |
+| `agent/tabela-fios` | 0.5.0-b: fios vetoriais; colspan geométrico só no cabeçalho | 030 |
+| `agent/legenda-tabela` | 0.5.0-c: legenda ligada à tabela, `caption` no JSON | 031 |
+| `agent/intrusao-direita` | 0.5.0-d: tabela que entra na medianiz pela coluna da direita | 032 |
+| `agent/corpus-tabelas` | 0.5.0-e: documento `tables-ii` no corpus e linha de base | 033 |
 
-Os agentes fazem commits pequenos e frequentes e mantêm `docs/achados/<n>-*.md` atualizado com o progresso ("Estado" no topo).
+No merge, a e b têm cada uma uma função pura de achatamento em `table.rs`: unir as duas numa só. Depois: 0.5.0-f (validar no `tables-ii`) e 0.5.0-z (release). Decisões da rodada: 0006 e 0007 aceitas, 0009 nova.
 
 ## Estado (2026-11-29)
 
-Alfa 0.1.0 publicada em todos os canais ([release-0.1.0.md](release-0.1.0.md)); trusted publishing configurado no npm e no crates.io; `CHANGELOG.md` criado. O roadmap agora é por versão (0.1.1 → 1.0.0), com milestones de mesmo nome no GitHub (sem issues: a fonte da verdade é `docs/roadmap.md`). 0.2.0 (imagens) publicada em 2026-11-30. 0.3.0 (interface para agentes) publicada em 2026-11-30; 0.4.0 (texto rico) em 2026-12-01. Próxima: **0.5.0 (tabelas II)**, a dividir em microtarefas. Pendente do usuário: aprovar a decisão 0007 (código 4). Documentação para usuários: só README e `llms.txt` (decisão do usuário).
+Alfa 0.1.0 publicada em todos os canais ([release-0.1.0.md](release-0.1.0.md)); trusted publishing configurado no npm e no crates.io; `CHANGELOG.md` criado. O roadmap agora é por versão (0.1.1 → 1.0.0), com milestones de mesmo nome no GitHub (sem issues: a fonte da verdade é `docs/roadmap.md`). 0.2.0 (imagens) publicada em 2026-11-30. 0.3.0 (interface para agentes) publicada em 2026-11-30; 0.4.0 (texto rico) em 2026-12-01. Próxima: **0.5.0 (tabelas II)**, a dividir em microtarefas. Documentação para usuários: só README e `llms.txt` (decisão do usuário).
 
 ## Como retomar
 1. `git worktree list` e `git log --oneline main..agent/<nome>` para ver o que cada branch já tem.
