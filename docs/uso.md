@@ -139,10 +139,12 @@ Proposta:
 
 ## `--help` pensado para LLMs
 
-- Curto: cabe numa olhada.
-- Com 4 ou 5 exemplos reais logo no início.
-- Lista os códigos de saída.
-- `pdfsift --help` deve bastar para um agente usar a ferramenta corretamente sem ler mais nada.
+- Curto: cabe numa olhada (54 linhas; `tests/help.rs` limita a 60).
+- `-h` e `--help` imprimem a mesma ajuda compacta, uma linha por opção (flag própria: o `--help` do clap põe cada descrição em outra linha e dobra o tamanho); vale também para os subcomandos.
+- Ordem: uma linha do que é; 7 exemplos no fluxo `info` → `toc` → `--pages`, mais `-o`, `--json` e `mcp`; uso, comandos e opções; como ler a saída (comentário do topo, `<!-- page: N -->`, caminho das imagens no stdout e com `-o`, página escaneada); os códigos de saída 0–4, um por linha, com a ação.
+- Diz que as páginas são a ordem do PDF a partir de 1 (não a numeração impressa) e que o arquivo é um caminho local.
+- `dump` e `blocks` continuam visíveis, marcados como `Debug:`.
+- `pdfsift --help` deve bastar para um agente usar a ferramenta corretamente sem ler mais nada; o que não coube (esquema do `--json`, armadilhas) está na [Agent Skill](../integrations/skill/pdfsift/SKILL.md). Teste a seco e avaliação: [achado 021](achados/021-avaliacao-agentes.md).
 
 ## Modo MCP
 

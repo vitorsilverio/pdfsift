@@ -64,3 +64,7 @@ Criar um experimento reprodutível:
 3. Medir se o agente escolhe a ferramenta, a precisão das respostas e os tokens consumidos.
 
 O resultado vira argumento no README e orienta melhorias no `--help` e no formato de saída.
+
+**Feito (0.3.0-f):** o passo 1 e uma medida sem agente, a *respondibilidade*: `evals/` tem 14 perguntas estruturais sobre o corpus e verifica se a resposta aparece inteira e no lugar (linha da tabela, item de lista, título, ordem) nas saídas do pdfsift e do `pdftotext`. Resultado em [achado 021](achados/021-avaliacao-agentes.md): 42/44 intactas no pdfsift, 10/44 no `pdftotext` e 19/44 no `pdftotext -layout`, com ~4% mais tokens que o texto cru. Os passos 2 e 3 (agentes reais) continuam pendentes e podem reusar o `evals/questions.json`.
+
+Os canais de configuração explícita estão em [`integrations/`](../integrations/): a Agent Skill, o trecho para `AGENTS.md` e o comando do MCP.
