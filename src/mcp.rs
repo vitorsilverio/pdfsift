@@ -9,17 +9,18 @@
 //! `tools/list`, `tools/call`. Other notifications are ignored; other requests get
 //! "method not found".
 //!
-//! `pdf_info` and `pdf_toc` are wired through [`INFO`] and [`TOC`]: until `src/info.rs`
-//! (0.3.0-a) and `src/toc.rs` (0.3.0-b) are merged they answer with a tool error.
+//! The tools reuse the CLI commands: [`crate::info`], [`crate::toc`] and
+//! [`crate::convert`]. Their errors ([`crate::engine::PdfError`], written for the
+//! command line) are reworded for the tool arguments by [`for_tools`].
 
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 
-use crate::{convert, dump, markdown};
+use crate::{convert, dump, info, markdown, toc};
 
 /// Protocol revisions this server speaks, newest first. The tools-only subset used here
 /// (text content, `isError`, `instructions`) is the same in all of them.
@@ -35,19 +36,6 @@ const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
 const METHOD_NOT_FOUND: i64 = -32601;
 const INVALID_PARAMS: i64 = -32602;
-
-/// A tool that takes only a path and answers with text.
-type PathTool = fn(&Path) -> Result<String>;
-
-/// Wiring point for 0.3.0-a: replace with a function that calls
-/// `crate::info::info(path)` and formats the `Info` as `pdfsift info` prints it.
-const INFO: PathTool =
-    |_| bail!("pdf_info is not available in this build yet; use pdf_to_markdown with \"pages\"");
-
-/// Wiring point for 0.3.0-b: replace with a function that calls
-/// `crate::toc::toc(path)` and formats the `Toc` as `pdfsift toc` prints it.
-const TOC: PathTool =
-    |_| bail!("pdf_toc is not available in this build yet; use pdf_to_markdown with \"pages\"");
 
 const INSTRUCTIONS: &str = "pdfsift converts local PDF files into structured Markdown \
 (headings, paragraphs, lists, tables, image links) with heuristics, offline. For a PDF you \
@@ -198,6 +186,13 @@ fn path_schema() -> Value {
     })
 }
 
+fn password_schema() -> Value {
+    json!({
+        "type": "string",
+        "description": "Password of an encrypted PDF. Only when an error asks for it."
+    })
+}
+
 fn tools() -> Value {
     // Annotations: the tools only read the PDF and talk to no network. pdf_to_markdown
     // writes image files into a temporary directory, so it is not marked read-only.
@@ -210,7 +205,7 @@ fn tools() -> Value {
     encrypted. Cheap: call it first on a PDF you have not seen, to decide how much to read.",
             "inputSchema": {
                 "type": "object",
-                "properties": { "path": path_schema() },
+                "properties": { "path": path_schema(), "password": password_schema() },
                 "required": ["path"],
                 "additionalProperties": false
             },
@@ -224,7 +219,7 @@ fn tools() -> Value {
     ~20 pages) to find the pages you need, then call pdf_to_markdown with \"pages\".",
             "inputSchema": {
                 "type": "object",
-                "properties": { "path": path_schema() },
+                "properties": { "path": path_schema(), "password": password_schema() },
                 "required": ["path"],
                 "additionalProperties": false
             },
@@ -252,7 +247,8 @@ fn tools() -> Value {
                         "type": "boolean",
                         "description": "Write the images and link them (default true). false: text only.",
                         "default": true
-                    }
+                    },
+                    "password": password_schema()
                 },
                 "required": ["path"],
                 "additionalProperties": false
@@ -279,8 +275,11 @@ fn call_tool(params: Option<&Value>) -> RpcResult {
         .filter(|a| !a.is_null())
         .unwrap_or(&empty);
     let run: fn(&Value) -> Result<Vec<String>> = match name {
-        "pdf_info" => |a| Ok(vec![INFO(&pdf_path(a)?)?]),
-        "pdf_toc" => |a| Ok(vec![TOC(&pdf_path(a)?)?]),
+        "pdf_info" => |a| {
+            let text = info::info(&pdf_path(a)?, password(a)?)?.to_text();
+            Ok(vec![next_steps_for_tools(&text)])
+        },
+        "pdf_toc" => |a| Ok(vec![toc::text(&toc::toc(&pdf_path(a)?, password(a)?)?)]),
         "pdf_to_markdown" => to_markdown,
         _ => return Err((INVALID_PARAMS, format!("unknown tool: {name}"))),
     };
@@ -289,7 +288,7 @@ fn call_tool(params: Option<&Value>) -> RpcResult {
     // must not take the server down with it.
     let texts = match catch_unwind(AssertUnwindSafe(|| run(args))) {
         Ok(Ok(texts)) => return Ok(tool_result(texts, false)),
-        Ok(Err(e)) => vec![format!("error: {e:#}")],
+        Ok(Err(e)) => vec![format!("error: {}", for_tools(&format!("{e:#}")))],
         Err(_) => vec![
             "error: pdfsift crashed on this file (a bug: please report it with the PDF \
              at https://github.com/vitorsilverio/pdfsift/issues)"
@@ -332,6 +331,48 @@ fn pdf_path(args: &Value) -> Result<PathBuf> {
     Ok(path)
 }
 
+fn password(args: &Value) -> Result<Option<&str>> {
+    match args.get("password") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.as_str())),
+        Some(_) => bail!("\"password\" must be a string"),
+    }
+}
+
+/// The shared error messages name CLI flags (`rerun with --password <password>`); a
+/// model calling a tool needs the argument names instead.
+fn for_tools(msg: &str) -> String {
+    msg.replace(
+        "rerun with --password <password>",
+        "call again with the \"password\" argument",
+    )
+    .replace(
+        "rerun with the right --password",
+        "call again with the right \"password\"",
+    )
+    .replace("--pages", "\"pages\"")
+}
+
+/// `pdfsift info` ends with `next: pdfsift …` command lines; over MCP the next step is
+/// a tool call, so they name the tool and its `pages` instead.
+fn next_steps_for_tools(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for line in text.lines() {
+        match line.strip_prefix("next: pdfsift ") {
+            Some(cmd) if cmd.starts_with("toc ") => out.push_str("next: pdf_toc"),
+            Some(cmd) => match cmd.rsplit_once(" --pages ") {
+                Some((_, range)) => out.push_str(&format!(
+                    "next: pdf_to_markdown with \"pages\": \"{range}\""
+                )),
+                None => out.push_str("next: pdf_to_markdown"),
+            },
+            None => out.push_str(line),
+        }
+        out.push('\n');
+    }
+    out
+}
+
 fn to_markdown(args: &Value) -> Result<Vec<String>> {
     let spec = match args.get("pages") {
         None | Some(Value::Null) => None,
@@ -360,23 +401,23 @@ fn to_markdown(args: &Value) -> Result<Vec<String>> {
         // absolute links (decision 0004).
         images: images.then_some(None),
         image_stats: false,
+        json: false,
+        password: password(args)?.map(str::to_owned),
     };
     let out = convert::convert(&path, &opts)?;
-    // An empty selection comes back as a header alone (`pages=none/N`): say so.
-    if let Some(spec) = spec
-        && let Some(total) = out
-            .markdown
-            .lines()
-            .next()
-            .and_then(|header| header.split_once(" pages=none/"))
-            .and_then(|(_, r)| r.split(|c: char| !c.is_ascii_digit()).next())
-    {
-        bail!("pages \"{spec}\" are not in this PDF, which has {total} pages");
-    }
-    let mut texts = vec![cap(out.markdown, MAX_CHARS)];
-    if !out.warnings.is_empty() {
+    let mut texts = vec![cap(out.text, MAX_CHARS)];
+    // No text at all (scanned or blank pages) is not a failed call: the page notes and
+    // images are the answer, and the note on top says what to do about it. An isError
+    // result would invite the model to discard them.
+    let notes: Vec<String> = out
+        .no_text
+        .map(|e| for_tools(&e.to_string()))
+        .into_iter()
+        .chain(out.warnings)
+        .collect();
+    if !notes.is_empty() {
         let mut w = String::from("pdfsift warnings:");
-        for line in &out.warnings {
+        for line in &notes {
             w.push_str("\n- ");
             w.push_str(line);
         }
@@ -508,6 +549,29 @@ mod tests {
             let text = r["result"]["content"][0]["text"].as_str().expect("text");
             assert!(text.starts_with("error: "), "{text}");
         }
+    }
+
+    #[test]
+    fn info_next_steps_name_tools() {
+        let text = "pages: 40\nnext: pdfsift toc 'my doc.pdf'\n\
+                    next: pdfsift 'my doc.pdf' --pages 1-2\nnext: pdfsift x.pdf\n";
+        assert_eq!(
+            next_steps_for_tools(text),
+            "pages: 40\nnext: pdf_toc\nnext: pdf_to_markdown with \"pages\": \"1-2\"\n\
+             next: pdf_to_markdown\n"
+        );
+    }
+
+    #[test]
+    fn errors_name_tool_arguments() {
+        assert_eq!(
+            for_tools("x.pdf is encrypted; rerun with --password <password>"),
+            "x.pdf is encrypted; call again with the \"password\" argument"
+        );
+        assert_eq!(
+            for_tools("--pages asks for page 9"),
+            "\"pages\" asks for page 9"
+        );
     }
 
     #[test]

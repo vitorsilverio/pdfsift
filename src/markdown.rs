@@ -110,6 +110,9 @@ pub struct Output {
     pub warnings: Vec<String>,
     /// Which heading source was used (for debugging and tests).
     pub heading_source: Option<HeadingSource>,
+    /// The emitted headings in order: level, plain text (not escaped), 1-based page.
+    /// `pdfsift toc` lists them when the PDF has no outline.
+    pub headings: Vec<(u8, String, usize)>,
 }
 
 // ---------------------------------------------------------------- tolerances
@@ -487,9 +490,9 @@ fn headings(
 
 /// Words of one line as emitted (a list item's first line drops its marker).
 #[derive(Clone, Copy)]
-struct Seg<'a> {
-    page: &'a Page,
-    words: &'a [Word],
+pub(crate) struct Seg<'a> {
+    pub(crate) page: &'a Page,
+    pub(crate) words: &'a [Word],
 }
 
 fn words_text(ws: &[Word]) -> String {
@@ -572,7 +575,7 @@ fn line_join(prev: &Seg, next: &Seg, ev: &DocEvidence) -> Join {
 
 /// The text of a run of lines, de-hyphenated (achado 003: after reading order and
 /// furniture removal, which is where this runs).
-fn join_lines(segs: &[Seg], ev: &DocEvidence) -> String {
+pub(crate) fn join_lines(segs: &[Seg], ev: &DocEvidence) -> String {
     let mut out = String::new();
     for (i, s) in segs.iter().enumerate() {
         let t = words_text(s.words);
@@ -890,11 +893,15 @@ fn comment_safe(s: &str) -> String {
 
 // ---------------------------------------------------------------- emission
 
-enum Item<'a> {
+/// One element of the output in reading order, before text emission: the single source
+/// that both the Markdown ([`render`]) and the JSON ([`crate::json`]) are written from.
+pub(crate) enum Item<'a> {
+    /// Start of a page. Always present; the Markdown drops it with `--no-page-markers`.
     PageMarker(usize),
-    /// Destination (None: alt text only), alt text (the caption, else the `/Alt`), and
-    /// the `/Alt` when it describes more than the caption (achado 018).
-    Image(Option<String>, String, Option<String>),
+    /// Destination (None: alt text only), alt text (the caption, else the `/Alt`), the
+    /// `/Alt` when it describes more than the caption (achado 018), and whether it is a
+    /// figure rendered as one picture (achado 020).
+    Image(Option<String>, String, Option<String>, bool),
     NoText(usize),
     /// Blank page (classified, not a scan).
     Blank(usize),
@@ -998,7 +1005,7 @@ fn code_text(b: &Block) -> String {
     lines.join("\n")
 }
 
-fn list_number(marker: &str) -> Option<u64> {
+pub(crate) fn list_number(marker: &str) -> Option<u64> {
     let body = marker.strip_suffix(['.', ')'])?;
     if body.is_empty() || !body.chars().all(|c| c.is_ascii_digit()) {
         return None;
@@ -1027,27 +1034,67 @@ fn is_portuguese(pages: &[Page]) -> bool {
     pt > en
 }
 
-/// Converts analysed pages into Markdown.
-pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Output {
+/// What [`build`] produces: the items in reading order and what emitting their text
+/// needs.
+pub(crate) struct Built<'a> {
+    pub(crate) items: Vec<Item<'a>>,
+    pub(crate) ev: DocEvidence,
+    pub(crate) warnings: Vec<String>,
+    pub(crate) heading_source: HeadingSource,
+    /// 1-based numbers of the emitted pages, and the document's page count.
+    pub(crate) shown: Vec<usize>,
+    pub(crate) total: usize,
+}
+
+/// The pages as [`build`] wants them: superscripts marked.
+pub(crate) fn prepare(pages: &[Page]) -> Vec<Page> {
     let mut pages = pages.to_vec();
     pages.iter_mut().for_each(mark_superscripts);
-    let pages = &pages[..];
+    pages
+}
+
+/// Converts analysed pages into Markdown.
+pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Output {
+    let pages = prepare(pages);
+    let built = build(&pages, outline, opts);
+    let markdown = markdown_text(&built, opts);
+    let headings = built
+        .items
+        .iter()
+        .filter_map(|it| match it {
+            Item::Heading(l, segs, (page, _, _)) => Some((*l, join_lines(segs, &built.ev), *page)),
+            _ => None,
+        })
+        .collect();
+    Output {
+        markdown,
+        warnings: built.warnings,
+        heading_source: Some(built.heading_source),
+        headings,
+    }
+}
+
+/// Classifies the blocks of [`prepare`]d pages into [`Item`]s: every structural decision
+/// of the conversion (headings, paragraphs joined across breaks, lists, tables, images
+/// and captions, page notes) is taken here, once, for every output format.
+pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Options) -> Built<'a> {
     let body = body_size(pages);
     let (heads, used) = headings(pages, outline, body, opts.heading_source);
     let level_of = |id: BlockId| heads.iter().find(|(h, _)| *h == id).map(|(_, l)| *l);
     let chars: Vec<Vec<crate::layout::Char>> = pages.iter().map(|p| p.chars.clone()).collect();
     let ev = DocEvidence::from_pages(&chars, is_portuguese(pages));
     let selected = |n: usize| opts.pages.as_ref().is_none_or(|s| s.contains(&n));
-    let mut warnings = Vec::new();
+    // Scanned pages, warned about once per kind at the end (a scanned book is one
+    // warning, not hundreds).
+    let mut no_layer: Vec<(usize, Option<String>)> = Vec::new();
+    let mut ocr: Vec<usize> = Vec::new();
 
     let mut items: Vec<Item> = Vec::new();
     for (pi, p) in pages.iter().enumerate() {
         if !selected(p.number) {
             continue;
         }
-        if opts.page_markers {
-            items.push(Item::PageMarker(p.number));
-        }
+        items.push(Item::PageMarker(p.number));
         // Images of the page, by the block they come before (achado 016).
         let mut page_images: Vec<&Image> =
             opts.images.iter().filter(|i| i.page == p.number).collect();
@@ -1129,11 +1176,13 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                 && *s <= upto
             {
                 let (alt, desc) = alts[next_image].clone();
-                items.push(Item::Image(img.dest.clone(), alt, desc));
+                let figure = opts
+                    .figures
+                    .iter()
+                    .find(|f| f.page == img.page && f.rect == img.rect);
+                items.push(Item::Image(img.dest.clone(), alt, desc, figure.is_some()));
                 // Labels of a figure without a picture (achado 020).
-                if let Some(f) = opts.figures.iter().find(|f| {
-                    !f.rendered && f.page == img.page && f.rect == img.rect && !f.blocks.is_empty()
-                }) {
+                if let Some(f) = figure.filter(|f| !f.rendered && !f.blocks.is_empty()) {
                     let texts = f
                         .blocks
                         .iter()
@@ -1148,33 +1197,16 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         match opts.scans.get(&p.number) {
             Some(ScanNote::Scanned { image }) => {
                 items.push(Item::Scanned(p.number, image.clone()));
-                warnings.push(match image {
-                    Some(path) => format!(
-                        "page {} has no text layer (scanned?): saved to {path}; run OCR \
-                         if its text is needed",
-                        p.number
-                    ),
-                    None => format!(
-                        "page {} has no text layer (scanned?); run OCR if its text is needed",
-                        p.number
-                    ),
-                });
+                no_layer.push((p.number, image.clone()));
             }
             Some(ScanNote::OcrLayer) if !p.blocks.is_empty() => {
                 items.push(Item::OcrLayer(p.number));
-                warnings.push(format!(
-                    "page {} is a scan: its text comes from an OCR layer and may contain \
-                     recognition errors",
-                    p.number
-                ));
+                ocr.push(p.number);
             }
             Some(_) if p.blocks.is_empty() => items.push(Item::Blank(p.number)),
             None if p.blocks.is_empty() => {
                 items.push(Item::NoText(p.number));
-                warnings.push(format!(
-                    "page {} has no text layer (scanned?); run OCR if its text is needed",
-                    p.number
-                ));
+                no_layer.push((p.number, None));
             }
             _ => {}
         }
@@ -1275,14 +1307,66 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         }
         push_images(&mut items, usize::MAX);
     }
+    Built {
+        items,
+        ev,
+        warnings: scan_warnings(&no_layer, &ocr),
+        heading_source: used,
+        shown: pages
+            .iter()
+            .map(|p| p.number)
+            .filter(|&n| selected(n))
+            .collect(),
+        total: pages.len(),
+    }
+}
 
+/// List nesting by marker x: the marker x and the content indent of each open level.
+#[derive(Default)]
+pub(crate) struct Nesting(Vec<(f32, usize)>);
+
+impl Nesting {
+    pub(crate) fn clear(&mut self) {
+        self.0.clear();
+    }
+
+    /// Opens an item whose marker is at `x` and whose prefix is `width` columns wide;
+    /// returns its indent (columns) and its depth (0 = top level).
+    pub(crate) fn open(&mut self, x: f32, size: f32, width: usize) -> (usize, usize) {
+        let tol = ALIGN_TOL * size;
+        while self.0.last().is_some_and(|(sx, _)| x < sx - tol) {
+            self.0.pop();
+        }
+        if self.0.last().is_some_and(|(sx, _)| (x - sx).abs() <= tol) {
+            self.0.pop();
+        }
+        let indent = self.0.last().map_or(0, |(_, i)| *i);
+        let depth = self.0.len();
+        self.0.push((x, indent + width));
+        (indent, depth)
+    }
+}
+
+/// The Markdown prefix of a list item: `3. ` (the source's number), `- `, or `- a) `
+/// (an enumerator other than a number keeps its label after a plain bullet).
+pub(crate) fn list_prefix(marker: &str) -> String {
+    match list_number(marker) {
+        Some(n) => format!("{n}. "),
+        None if group_bullet(marker) => "- ".to_string(),
+        None => format!("- {} ", escape_inline(marker)),
+    }
+}
+
+/// Columns a list prefix takes (it is ASCII except for an unusual enumerator).
+pub(crate) fn prefix_width(prefix: &str) -> usize {
+    prefix.chars().count().min(prefix.len())
+}
+
+/// The Markdown text of [`build`]'s items.
+fn markdown_text(built: &Built, opts: &Options) -> String {
+    let ev = &built.ev;
+    let (shown, total) = (&built.shown, built.total);
     let mut out = String::new();
-    let total = pages.len();
-    let shown: Vec<usize> = pages
-        .iter()
-        .map(|p| p.number)
-        .filter(|&n| selected(n))
-        .collect();
     let images = opts
         .images_dir
         .as_deref()
@@ -1291,14 +1375,16 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
     out.push_str(&format!(
         "<!-- pdfsift: source={} pages={}/{total}{images} -->\n",
         comment_safe(&opts.source_name),
-        ranges(&shown)
+        page_ranges(shown)
     ));
-    // List nesting: marker x of each open level and the content indent of each.
-    let mut stack: Vec<(f32, usize)> = Vec::new();
+    let mut stack = Nesting::default();
     let mut prev_list = false;
     // The metadata comment, like a page marker, is followed directly by the next item.
     let mut prev_marker = true;
-    for it in &items {
+    for it in &built.items {
+        if matches!(it, Item::PageMarker(_)) && !opts.page_markers {
+            continue;
+        }
         let is_list = matches!(it, Item::List { .. });
         let is_marker = matches!(it, Item::PageMarker(_));
         if !is_list && !is_marker {
@@ -1311,7 +1397,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         }
         match it {
             Item::PageMarker(n) => out.push_str(&format!("<!-- page: {n} -->\n")),
-            Item::Image(dest, alt, desc) => {
+            Item::Image(dest, alt, desc, _) => {
                 out.push_str(&image_text(dest.as_deref(), alt, desc.as_deref()))
             }
             Item::NoText(n) => {
@@ -1334,7 +1420,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                 "<!-- pdfsift: page {n} is a scan; its text comes from an OCR layer -->\n"
             )),
             Item::Heading(l, segs, _) => {
-                let mut t = escape_inline(&join_lines(segs, &ev));
+                let mut t = escape_inline(&join_lines(segs, ev));
                 if t.ends_with('#') {
                     t.insert(t.len() - 1, '\\');
                 }
@@ -1344,7 +1430,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                 out.push('\n');
             }
             Item::Paragraph { segs, .. } => {
-                out.push_str(&escape_block_start(&join_lines(segs, &ev)));
+                out.push_str(&escape_block_start(&join_lines(segs, ev)));
                 out.push('\n');
             }
             // Diagram labels and map legends are not prose: one comment keeps them for
@@ -1353,7 +1439,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                 let t = comment_safe(&texts.join(" | "));
                 out.push_str(&format!("<!-- figure text: {t} -->\n"));
             }
-            Item::Table(page, body) => out.push_str(&table_text(page, body, &ev)),
+            Item::Table(page, body) => out.push_str(&table_text(page, body, ev)),
             Item::Code(t) => {
                 let fence = if t.contains("```") { "````" } else { "```" };
                 out.push_str(&format!("{fence}\n{t}\n{fence}\n"));
@@ -1364,26 +1450,11 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
                 size,
                 segs,
             } => {
-                let tol = ALIGN_TOL * size;
-                while stack.last().is_some_and(|(sx, _)| *x < sx - tol) {
-                    stack.pop();
-                }
-                let same = stack.last().is_some_and(|(sx, _)| (x - sx).abs() <= tol);
-                if same {
-                    stack.pop();
-                }
-                let indent = stack.last().map_or(0, |(_, i)| *i);
-                let prefix = match list_number(marker) {
-                    Some(n) => format!("{n}. "),
-                    None if group_bullet(marker) => "- ".to_string(),
-                    // `a)`, `(iv)`: keep the source label after a plain bullet.
-                    None => format!("- {} ", escape_inline(marker)),
-                };
-                let content_indent = indent + prefix.chars().count().min(prefix.len());
-                stack.push((*x, content_indent));
+                let prefix = list_prefix(marker);
+                let (indent, _) = stack.open(*x, *size, prefix_width(&prefix));
                 out.push_str(&" ".repeat(indent));
                 out.push_str(&prefix);
-                out.push_str(&escape_block_start(&join_lines(segs, &ev)));
+                out.push_str(&escape_block_start(&join_lines(segs, ev)));
                 out.push('\n');
             }
         }
@@ -1397,11 +1468,50 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
     if !out.ends_with('\n') {
         out.push('\n');
     }
-    Output {
-        markdown: out,
-        warnings,
-        heading_source: Some(used),
+    out
+}
+
+/// One warning for the pages without a text layer and one for the OCR pages, each
+/// listing its pages as ranges and ending with what to do.
+fn scan_warnings(no_layer: &[(usize, Option<String>)], ocr: &[usize]) -> Vec<String> {
+    let mut out = Vec::new();
+    match no_layer {
+        [] => {}
+        [(n, Some(path))] => out.push(format!(
+            "page {n} has no text layer (scanned?): saved to {path}; run OCR if its text \
+             is needed"
+        )),
+        [(n, None)] => out.push(format!(
+            "page {n} has no text layer (scanned?); run OCR if its text is needed"
+        )),
+        _ => {
+            let pages: Vec<usize> = no_layer.iter().map(|(n, _)| *n).collect();
+            let saved: Vec<&str> = no_layer.iter().filter_map(|(_, p)| p.as_deref()).collect();
+            let saved = match saved.as_slice() {
+                [] => String::new(),
+                [one] => format!(": saved to {one}"),
+                [first, .., last] => format!(": saved to {first} … {last}"),
+            };
+            out.push(format!(
+                "pages {} have no text layer (scanned?){saved}; run OCR if their text is \
+                 needed",
+                page_ranges(&pages)
+            ));
+        }
     }
+    match ocr {
+        [] => {}
+        [n] => out.push(format!(
+            "page {n} is a scan: its text comes from an OCR layer and may contain \
+             recognition errors; check names and numbers against the PDF"
+        )),
+        _ => out.push(format!(
+            "pages {} are scans: their text comes from an OCR layer and may contain \
+             recognition errors; check names and numbers against the PDF",
+            page_ranges(ocr)
+        )),
+    }
+    out
 }
 
 /// A table as Markdown: a GFM pipe table for a grid (header = first row, cell lines
@@ -1453,7 +1563,7 @@ fn table_text(page: &Page, body: &Body, ev: &DocEvidence) -> String {
 /// than a cell gap (`LINE_SPLIT_GAP`) keeps single spaces, and each run starts at the
 /// column of its x position (median character advance), at least two spaces after the
 /// previous run so columns stay apart.
-fn layout_text(rows: &[Vec<Word>]) -> String {
+pub(crate) fn layout_text(rows: &[Vec<Word>]) -> String {
     let words = || rows.iter().flatten().filter(|w| w.len > 0);
     let mut adv: Vec<f32> = words()
         .map(|w| w.bbox.width() / w.len as f32)
@@ -1501,7 +1611,7 @@ fn layout_text(rows: &[Vec<Word>]) -> String {
 }
 
 /// A bullet glyph (as opposed to an enumerator like `a)`).
-fn group_bullet(marker: &str) -> bool {
+pub(crate) fn group_bullet(marker: &str) -> bool {
     !marker.ends_with(['.', ')'])
 }
 
@@ -1641,7 +1751,7 @@ pub fn place_images(page: &Page, rects: &[Rect]) -> Vec<usize> {
 }
 
 /// `1-3,5` from sorted page numbers.
-fn ranges(ns: &[usize]) -> String {
+pub fn page_ranges(ns: &[usize]) -> String {
     let mut parts: Vec<String> = Vec::new();
     let mut i = 0;
     while i < ns.len() {
@@ -2040,9 +2150,38 @@ mod tests {
     }
 
     #[test]
+    fn scan_warnings_are_consolidated() {
+        let img = |n: usize| Some(format!("a/p{n:03}-page.png"));
+        assert_eq!(
+            scan_warnings(&[(3, img(3))], &[]),
+            [
+                "page 3 has no text layer (scanned?): saved to a/p003-page.png; run OCR if \
+              its text is needed"
+            ]
+        );
+        assert_eq!(
+            scan_warnings(
+                &[(3, img(3)), (4, img(4)), (5, img(5)), (9, img(9))],
+                &[7, 8]
+            ),
+            [
+                "pages 3-5,9 have no text layer (scanned?): saved to a/p003-page.png … \
+                 a/p009-page.png; run OCR if their text is needed",
+                "pages 7-8 are scans: their text comes from an OCR layer and may contain \
+                 recognition errors; check names and numbers against the PDF"
+            ]
+        );
+        assert_eq!(
+            scan_warnings(&[(1, None), (2, None)], &[]),
+            ["pages 1-2 have no text layer (scanned?); run OCR if their text is needed"]
+        );
+        assert!(scan_warnings(&[], &[]).is_empty());
+    }
+
+    #[test]
     fn page_ranges_and_selection() {
-        assert_eq!(ranges(&[1, 2, 3, 5, 7, 8]), "1-3,5,7-8");
-        assert_eq!(ranges(&[]), "none");
+        assert_eq!(page_ranges(&[1, 2, 3, 5, 7, 8]), "1-3,5,7-8");
+        assert_eq!(page_ranges(&[]), "none");
         let pages = doc(&[&[("Um.", 10.0, R, 0.0)], &[("Dois.", 10.0, R, 0.0)]]);
         assert_eq!(
             render(&pages, &[], &opts(Some([2].into_iter().collect()), false)).markdown,

@@ -1,0 +1,303 @@
+//! `pdfsift <file.pdf> --json`: the conversion as a JSON document, for programs and
+//! agents that want the structure instead of Markdown text (docs/uso.md, `--json`).
+//!
+//! A mirror, not a second pipeline: it is written from the same [`Item`] list as the
+//! Markdown ([`markdown::build`]), so both outputs always take the same decisions
+//! (headings, joined paragraphs, lists, tables, images, captions, page notes).
+//! Differences are of form only: page markers become each item's `page` field, and the
+//! text is plain (no Markdown escaping), since a JSON consumer reads strings, not
+//! Markdown.
+
+use serde::Serialize;
+
+use crate::layout::Page;
+use crate::layout::table::{Align, Body};
+use crate::markdown::{self, Item, Nesting, OutlineEntry, Seg};
+
+/// The whole output. Field order is the key order (serde keeps declaration order).
+#[derive(Debug, Serialize)]
+pub struct Document {
+    /// File name of the PDF (never an absolute path: determinism).
+    pub source: String,
+    pub pages: Pages,
+    /// Directory the image paths are in, when an image was written.
+    pub images_dir: Option<String>,
+    pub warnings: Vec<String>,
+    pub items: Vec<Node>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Pages {
+    /// 1-based numbers of the converted pages.
+    pub selected: Vec<usize>,
+    pub total: usize,
+}
+
+/// One element in reading order. `page` is the 1-based page it starts on.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Node {
+    Heading {
+        page: usize,
+        level: u8,
+        text: String,
+    },
+    Paragraph {
+        page: usize,
+        text: String,
+    },
+    /// Consecutive list items of one page; nesting is each entry's `depth`.
+    List {
+        page: usize,
+        /// The first item is numbered.
+        ordered: bool,
+        items: Vec<ListEntry>,
+    },
+    Code {
+        page: usize,
+        text: String,
+    },
+    /// A table with a certain grid (achado 013): header = first logical row.
+    Table {
+        page: usize,
+        header: Vec<String>,
+        rows: Vec<Vec<String>>,
+        /// One of `left`, `right`, `center` per column.
+        align: Vec<&'static str>,
+    },
+    /// A table whose grid is uncertain: its words laid out by x, as in the Markdown's
+    /// fenced block.
+    TableLayout {
+        page: usize,
+        text: String,
+    },
+    Image {
+        page: usize,
+        /// The written file; null with `--no-images` (or when it could not be written).
+        path: Option<String>,
+        /// The caption, else the tag's `/Alt`, else empty (never invented).
+        alt: String,
+        /// The `/Alt` when it describes more than the caption (achado 018).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        kind: ImageKind,
+    },
+    /// A page without a text layer (a scan); its image follows as an `image` of kind
+    /// `scan` when it was rendered.
+    ScannedPage {
+        page: usize,
+    },
+    /// The page's text comes from an invisible OCR layer under a scan.
+    OcrPage {
+        page: usize,
+    },
+    /// No text layer and not classified as a scan or a blank page.
+    NoTextLayer {
+        page: usize,
+    },
+    BlankPage {
+        page: usize,
+    },
+    /// Labels drawn inside a figure (achado 012, 020), in reading order.
+    FigureText {
+        page: usize,
+        texts: Vec<String>,
+    },
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct ListEntry {
+    /// The item's text; an enumerator other than a number (`a)`, `(iv)`) stays in front.
+    pub text: String,
+    /// 0 = top level.
+    pub depth: usize,
+    /// The source's number, for a numbered item.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub number: Option<u64>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImageKind {
+    /// An image object of the page.
+    Image,
+    /// A figure rendered as one picture (achado 020).
+    Figure,
+    /// A scanned page rendered or copied as a whole (achado 017).
+    Scan,
+}
+
+/// The document for analysed pages; `warnings` holds the conversion's own warnings
+/// (the caller adds those of the earlier stages).
+pub fn document(pages: &[Page], outline: &[OutlineEntry], opts: &markdown::Options) -> Document {
+    let pages = markdown::prepare(pages);
+    let built = markdown::build(&pages, outline, opts);
+    let items = nodes(&built);
+    Document {
+        source: opts.source_name.clone(),
+        pages: Pages {
+            selected: built.shown,
+            total: built.total,
+        },
+        images_dir: opts.images_dir.clone(),
+        warnings: built.warnings,
+        items,
+    }
+}
+
+/// Pretty-printed JSON with a final newline.
+pub fn to_string(doc: &Document) -> String {
+    // Serializing these types cannot fail: no maps with non-string keys, no custom
+    // `Serialize` impls.
+    let mut s = serde_json::to_string_pretty(doc).unwrap_or_default();
+    s.push('\n');
+    s
+}
+
+fn collapse(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn nodes(built: &markdown::Built) -> Vec<Node> {
+    let ev = &built.ev;
+    let text = |segs: &[Seg]| markdown::join_lines(segs, ev);
+    let mut out = Vec::new();
+    let mut page = 0;
+    // Same nesting as the Markdown: kept across a page break, reset by any other item.
+    let mut nest = Nesting::default();
+    let mut prev_list = false;
+    for it in &built.items {
+        let is_list = matches!(it, Item::List { .. });
+        if !is_list && !matches!(it, Item::PageMarker(_)) {
+            nest.clear();
+        }
+        match it {
+            Item::PageMarker(n) => page = *n,
+            Item::Image(dest, alt, desc, figure) => {
+                let alt = collapse(alt);
+                // The Markdown writes nothing for an image with neither file nor text.
+                if dest.is_some() || !alt.is_empty() {
+                    out.push(Node::Image {
+                        page,
+                        path: dest.clone(),
+                        alt,
+                        title: desc.as_deref().map(collapse).filter(|d| !d.is_empty()),
+                        kind: if *figure {
+                            ImageKind::Figure
+                        } else {
+                            ImageKind::Image
+                        },
+                    });
+                }
+            }
+            Item::NoText(n) => out.push(Node::NoTextLayer { page: *n }),
+            Item::Blank(n) => out.push(Node::BlankPage { page: *n }),
+            Item::Scanned(n, image) => {
+                out.push(Node::ScannedPage { page: *n });
+                if let Some(path) = image {
+                    out.push(Node::Image {
+                        page: *n,
+                        path: Some(path.clone()),
+                        alt: String::new(),
+                        title: None,
+                        kind: ImageKind::Scan,
+                    });
+                }
+            }
+            Item::OcrLayer(n) => out.push(Node::OcrPage { page: *n }),
+            Item::Heading(level, segs, (p, _, _)) => out.push(Node::Heading {
+                page: *p,
+                level: *level,
+                text: text(segs),
+            }),
+            Item::Paragraph { segs, .. } => out.push(Node::Paragraph {
+                page: segs.first().map_or(page, |s| s.page.number),
+                text: text(segs),
+            }),
+            Item::FigureText(_, texts) => out.push(Node::FigureText {
+                page,
+                texts: texts.clone(),
+            }),
+            Item::Table(p, body) => out.push(table(p, body, ev)),
+            Item::Code(t) => out.push(Node::Code {
+                page,
+                text: t.clone(),
+            }),
+            Item::List {
+                marker,
+                x,
+                size,
+                segs,
+            } => {
+                let prefix = markdown::list_prefix(marker);
+                let (_, depth) = nest.open(*x, *size, markdown::prefix_width(&prefix));
+                let number = markdown::list_number(marker);
+                let mut t = text(segs);
+                if number.is_none() && !markdown::group_bullet(marker) {
+                    t = format!("{marker} {t}");
+                }
+                let entry = ListEntry {
+                    text: t,
+                    depth,
+                    number,
+                };
+                match out.last_mut() {
+                    Some(Node::List { items, .. }) if prev_list => items.push(entry),
+                    _ => out.push(Node::List {
+                        page,
+                        ordered: number.is_some(),
+                        items: vec![entry],
+                    }),
+                }
+            }
+        }
+        prev_list = is_list;
+    }
+    out
+}
+
+fn table(page: &Page, body: &Body, ev: &crate::layout::hyphen::DocEvidence) -> Node {
+    match body {
+        Body::Grid { align, rows } => {
+            let mut rows: Vec<Vec<String>> = rows
+                .iter()
+                .map(|row| {
+                    row.iter()
+                        .map(|cell| {
+                            let segs: Vec<Seg> = cell
+                                .iter()
+                                .map(|l| Seg {
+                                    page,
+                                    words: l.as_slice(),
+                                })
+                                .collect();
+                            markdown::join_lines(&segs, ev)
+                        })
+                        .collect()
+                })
+                .collect();
+            let header = if rows.is_empty() {
+                Vec::new()
+            } else {
+                rows.remove(0)
+            };
+            Node::Table {
+                page: page.number,
+                header,
+                rows,
+                align: align
+                    .iter()
+                    .map(|a| match a {
+                        Align::Left => "left",
+                        Align::Right => "right",
+                        Align::Center => "center",
+                    })
+                    .collect(),
+            }
+        }
+        Body::Layout { rows } => Node::TableLayout {
+            page: page.number,
+            text: markdown::layout_text(rows),
+        },
+    }
+}

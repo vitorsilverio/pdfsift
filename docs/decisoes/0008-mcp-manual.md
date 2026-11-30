@@ -3,8 +3,6 @@
 - **Status:** aceita (0.3.0-e)
 - **Data:** 2026-11-30
 
-> Numeração: a 0007 está reservada para a 0.3.0-d (avisos e códigos de saída). Se outra decisão da mesma leva ocupar a 0008, renumerar no merge.
-
 ## Contexto
 
 `pdfsift mcp` expõe três ferramentas (`pdf_info`, `pdf_toc`, `pdf_to_markdown`) a clientes MCP por stdio. Duas opções:
@@ -27,4 +25,5 @@
 
 - O binário ganha só o `serde_json` (que a 0.3.0-c deve trazer de qualquer forma para o `--json`).
 - Revisões novas da especificação exigem acompanhar à mão; como só usamos ferramentas, o custo esperado é acrescentar a versão à lista. Se um dia precisarmos de recursos, prompts, HTTP ou progresso, reavaliar o `rmcp`.
-- `pdf_info` e `pdf_toc` estão declarados desde já (esquemas e descrições), ligados por ponteiros de função (`INFO` e `TOC` em `src/mcp.rs`) que respondem "not available yet" até o merge da 0.3.0-a e da 0.3.0-b.
+- As ferramentas reaproveitam os comandos (`info::info`, `toc::toc`, `convert::convert`). As mensagens de erro compartilhadas ([decisão 0007](0007-codigos-de-saida.md)) citam opções da CLI; o servidor troca `--password`/`--pages` pelos nomes dos argumentos, e as linhas `next: pdfsift …` do `pdf_info` viram chamadas de ferramenta.
+- Sem texto extraível (código 4 na CLI) não vira `isError`: o Markdown com as imagens das páginas volta, com o aviso no topo do bloco de avisos.

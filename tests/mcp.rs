@@ -134,6 +134,31 @@ fn mcp_session() {
 
     let (err, text) = s.call(7, "pdf_to_markdown", json!({ "path": pdf, "pages": "99" }));
     assert!(err && text.contains("has 4 pages"), "{text}");
+    assert!(
+        !text.contains("--pages"),
+        "CLI flag in a tool error: {text}"
+    );
+
+    // Page 4 is a scan: no text is a note next to the page image, not a failed call.
+    let r = s.request(
+        10,
+        "tools/call",
+        json!({ "name": "pdf_to_markdown", "arguments": { "path": pdf, "pages": "4" } }),
+    );
+    assert_eq!(r["result"]["isError"], false, "{r}");
+    let notes = r["result"]["content"][1]["text"]
+        .as_str()
+        .expect("warnings");
+    assert!(notes.contains("no extractable text"), "{notes}");
+
+    let (err, text) = s.call(11, "pdf_info", json!({ "path": pdf }));
+    assert!(!err, "{text}");
+    assert!(text.contains("pages: 4"), "{text}");
+    assert!(text.contains("next: pdf_toc"), "{text}");
+
+    let (err, text) = s.call(12, "pdf_toc", json!({ "path": pdf }));
+    assert!(!err, "{text}");
+    assert!(!text.is_empty());
 
     let (err, text) = s.call(8, "pdf_to_markdown", json!({ "path": pdf, "pages": "two" }));
     assert!(err && text.contains("invalid \"pages\""), "{text}");

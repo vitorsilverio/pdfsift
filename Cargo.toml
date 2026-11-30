@@ -22,9 +22,8 @@ clap = { version = "4", features = ["derive"] }
 pdfium-render = { version = "0.9.6", default-features = false, features = ["pdfium_latest", "thread_safe"] }
 # PNG encoder for decoded images and rendered scanned pages (achados 016, 017).
 png = "0.18.1"
-# JSON-RPC messages of the MCP server (`pdfsift mcp`); the protocol is small enough to
-# write by hand over serde_json instead of pulling an async SDK (decision 0008).
-serde_json = "1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
 
 # The profile that 'dist' will build with
 [profile.dist]
