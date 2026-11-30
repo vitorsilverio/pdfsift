@@ -110,6 +110,9 @@ pub struct Output {
     pub warnings: Vec<String>,
     /// Which heading source was used (for debugging and tests).
     pub heading_source: Option<HeadingSource>,
+    /// The emitted headings in order: level, plain text (not escaped), 1-based page.
+    /// `pdfsift toc` lists them when the PDF has no outline.
+    pub headings: Vec<(u8, String, usize)>,
 }
 
 // ---------------------------------------------------------------- tolerances
@@ -1298,6 +1301,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
     let mut prev_list = false;
     // The metadata comment, like a page marker, is followed directly by the next item.
     let mut prev_marker = true;
+    let mut headings = Vec::new();
     for it in &items {
         let is_list = matches!(it, Item::List { .. });
         let is_marker = matches!(it, Item::PageMarker(_));
@@ -1333,8 +1337,10 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
             Item::OcrLayer(n) => out.push_str(&format!(
                 "<!-- pdfsift: page {n} is a scan; its text comes from an OCR layer -->\n"
             )),
-            Item::Heading(l, segs, _) => {
-                let mut t = escape_inline(&join_lines(segs, &ev));
+            Item::Heading(l, segs, (page, _, _)) => {
+                let text = join_lines(segs, &ev);
+                let mut t = escape_inline(&text);
+                headings.push((*l, text, *page));
                 if t.ends_with('#') {
                     t.insert(t.len() - 1, '\\');
                 }
@@ -1401,6 +1407,7 @@ pub fn render(pages: &[Page], outline: &[OutlineEntry], opts: &Options) -> Outpu
         markdown: out,
         warnings,
         heading_source: Some(used),
+        headings,
     }
 }
 
