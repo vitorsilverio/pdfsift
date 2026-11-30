@@ -222,10 +222,10 @@ fn page_selection_and_markers_off() {
     assert!(!md.contains("# Introdução"));
 }
 
-/// Footnote marks are Unicode superscripts, never glued digits (achado 011, 0.1.1-a):
-/// the call site reads `frase.¹` for every producer, and a footnote whose mark is a
-/// superscript reads `¹ Notas`. Baseline marks stay (LibreOffice `1 Notas`, Chrome's
-/// `1.` list). Elsewhere the output has no superscript the source lacks.
+/// Footnote marks are Unicode superscripts, never glued digits (achado 011, 0.1.1-a);
+/// since 0.4.0-c (achado 024) the kitchen-sink note is a GFM footnote for every
+/// producer: `frase.[^1]` and `[^1]: Notas…` (tests/footnotes.rs checks the details).
+/// Elsewhere the output has no superscript the source lacks.
 #[test]
 fn footnote_marks_are_superscripts() {
     const SUPS: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
@@ -235,22 +235,16 @@ fn footnote_marks_are_superscripts() {
         };
         let name = pdf.display().to_string().replace('\\', "/");
         if name.contains("/kitchen-sink/") {
-            assert!(md.contains("desta frase.¹\n"), "{name}: call mark");
-            for glued in ["frase.1", "frase. 1", "1Notas", "¹Notas"] {
+            assert!(md.contains("desta frase.[^1]\n"), "{name}: call mark");
+            for glued in ["frase.1", "frase. 1", "1Notas", "¹Notas", "↩"] {
                 assert!(!md.contains(glued), "{name}: {glued}");
             }
-            let note =
-                if name.ends_with("pandoc-typst.pdf") || name.ends_with("pandoc-lualatex.pdf") {
-                    "\n¹ Notas de rodapé"
-                } else if name.ends_with("libreoffice.pdf") {
-                    "\n1 Notas de rodapé"
-                } else {
-                    "\n1. Notas de rodapé"
-                };
-            assert!(md.contains(note), "{name}: footnote {note:?}");
+            assert!(
+                md.contains("\n[^1]: Notas de rodapé"),
+                "{name}: footnote definition"
+            );
         } else if name.contains("/rich-text/") {
-            // Footnote document (achado 023): its calls are checked by the footnote
-            // tests, not counted against the source's superscripts.
+            // Footnote document (achado 023): checked by tests/footnotes.rs.
             continue;
         } else {
             // Only the source's own superscript chars (`m³` in hard-tables).
@@ -278,5 +272,5 @@ fn footnote_marks_are_superscripts() {
     assert!(md.contains("learning rate of 1 × 10⁻³ exponentially"));
     // A raised run with a letter is left alone, not half-converted.
     assert!(md.contains("−(1−γ)"));
-    assert!(md.contains("\n¹ https://huggingface.co/openai/whisper-large-v3"));
+    assert!(md.contains("\n[^1]: https://huggingface.co/openai/whisper-large-v3\n"));
 }

@@ -67,7 +67,9 @@ Paragraph text, hyphenation already undone.
   position. A merged row label can sit on the line above or below its values, and a
   table cut by a page break goes on after `<!-- page: N -->` with its header repeated.
 - A caption like `Table 3: …` comes right before or after its table or figure.
-- Footnotes appear at the end of their page, starting with the mark (`¹ Note text`).
+- **Footnotes** are GFM footnotes: the call `[^3]` in the text, the note `[^3]: Note text`
+  at the end of the same page (`[^p12-3]` when numbers restart). Endnotes stay where
+  they are. A superscript with no matching note stays a superscript (`x²`, `Tan¹`).
 - `<!-- figure text: … -->` holds the labels found inside a figure.
 
 ## Scanned PDFs and exit codes

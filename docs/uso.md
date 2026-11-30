@@ -105,6 +105,7 @@ Tipos de item (`type`), todos com `page`:
 | `table_layout` | `text` (palavras dispostas por x) | bloco de layout de tabela incerta |
 | `image` | `path` (null com `--no-images`), `alt`, `title?` (o `/Alt` quando diz mais que a legenda), `kind`: `image` \| `figure` (figura renderizada inteira, achado 020) \| `scan` (página digitalizada) | `![alt](path "title")` |
 | `figure_text` | `texts` | `<!-- figure text: … -->` |
+| `footnote` | `label`, `text` | `[^label]: text` (decisão 0005): a nota de rodapé fecha os itens da sua página; a nota de fim fica onde está. A chamada fica no `text` dos outros itens como `[^label]`, igual ao Markdown; `label` é o número da nota, ou `p<página>-<n>` quando o número se repete no documento |
 | `scanned_page` / `ocr_page` / `no_text_layer` / `blank_page` | — | comentários `<!-- pdfsift: page N … -->` |
 
 `images_dir` é null quando nenhuma imagem foi gravada. Com `--no-images`, uma imagem sem texto alternativo não gera item (como no Markdown).
