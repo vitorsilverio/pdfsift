@@ -103,7 +103,10 @@ fn captioned(md: &str) -> Vec<(String, Option<String>)> {
             let title = dest
                 .split_once(" \"")
                 .map(|(_, t)| t.trim_end_matches(")").trim_end_matches('"').to_string());
-            (!alt.is_empty() && !alt.starts_with("page ")).then(|| (alt.to_string(), title))
+            // Icons kept by the decorative filter (achado 019) carry one-word alts
+            // (`sim`, `não`, `confirmado`) and no caption.
+            let captioned = alt.split_whitespace().count() > 2;
+            (captioned && !alt.starts_with("page ")).then(|| (alt.to_string(), title))
         })
         .collect()
 }

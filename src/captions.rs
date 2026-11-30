@@ -31,6 +31,10 @@ pub const UNLABELLED_ISOLATION: f32 = 2.0;
 /// Unlabelled captions have at most this many lines (corpus: 1). A longer block right
 /// under an image is more likely the text that follows it.
 pub const MAX_UNLABELLED_LINES: usize = 3;
+/// An unlabelled caption needs a figure-sized image: icons kept by the decorative
+/// filter measure 0.8–1.2 em (achado 019) and the paragraph under them is body text,
+/// not a caption (LibreOffice `images`: the paragraph after the icon was taken).
+pub const MIN_UNLABELLED_IMAGE: f32 = 3.0;
 /// A caption's loose box may start this far above the image's bottom edge (boxes
 /// include the ascent). Text further up is inside the figure. Corpus minimum gap: 0.23.
 pub const OVERLAP_TOL: f32 = 0.25;
@@ -156,7 +160,10 @@ fn below(page: &Page, img: &Rect, alt: &str, ok: &dyn Fn(usize) -> bool) -> Opti
         let blocks = extend(page, start, ok);
         return Some(Caption { blocks, labelled });
     }
-    if gap > MAX_GAP_UNLABELLED || b.lines.len() > MAX_UNLABELLED_LINES {
+    if gap > MAX_GAP_UNLABELLED
+        || b.lines.len() > MAX_UNLABELLED_LINES
+        || img.bottom - img.top < MIN_UNLABELLED_IMAGE * b.size
+    {
         return None;
     }
     let blocks = extend(page, start, ok);
