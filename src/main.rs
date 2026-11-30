@@ -19,6 +19,7 @@ mod dump;
 mod engine;
 mod figures;
 mod images;
+mod json;
 mod layout;
 mod markdown;
 mod scanned;
@@ -37,6 +38,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 ///   pdfsift book.pdf --pages 10-12 | head -50
 ///   pdfsift book.pdf --no-page-markers
 ///   pdfsift paper.pdf -o paper.md --assets figures/
+///   pdfsift paper.pdf --json > paper.json
 ///
 /// Running headers, footers and page numbers are removed, columns are read in order,
 /// line-end hyphens are undone, and headings come from the outline, the tags or the
@@ -54,7 +56,7 @@ struct Cli {
     command: Option<Command>,
     /// PDF file to convert to Markdown.
     file: Option<PathBuf>,
-    /// Write the Markdown to this file instead of stdout.
+    /// Write the output to this file instead of stdout.
     #[arg(short, long)]
     output: Option<PathBuf>,
     /// Pages to convert, 1-based (e.g. "3", "2-4", "1,5-7"). Default: all.
@@ -73,6 +75,10 @@ struct Cli {
     /// Debug: print image counts (found, written, deduplicated, skipped) to stderr.
     #[arg(long, hide = true)]
     image_stats: bool,
+    /// Emit JSON instead of Markdown: metadata, warnings, and the blocks in reading order
+    /// (headings, paragraphs, lists, tables, images, page notes), each with its page.
+    #[arg(long)]
+    json: bool,
     /// Suppress warnings on stderr.
     #[arg(short, long)]
     quiet: bool,
@@ -149,6 +155,7 @@ fn main() -> Result<()> {
                 quiet: cli.quiet,
                 images: (!cli.no_images).then_some(cli.assets),
                 image_stats: cli.image_stats,
+                json: cli.json,
                 heading_source: match cli.heading_source {
                     Headings::Auto => markdown::HeadingSource::Auto,
                     Headings::Outline => markdown::HeadingSource::Outline,
