@@ -574,3 +574,293 @@ pub fn render_region_png(
 pub fn figure_name(page: usize, n: usize) -> String {
     format!("p{page:03}-{n:02}.png")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::layout::{Line, Style, Word};
+
+    fn word(text: &str, x: f32, y: f32, size: f32) -> Word {
+        let w = size * 0.5 * text.chars().count() as f32;
+        Word {
+            text: text.into(),
+            bbox: Rect::new(x, y - size, x + w, y),
+            baseline: y,
+            size,
+            font: "F".into(),
+            style: Style::default(),
+            glued: false,
+            len: text.chars().count(),
+            chars: 0..0,
+            figure: None,
+        }
+    }
+
+    /// A one-line block of space-separated words starting at (x, baseline y).
+    fn block(text: &str, x: f32, y: f32, size: f32) -> Block {
+        let mut words = Vec::new();
+        let mut cx = x;
+        for t in text.split(' ') {
+            let w = word(t, cx, y, size);
+            cx = w.bbox.right + size * 0.3;
+            words.push(w);
+        }
+        let bbox = words
+            .iter()
+            .map(|w| w.bbox)
+            .reduce(|a, b| a.union(&b))
+            .unwrap();
+        Block {
+            lines: vec![Line {
+                words,
+                bbox,
+                baseline: y,
+                size,
+                style: Style::default(),
+            }],
+            bbox,
+            size,
+            style: Style::default(),
+            region: 0,
+        }
+    }
+
+    fn page(blocks: Vec<Block>) -> Page {
+        Page {
+            number: 1,
+            width: 600.0,
+            height: 800.0,
+            regions: Vec::new(),
+            blocks,
+            furniture: Vec::new(),
+            chars: Vec::new(),
+        }
+    }
+
+    fn draw(index: usize, kind: DrawKind, r: (f32, f32, f32, f32), content: Content) -> Drawing {
+        Drawing {
+            index,
+            kind,
+            rect: Rect::new(r.0, r.1, r.2, r.3),
+            content,
+            mcids: Vec::new(),
+            artifact: false,
+        }
+    }
+
+    fn path(index: usize, r: (f32, f32, f32, f32)) -> Drawing {
+        let c = Content {
+            paths: 1,
+            ..Content::default()
+        };
+        draw(index, DrawKind::Path, r, c)
+    }
+
+    const PROSE: &str = "this is a long line of body text that reads like prose";
+
+    /// A LibreOffice-like bar chart: background, 4 bars, axis, labels.
+    fn chart(at: f32) -> (Vec<Drawing>, Vec<Block>) {
+        let mut d = vec![path(10, (100.0, at, 400.0, at + 200.0))];
+        for (i, h) in [100.0, 80.0, 60.0, 40.0].iter().enumerate() {
+            let x = 130.0 + 60.0 * i as f32;
+            d.push(path(11 + i, (x, at + 170.0 - h, x + 40.0, at + 170.0)));
+        }
+        d.push(path(15, (120.0, at + 170.0, 380.0, at + 171.5)));
+        d.push(path(16, (120.0, at + 40.0, 121.5, at + 171.5)));
+        let blocks = vec![
+            block("Pages per second", 130.0, at + 20.0, 11.0),
+            block("42", 140.0, at + 65.0, 8.0),
+            block("LaTeX", 130.0, at + 185.0, 8.0),
+            block("Chrome", 310.0, at + 185.0, 8.0),
+        ];
+        (d, blocks)
+    }
+
+    #[test]
+    fn untagged_bar_chart_is_one_figure_and_its_labels_leave_the_text() {
+        let (d, mut blocks) = chart(300.0);
+        blocks.insert(0, block(PROSE, 72.0, 100.0, 12.0));
+        blocks.push(block(PROSE, 72.0, 600.0, 12.0));
+        let p = page(blocks);
+        let r = detect(&p, &d, &FigureTags::new());
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].source, Source::Vector);
+        assert_eq!(r[0].blocks, vec![1, 2, 3, 4]);
+        assert!(r[0].rect.top < 300.0 && r[0].rect.bottom > 500.0);
+        assert_eq!(r[0].objects.len(), 7);
+    }
+
+    #[test]
+    fn shaded_boxes_holding_text_are_not_figures() {
+        // Zebra table: 6 row shadings, each holding its cells; plus rules.
+        let mut d = Vec::new();
+        let mut blocks = Vec::new();
+        for i in 0..6 {
+            let y = 100.0 + 30.0 * i as f32;
+            d.push(path(i, (100.0, y, 400.0, y + 28.0)));
+            blocks.push(block("cell value", 110.0, y + 18.0, 10.0));
+        }
+        for i in 0..4 {
+            let y = 100.0 + 60.0 * i as f32;
+            d.push(path(10 + i, (100.0, y, 400.0, y + 0.5)));
+        }
+        let p = page(blocks);
+        assert!(detect(&p, &d, &FigureTags::new()).is_empty());
+    }
+
+    #[test]
+    fn paths_without_labels_and_single_images_stay_as_they_are() {
+        // A logo: many paths, no text (USGS, achado 015).
+        let d: Vec<Drawing> = (0..20)
+            .map(|i| {
+                let x = 40.0 + 3.0 * i as f32;
+                path(i, (x, 10.0, x + 40.0, 50.0))
+            })
+            .collect();
+        let p = page(vec![block(PROSE, 72.0, 300.0, 12.0)]);
+        assert!(detect(&p, &d, &FigureTags::new()).is_empty());
+        // A tagged figure with one image and its frame: the image export handles it.
+        let mut img = draw(
+            1,
+            DrawKind::Image,
+            (100.0, 100.0, 300.0, 250.0),
+            Content {
+                images: 1,
+                ..Content::default()
+            },
+        );
+        let mut frame = path(2, (100.0, 100.0, 300.0, 250.0));
+        img.mcids = vec![7];
+        frame.mcids = vec![7];
+        let tags = FigureTags::from([(7, (0, Some("Photo".into())))]);
+        assert!(detect(&p, &[img, frame], &tags).is_empty());
+    }
+
+    #[test]
+    fn a_form_with_images_and_a_legend_is_one_figure_with_the_tag_alt() {
+        let mut form = draw(
+            3,
+            DrawKind::Form,
+            (140.0, 500.0, 570.0, 760.0),
+            Content {
+                images: 4,
+                paths: 3,
+                texts: 8,
+            },
+        );
+        form.mcids = vec![4];
+        let tags = FigureTags::from([(4, (0, Some("Map showing sites".into())))]);
+        let p = page(vec![
+            block(PROSE, 72.0, 300.0, 12.0),
+            block("EXPLANATION", 300.0, 700.0, 7.0),
+        ]);
+        let r = detect(&p, &[form], &tags);
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].alt.as_deref(), Some("Map showing sites"));
+        assert_eq!(r[0].blocks, vec![1]);
+        assert!(r[0].holds_image(3, &Rect::new(0.0, 0.0, 1.0, 1.0)));
+        assert!(r[0].holds_image(9, &Rect::new(200.0, 520.0, 300.0, 600.0)));
+        assert!(!r[0].holds_image(9, &Rect::new(10.0, 520.0, 300.0, 600.0)));
+    }
+
+    #[test]
+    fn a_text_box_is_not_a_figure() {
+        // A sidebar form: frame drawn with many paths, prose inside.
+        let d = vec![draw(
+            9,
+            DrawKind::Form,
+            (90.0, 90.0, 510.0, 300.0),
+            Content {
+                images: 0,
+                paths: 8,
+                texts: 30,
+            },
+        )];
+        let p = page(vec![
+            block(PROSE, 110.0, 150.0, 12.0),
+            block(PROSE, 110.0, 165.0, 12.0),
+            block(PROSE, 110.0, 180.0, 12.0),
+        ]);
+        assert!(detect(&p, &d, &FigureTags::new()).is_empty());
+    }
+
+    #[test]
+    fn artifacts_and_page_sized_forms_are_ignored() {
+        let mut band = draw(
+            0,
+            DrawKind::Form,
+            (0.0, 0.0, 600.0, 80.0),
+            Content {
+                images: 2,
+                paths: 0,
+                texts: 0,
+            },
+        );
+        band.artifact = true;
+        let wrapper = draw(
+            1,
+            DrawKind::Form,
+            (0.0, 0.0, 600.0, 800.0),
+            Content {
+                images: 3,
+                paths: 50,
+                texts: 400,
+            },
+        );
+        let p = page(vec![block("x", 72.0, 300.0, 12.0)]);
+        assert!(detect(&p, &[band, wrapper], &FigureTags::new()).is_empty());
+    }
+
+    fn elem(kind: &str, alt: Option<&str>, mcids: Vec<i32>, children: Vec<Elem>) -> Elem {
+        Elem {
+            kind: kind.into(),
+            alt: alt.map(Into::into),
+            actual_text: None,
+            expansion: None,
+            mcids,
+            children,
+        }
+    }
+
+    #[test]
+    fn figure_tags_skip_captions_and_take_the_innermost_alt() {
+        // Chrome: Figure > (Figure alt, Caption).
+        let caption = elem(
+            "Caption",
+            None,
+            vec![],
+            vec![elem("NonStruct", None, vec![9], vec![])],
+        );
+        let inner = elem("Figure", Some("Chart"), vec![8], vec![]);
+        let tree = vec![elem(
+            "Document",
+            None,
+            vec![],
+            vec![
+                elem("Figure", None, vec![], vec![inner, caption]),
+                elem("P", None, vec![10], vec![]),
+            ],
+        )];
+        let t = figure_tags(&tree);
+        assert_eq!(t.get(&8).map(|v| v.1.as_deref()), Some(Some("Chart")));
+        assert!(!t.contains_key(&9));
+        assert!(!t.contains_key(&10));
+    }
+
+    #[test]
+    fn render_geometry_is_150_dpi_and_capped() {
+        let g = render_geometry((612.0, 792.0), &Rect::new(72.0, 72.0, 144.0, 108.0)).unwrap();
+        assert_eq!((g.x, g.y, g.w, g.h), (150, 150, 150, 75));
+        assert_eq!((g.page_w, g.page_h), (1275, 1650));
+        let big = render_geometry((5000.0, 5000.0), &Rect::new(0.0, 0.0, 4000.0, 1000.0)).unwrap();
+        assert_eq!((big.w, big.h), (2000, 500));
+        assert!(render_geometry((612.0, 792.0), &Rect::new(1.0, 1.0, 1.0, 9.0)).is_none());
+        let nan = Rect {
+            left: f32::NAN,
+            top: 1.0,
+            right: 5.0,
+            bottom: 9.0,
+        };
+        assert!(render_geometry((612.0, 792.0), &nan).is_none());
+    }
+}
