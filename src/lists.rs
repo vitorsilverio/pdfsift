@@ -21,12 +21,32 @@ use crate::layout::{Block, Char, Line, Page, Word};
 /// 2509.09931: the item's line ends 3.1 em before the column edge.
 const SHORT_LINE: f32 = 1.0;
 
-/// A part of a list item's block: lines `lines`, an item when `item` (its first word is
-/// the marker), else a paragraph.
+/// What the lines of a [`Part`] are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PartKind {
+    /// A list item: its first word is the marker.
+    Item,
+    /// More text of the item open before the block (a further paragraph, or the item's
+    /// text going on in the next page or column).
+    Text,
+    /// A paragraph after the list.
+    Paragraph,
+}
+
+/// A part of a block: lines `lines` of kind `kind`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Part {
     pub lines: Range<usize>,
-    pub item: bool,
+    pub kind: PartKind,
+}
+
+/// The list item open where a block starts: its marker, the marker's x and the x of its
+/// text.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Open {
+    pub marker: String,
+    pub x: f32,
+    pub text_x: f32,
 }
 
 /// The number of an enumerator `12.` / `12)`.
@@ -55,33 +75,58 @@ fn next_marker(prev: &str, line: &Line) -> bool {
     }
 }
 
-/// The item's text column: the x of the first word after the marker.
-pub fn text_x(b: &Block) -> Option<f32> {
-    b.lines.first()?.words.get(1).map(|w| w.bbox.left)
+/// The block opens with a list marker (an em dash or a horizontal bar is not one: it
+/// opens a quote's attribution, `— Autor`).
+pub fn starts_with_marker(b: &Block) -> bool {
+    b.lines.first().is_some_and(|l| {
+        l.words.len() >= 2
+            && l.words
+                .first()
+                .is_some_and(|w| is_marker(&w.text) && !matches!(w.text.as_str(), "—" | "―"))
+    })
 }
 
-/// Splits a list item's block (first word = marker) into items and a trailing paragraph.
+/// The item opened by line `l` (marker first).
+fn opened(l: &Line) -> Option<Open> {
+    let m = l.words.first()?;
+    Some(Open {
+        marker: m.text.clone(),
+        x: m.bbox.left,
+        text_x: l.words.get(1)?.bbox.left,
+    })
+}
+
+/// Splits a block into list items, text of the item open before it, and a trailing
+/// paragraph. A block that opens with a marker starts an item; otherwise its first lines
+/// are [`PartKind::Text`] of `open`.
 ///
 /// A new item starts at a line whose first word continues the marker sequence, at the
 /// marker's x. A paragraph starts at a line that comes back left of the item's text
 /// column (hanging indent: continuation lines sit at the text x in every list of the
 /// corpus, 13 multi-line items over 4 producers and 2 third-party PDFs), has no marker,
 /// and follows a visibly short line (the item ended). Everything after it is paragraph.
-pub fn split_item(b: &Block) -> Vec<Part> {
+pub fn split(b: &Block, open: Option<&Open>) -> Vec<Part> {
     let n = b.lines.len();
+    let starts = starts_with_marker(b);
+    let first_kind = if starts {
+        PartKind::Item
+    } else if open.is_some() {
+        PartKind::Text
+    } else {
+        PartKind::Paragraph
+    };
     let mut parts = vec![Part {
         lines: 0..n,
-        item: true,
+        kind: first_kind,
     }];
-    let (Some(first), Some(tx)) = (b.lines.first(), text_x(b)) else {
+    let state = if starts {
+        b.lines.first().and_then(opened)
+    } else {
+        open.cloned()
+    };
+    let Some(mut cur) = state else {
         return parts;
     };
-    let Some(m) = first.words.first() else {
-        return parts;
-    };
-    let mut marker = m.text.clone();
-    let mut marker_x = m.bbox.left;
-    let mut text_x = tx;
     let right = b
         .lines
         .iter()
@@ -92,80 +137,81 @@ pub fn split_item(b: &Block) -> Vec<Part> {
         let prev = &b.lines[k - 1];
         let tol = ALIGN_TOL * line.size.max(b.size);
         let left = line.bbox.left;
-        if (left - marker_x).abs() <= tol && next_marker(&marker, line) {
+        let mut cut = |kind| {
             if let Some(last) = parts.last_mut() {
                 last.lines.end = k;
             }
-            parts.push(Part {
-                lines: k..n,
-                item: true,
-            });
-            marker = line.words[0].text.clone();
-            marker_x = line.words[0].bbox.left;
-            text_x = line.words.get(1).map_or(text_x, |w| w.bbox.left);
+            parts.push(Part { lines: k..n, kind });
+        };
+        if (left - cur.x).abs() <= tol && next_marker(&cur.marker, line) {
+            cut(PartKind::Item);
+            if let Some(o) = opened(line) {
+                cur = o;
+            }
             continue;
         }
-        let back = left < text_x - tol;
+        let back = left < cur.text_x - tol;
         let short = prev.bbox.right < right - SHORT_LINE * b.size;
         let marked = line.words.first().is_some_and(|w| is_marker(&w.text));
         if back && short && !marked {
-            if let Some(last) = parts.last_mut() {
-                last.lines.end = k;
-            }
-            parts.push(Part {
-                lines: k..n,
-                item: false,
-            });
+            cut(PartKind::Paragraph);
             break;
         }
     }
     parts
 }
 
+/// The item open after the block's parts, when its last part is an item or its text.
+pub fn open_after(b: &Block, parts: &[Part], open: Option<&Open>) -> Option<Open> {
+    let last = parts.last()?;
+    match last.kind {
+        PartKind::Paragraph => None,
+        PartKind::Text => open.cloned(),
+        PartKind::Item => b.lines.get(last.lines.start).and_then(opened),
+    }
+}
+
+/// The last enumerator seen at the start of a line, in reading order across blocks and
+/// pages: its text and x.
+#[derive(Clone, Debug, Default)]
+pub struct Enumerator(Option<(String, f32)>);
+
 /// Splits a glued enumerator off its word (`10.Detectar` → `10.` `Detectar`) at the start
-/// of a line whose block holds the previous number at the same x: only a numbering that
+/// of a line, when the previous enumerator at the start of a line (in this block, an
+/// earlier one, or the previous page: rich-text LibreOffice puts `10.Remover` at the top
+/// of page 6 after item 9) is the number before it, at the same x. Only a numbering that
 /// continues is trusted, so `3.5` or `1.Introduction` elsewhere stay as they are.
-pub fn split_glued_enumerators(page: &mut Page) {
+pub fn split_glued_enumerators(page: &mut Page, last: &mut Enumerator) {
     let chars = page.chars.clone();
-    for b in &mut page.blocks {
-        let Some(first) = b.lines.first().and_then(|l| l.words.first()) else {
+    for line in page.blocks.iter_mut().flat_map(|b| b.lines.iter_mut()) {
+        let Some(w) = line.words.first() else {
             continue;
         };
-        if number(&first.text).is_none() || b.lines[0].words.len() < 2 {
+        if number(&w.text).is_some() && line.words.len() >= 2 {
+            last.0 = Some((w.text.clone(), w.bbox.left));
             continue;
         }
-        let mut prev = first.text.clone();
-        let mut x = first.bbox.left;
-        for li in 1..b.lines.len() {
-            let line = &mut b.lines[li];
-            let tol = ALIGN_TOL * line.size;
-            let Some(w) = line.words.first() else {
-                break;
-            };
-            if (w.bbox.left - x).abs() > tol {
-                continue;
-            }
-            if number(&w.text).is_some() {
-                prev = w.text.clone();
-                continue;
-            }
-            let Some((a, close)) = number(&prev) else {
-                break;
-            };
-            let want = format!("{}{close}", a + 1);
-            let rest_starts_letter = w
-                .text
-                .strip_prefix(want.as_str())
-                .and_then(|r| r.chars().next())
-                .is_some_and(char::is_alphabetic);
-            if !rest_starts_letter {
-                continue;
-            }
-            if let Some((m, t)) = split_word(w, want.chars().count(), &chars) {
-                line.words.splice(0..1, [m, t]);
-                prev = want;
-                x = line.words[0].bbox.left;
-            }
+        let Some((prev, x)) = last.0.as_ref() else {
+            continue;
+        };
+        if (w.bbox.left - x).abs() > ALIGN_TOL * line.size {
+            continue;
+        }
+        let Some((a, close)) = number(prev) else {
+            continue;
+        };
+        let want = format!("{}{close}", a + 1);
+        let rest_starts_letter = w
+            .text
+            .strip_prefix(want.as_str())
+            .and_then(|r| r.chars().next())
+            .is_some_and(char::is_alphabetic);
+        if !rest_starts_letter {
+            continue;
+        }
+        if let Some((m, t)) = split_word(w, want.chars().count(), &chars) {
+            last.0 = Some((want, m.bbox.left));
+            line.words.splice(0..1, [m, t]);
         }
     }
 }
@@ -264,15 +310,15 @@ mod tests {
             line(&[("have", 61.0), ("these", 260.0)], 123.0),
         ]);
         assert_eq!(
-            split_item(&b),
+            split(&b, None),
             vec![
                 Part {
                     lines: 0..1,
-                    item: true
+                    kind: PartKind::Item
                 },
                 Part {
                     lines: 1..3,
-                    item: false
+                    kind: PartKind::Paragraph
                 },
             ]
         );
@@ -285,13 +331,13 @@ mod tests {
             line(&[("•", 61.0), ("Long", 79.0), ("item", 200.0)], 100.0),
             line(&[("goes", 79.0), ("on", 260.0)], 111.5),
         ]);
-        assert_eq!(split_item(&b).len(), 1);
+        assert_eq!(split(&b, None).len(), 1);
         // Wrapped under the marker, but the line before is full: the item goes on.
         let b = block(vec![
             line(&[("1.", 61.0), ("Long", 79.0), ("item", 260.0)], 100.0),
             line(&[("goes", 61.0), ("on", 100.0)], 111.5),
         ]);
-        assert_eq!(split_item(&b).len(), 1);
+        assert_eq!(split(&b, None).len(), 1);
     }
 
     #[test]
@@ -301,7 +347,7 @@ mod tests {
             line(&[("10.", 42.0), ("Detectar", 57.0)], 114.0),
             line(&[("12.", 42.0), ("Pular", 57.0)], 128.0),
         ]);
-        let parts = split_item(&b);
+        let parts = split(&b, None);
         assert_eq!(parts.len(), 2);
         assert_eq!(parts[1].lines, 1..3);
     }

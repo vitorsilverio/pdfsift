@@ -15,7 +15,7 @@
 //! anchor in the same region (the attribution `— Autor`, a short quoted paragraph), or
 //! at the top of a page whose previous page ended inside a quote ([`Open`]).
 
-use crate::layout::group::{ALIGN_TOL, is_marker};
+use crate::layout::group::ALIGN_TOL;
 use crate::layout::{Block, Page};
 
 /// Smallest indent from each column edge, in em. Typst indents by 1.0 em on the left and
@@ -38,7 +38,7 @@ const NOTE_RATIO: f32 = 0.95;
 /// reference (USGS, arXiv 2509.09931), a block of its own only because of its indent,
 /// sits at the line pitch. Blocks closer than `group::MAX_LEADING` (1.45) are already one
 /// block unless their indents differ.
-const MIN_STEP: f32 = 1.5;
+pub(crate) const MIN_STEP: f32 = 1.5;
 
 /// A geometric quote is prose: its lines average at least this many words. Display
 /// equations (arXiv 2509.23299: `Z t`, `1 t − r r`) and figure labels (arXiv 2502.12447)
@@ -61,15 +61,6 @@ pub struct Open {
 pub struct Quotes {
     pub depth: Vec<u8>,
     pub open: Option<Open>,
-}
-
-/// The attribution line of a quote (`— Autor`) starts with an em dash or a horizontal
-/// bar, which grouping takes as a list marker. Inside a quote it is quote text.
-pub fn attribution(b: &Block) -> bool {
-    b.lines
-        .first()
-        .and_then(|l| l.words.first())
-        .is_some_and(|w| matches!(w.text.as_str(), "—" | "―"))
 }
 
 /// Depth from tags: more than half of the block's non-space chars under a `BlockQuote`;
@@ -143,7 +134,7 @@ struct Cand {
 }
 
 /// Baseline step from the last line of `prev` to the first of `b`, in em of `b`.
-fn step(prev: &Block, b: &Block) -> Option<f32> {
+pub(crate) fn step(prev: &Block, b: &Block) -> Option<f32> {
     let a = prev.lines.last()?.baseline;
     let c = b.lines.first()?.baseline;
     (b.size > 0.0).then(|| (c - a) / b.size)
@@ -323,14 +314,6 @@ pub fn detect(page: &Page, cx: &Context, carry: Option<&Open>) -> Quotes {
         i = end;
     }
     Quotes { depth, open }
-}
-
-/// The block opens with a list marker that is not a quote attribution.
-pub fn list_marker(b: &Block) -> bool {
-    b.lines
-        .first()
-        .is_some_and(|l| l.words.len() >= 2 && l.words.first().is_some_and(|w| is_marker(&w.text)))
-        && !attribution(b)
 }
 
 #[cfg(test)]

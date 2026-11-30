@@ -14,11 +14,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::captions;
 use crate::layout::group::{
-    ALIGN_TOL, BASELINE_TOL, LINE_SPLIT_GAP, SCRIPT_MAX_RATIO, SIZE_TOL, WORD_GAP, is_marker,
+    ALIGN_TOL, BASELINE_TOL, LINE_SPLIT_GAP, SCRIPT_MAX_RATIO, SIZE_TOL, WORD_GAP,
 };
 use crate::layout::hyphen::{self, Candidate, Decision, DocEvidence, HyphenSignals};
 use crate::layout::table::{self, Align, Body};
 use crate::layout::{Block, Char, CharKind, Line, Page, Rect, Word};
+use crate::lists::{self, PartKind};
 use crate::quotes;
 
 /// One outline (bookmark) entry, flattened in document order.
@@ -198,10 +199,10 @@ fn norm_unnumbered(s: &str) -> String {
     }
 }
 
+/// See [`lists::starts_with_marker`]: an em dash opens a quote's attribution or a
+/// dialogue line, not an item (achado 025).
 fn starts_with_list_marker(b: &Block) -> bool {
-    b.lines
-        .first()
-        .is_some_and(|l| l.words.len() >= 2 && l.words.first().is_some_and(|w| is_marker(&w.text)))
+    lists::starts_with_marker(b)
 }
 
 /// Dominant size of the body text: the size covering most characters.
@@ -946,6 +947,7 @@ pub(crate) enum Item<'a> {
     ListPara {
         segs: Vec<Seg<'a>>,
         size: f32,
+        marker: String,
         x: f32,
         text_x: f32,
     },
@@ -1116,9 +1118,10 @@ pub(crate) struct Built<'a> {
 pub(crate) fn prepare(pages: &[Page]) -> Vec<Page> {
     let mut pages = pages.to_vec();
     pages.iter_mut().for_each(mark_superscripts);
-    pages
-        .iter_mut()
-        .for_each(crate::lists::split_glued_enumerators);
+    let mut last = crate::lists::Enumerator::default();
+    for p in &mut pages {
+        crate::lists::split_glued_enumerators(p, &mut last);
+    }
     pages
 }
 
@@ -1271,9 +1274,7 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
         };
         let quote_text = |bi: usize| {
             let b = &p.blocks[bi];
-            body_block(bi)
-                && !list_para[bi]
-                && (!starts_with_list_marker(b) || quotes::attribution(b))
+            body_block(bi) && !list_para[bi] && !starts_with_list_marker(b)
         };
         let quoted = quotes::detect(
             p,
@@ -1394,40 +1395,69 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
                         _ => items.push(Item::FigureText(f, vec![t])),
                     }
                 }
-                Kind::ListItem => {
-                    // An item's block may hold more items (glued enumerators) and the
-                    // paragraph after the list (achado 025).
-                    for part in crate::lists::split_item(b) {
+                Kind::ListItem | Kind::ListPara => {
+                    // A block may hold more items (glued enumerators), the paragraph
+                    // after the list, and, when it does not open with a marker, more
+                    // text of the item open before it (achado 025).
+                    let open = if kind == Kind::ListPara {
+                        open_item(&items).map(|(o, _)| o)
+                    } else {
+                        None
+                    };
+                    for part in crate::lists::split(b, open.as_ref()) {
                         let lines = b.lines.get(part.lines.clone()).unwrap_or(&[]);
-                        if part.item {
-                            let Some(l) = lines.first() else { continue };
-                            let Some(m) = l.words.first() else { continue };
-                            let text_x = l.words.get(1).map_or(m.bbox.right, |w| w.bbox.left);
-                            items.push(Item::List {
-                                marker: m.text.clone(),
-                                x: m.bbox.left,
-                                size: b.size,
-                                segs: range_segs(part.lines, true),
-                                text_x,
-                            });
-                        } else {
-                            items.push(Item::Paragraph {
+                        match part.kind {
+                            PartKind::Item => {
+                                let Some(l) = lines.first() else { continue };
+                                let Some(m) = l.words.first() else { continue };
+                                let text_x = l.words.get(1).map_or(m.bbox.right, |w| w.bbox.left);
+                                items.push(Item::List {
+                                    marker: m.text.clone(),
+                                    x: m.bbox.left,
+                                    size: b.size,
+                                    segs: range_segs(part.lines, true),
+                                    text_x,
+                                });
+                            }
+                            PartKind::Paragraph => items.push(Item::Paragraph {
                                 full_last: full_last(lines, b.size),
                                 segs: range_segs(part.lines, false),
                                 size: b.size,
                                 quote: 0,
-                            });
+                            }),
+                            PartKind::Text => {
+                                let Some(o) = open.as_ref() else { continue };
+                                // The item's text goes on in the next page or column
+                                // (rich-text LaTeX and LibreOffice: `pela so-` /
+                                // `breposição`), or right below at the line pitch
+                                // (a wrapped line cut off by its indent: LibreOffice
+                                // `tex-` / `to.`). Set off by paragraph spacing inside
+                                // a region, it is a paragraph of the item.
+                                let new_region = bi == 0 || p.blocks[bi - 1].region != b.region;
+                                let tight = bi > 0
+                                    && quotes::step(&p.blocks[bi - 1], b)
+                                        .is_some_and(|s| s < quotes::MIN_STEP);
+                                if (new_region || tight)
+                                    && starts_lowercase(b)
+                                    && let Some(
+                                        Item::List { segs: s, .. } | Item::ListPara { segs: s, .. },
+                                    ) = items.iter_mut().rev().find(|it| {
+                                        matches!(it, Item::List { .. } | Item::ListPara { .. })
+                                    })
+                                    && open_ended(s)
+                                {
+                                    s.extend(range_segs(part.lines, false));
+                                    continue;
+                                }
+                                items.push(Item::ListPara {
+                                    segs: range_segs(part.lines, false),
+                                    size: b.size,
+                                    marker: o.marker.clone(),
+                                    x: o.x,
+                                    text_x: o.text_x,
+                                });
+                            }
                         }
-                    }
-                }
-                Kind::ListPara => {
-                    if let Some((x, text_x, _)) = open_item(&items) {
-                        items.push(Item::ListPara {
-                            segs: segs(false),
-                            size: b.size,
-                            x,
-                            text_x,
-                        });
                     }
                 }
                 Kind::Paragraph | Kind::Quote(_) => {
@@ -1861,21 +1891,36 @@ fn crossable(it: &Item, size: f32) -> bool {
 }
 
 /// The list item a paragraph may still belong to: the last list item or list paragraph,
-/// with only page markers and page-bottom notes after it. Its marker x, text x and size.
-fn open_item(items: &[Item]) -> Option<(f32, f32, f32)> {
+/// with only page markers and page-bottom notes after it. The item and its size.
+fn open_item(items: &[Item]) -> Option<(lists::Open, f32)> {
     let mut seen: Vec<&Item> = Vec::new();
     for it in items.iter().rev() {
         let found = match it {
             Item::List {
-                x, text_x, size, ..
+                marker,
+                x,
+                text_x,
+                size,
+                ..
             }
             | Item::ListPara {
-                x, text_x, size, ..
-            } => Some((*x, *text_x, *size)),
+                marker,
+                x,
+                text_x,
+                size,
+                ..
+            } => Some((
+                lists::Open {
+                    marker: marker.clone(),
+                    x: *x,
+                    text_x: *text_x,
+                },
+                *size,
+            )),
             _ => None,
         };
         if let Some(f) = found {
-            return seen.iter().all(|s| crossable(s, f.2)).then_some(f);
+            return seen.iter().all(|s| crossable(s, f.1)).then_some(f);
         }
         if !matches!(it, Item::PageMarker(_) | Item::Paragraph { .. }) {
             return None;
@@ -1885,14 +1930,14 @@ fn open_item(items: &[Item]) -> Option<(f32, f32, f32)> {
     None
 }
 
-/// Blocks that are a further paragraph of the list item above them (achado 025): every
-/// line at the item's text x (rich-text: `E um segundo parágrafo, recuado como o item`,
-/// 4 producers), which is right of the marker. Page-bottom notes between them are
+/// Blocks that hold more text of the list item above them (achado 025): their first
+/// lines sit at the item's text x (rich-text: `E um segundo parágrafo, recuado como o
+/// item`, 4 producers), which is right of the marker. Page-bottom notes between them are
 /// skipped; anything else closes the item. `open`: the item open at the page's start.
 fn list_paragraphs(
     p: &Page,
     body: &dyn Fn(usize) -> bool,
-    open: Option<(f32, f32, f32)>,
+    open: Option<(lists::Open, f32)>,
 ) -> Vec<bool> {
     let mut out = vec![false; p.blocks.len()];
     let mut state = open;
@@ -1901,26 +1946,30 @@ fn list_paragraphs(
             state = None;
             continue;
         }
-        if quotes::list_marker(b) {
-            let parts = crate::lists::split_item(b);
-            state = parts.last().filter(|pt| pt.item).and_then(|pt| {
-                let l = b.lines.get(pt.lines.start)?;
-                let m = l.words.first()?;
-                let tx = l.words.get(1)?.bbox.left;
-                Some((m.bbox.left, tx, b.size))
-            });
+        if starts_with_list_marker(b) {
+            let parts = lists::split(b, None);
+            state = lists::open_after(b, &parts, None).map(|o| (o, b.size));
             continue;
         }
-        let Some((x, tx, size)) = state else {
+        let Some((o, size)) = state.take() else {
             continue;
         };
         let tol = ALIGN_TOL * size;
         let same_size = (b.size - size).abs() <= SIZE_TOL * size.max(b.size);
-        let at_text = quotes::aligned_left(b).is_some_and(|l| (l - tx).abs() <= tol);
-        if same_size && at_text && tx - x > tol {
+        let parts = lists::split(b, Some(&o));
+        // The lines of the item's text, before any new item or paragraph.
+        let text = parts
+            .first()
+            .filter(|pt| pt.kind == PartKind::Text)
+            .and_then(|pt| b.lines.get(pt.lines.clone()))
+            .unwrap_or(&[]);
+        let at_text =
+            !text.is_empty() && text.iter().all(|l| (l.bbox.left - o.text_x).abs() <= tol);
+        if same_size && at_text && o.text_x - o.x > tol {
             out[bi] = true;
-        } else if b.size >= FOOTNOTE_RATIO * size {
-            state = None;
+            state = lists::open_after(b, &parts, Some(&o)).map(|n| (n, size));
+        } else if b.size < FOOTNOTE_RATIO * size {
+            state = Some((o, size));
         }
     }
     out
