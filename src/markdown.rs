@@ -14,12 +14,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::captions;
 use crate::footnotes::{self, Notes};
+use crate::inline::{self, Attr, Context, RichChar};
 use crate::layout::group::{
     ALIGN_TOL, BASELINE_TOL, LINE_SPLIT_GAP, SCRIPT_MAX_RATIO, SIZE_TOL, WORD_GAP, is_marker,
 };
 use crate::layout::hyphen::{self, Candidate, Decision, DocEvidence, HyphenSignals};
 use crate::layout::table::{self, Align, Body};
 use crate::layout::{Block, Char, CharKind, Line, Page, Rect, Word};
+use crate::links::Link;
 
 /// One outline (bookmark) entry, flattened in document order.
 #[derive(Clone, Debug, PartialEq)]
@@ -60,6 +62,8 @@ pub struct Options {
     pub scans: BTreeMap<usize, ScanNote>,
     /// Label blocks of the figures rendered as one picture (achado 020).
     pub figures: Vec<FigureLabels>,
+    /// `/Link` annotations with a URI, any page and order (achado 022).
+    pub links: Vec<Link>,
     /// The catalog's `/Lang` (`en-US`), which picks the de-hyphenation's language cues
     /// over the word-count guess (achado 026).
     pub lang: Option<String>,
@@ -499,17 +503,6 @@ pub(crate) struct Seg<'a> {
     pub(crate) words: &'a [Word],
 }
 
-fn words_text(ws: &[Word]) -> String {
-    let mut s = String::new();
-    for (i, w) in ws.iter().enumerate() {
-        if i > 0 && !w.glued {
-            s.push(' ');
-        }
-        s.push_str(&w.text);
-    }
-    s
-}
-
 /// How two consecutive lines are joined.
 #[derive(Debug, PartialEq)]
 enum Join {
@@ -584,23 +577,129 @@ fn line_join(prev: &Seg, next: &Seg, ev: &DocEvidence) -> Join {
 /// The text of a run of lines, de-hyphenated (achado 003: after reading order and
 /// furniture removal, which is where this runs).
 pub(crate) fn join_lines(segs: &[Seg], ev: &DocEvidence) -> String {
-    let mut out = String::new();
+    join_rich(segs, ev, &[])
+        .into_iter()
+        .map(|(c, _)| c)
+        .collect()
+}
+
+/// [`join_lines`] rendered as inline Markdown: emphasis, code spans and the URI links
+/// of `links` ([`crate::inline`], achado 022). Escaped, block-start escaping aside.
+fn rich_text(segs: &[Seg], ev: &DocEvidence, links: &[Link], ctx: Context) -> String {
+    inline::render(&join_rich(segs, ev, links), ctx)
+}
+
+/// [`join_lines`] with the inline attributes of every char (`None` for the spaces the
+/// joining inserts). The chars are exactly [`join_lines`]'s.
+fn join_rich<'a>(segs: &[Seg], ev: &DocEvidence, links: &'a [Link]) -> Vec<RichChar<'a>> {
+    let mut out: Vec<RichChar> = Vec::new();
     for (i, s) in segs.iter().enumerate() {
-        let t = words_text(s.words);
         if i > 0 {
             match line_join(&segs[i - 1], s, ev) {
-                Join::Space => out.push(' '),
+                Join::Space => out.push((' ', None)),
                 Join::DropHyphen => {
                     out.pop();
                 }
                 Join::Glue => {}
             }
         }
-        out.push_str(&t);
+        for (k, w) in s.words.iter().enumerate() {
+            if k > 0 && !w.glued {
+                out.push((' ', None));
+            }
+            let attrs = word_attrs(w, s.page, links);
+            out.extend(w.text.chars().zip(attrs).map(|(c, a)| (c, Some(a))));
+        }
     }
     // Soft hyphens that do not end a line are invisible (Typst leaves them in the text).
-    out.retain(|c| c != '\u{AD}');
+    out.retain(|(c, _)| *c != '\u{AD}');
     out
+}
+
+/// A char is under a link when its x-centre is inside the annotation's rect and so is a
+/// point this many em above its baseline (the middle of a lowercase letter). Link rects
+/// on kitchen-sink are 12.5–14.8 pt tall around 10–12 pt text, and that point sits
+/// 2.3–5.5 pt inside them. Loose char boxes (1.4 em tall) cannot be compared by area.
+const LINK_MID: f32 = 0.3;
+
+/// TeX math fonts: the descriptor flags them italic (`CMMI10`, even `CMSY10`), but
+/// their letters are math variables, not emphasis (2509.23299: 90 `CMMI10` objects).
+fn math_font(font: &str) -> bool {
+    const MATH: &[&str] = &[
+        "cmmi",
+        "cmsy",
+        "cmex",
+        "cmbsy",
+        "msam",
+        "msbm",
+        "eufm",
+        "eusm",
+        "rsfs",
+        "txsys",
+        "txmi",
+        "pxsys",
+        "pxmi",
+        "lmmath",
+        "stixmath",
+        "cambriamath",
+        "symbol",
+    ];
+    let f = font.to_ascii_lowercase();
+    MATH.iter().any(|m| f.contains(m))
+}
+
+/// The URI of the first link of page `page` whose rect holds (x, y).
+fn link_at(links: &[Link], page: usize, x: f32, y: f32) -> Option<&str> {
+    links
+        .iter()
+        .find(|l| {
+            l.page == page
+                && x >= l.rect.left
+                && x <= l.rect.right
+                && y >= l.rect.top
+                && y <= l.rect.bottom
+        })
+        .map(|l| l.uri.as_str())
+}
+
+/// Inline attributes of the chars of a word: its style, and per char the link whose
+/// rect holds the char (by the char's box when the word's text lines up with its chars,
+/// else by the word's box: superscripts rewritten as `¹`).
+fn word_attrs<'a>(w: &Word, page: &Page, links: &'a [Link]) -> Vec<Attr<'a>> {
+    let code = w.style.mono;
+    let math = math_font(&w.font);
+    let base = Attr {
+        bold: w.style.bold && !code && !math,
+        italic: w.style.italic && !code && !math,
+        code,
+        link: None,
+    };
+    let n = w.text.chars().count();
+    if !links.iter().any(|l| l.page == page.number) {
+        return vec![base; n];
+    }
+    let at = |x: f32, baseline: f32, size: f32| {
+        link_at(links, page.number, x, baseline - LINK_MID * size)
+    };
+    match word_char_indices(w, &page.chars) {
+        Some(idx) => idx
+            .iter()
+            .map(|&i| Attr {
+                link: page
+                    .chars
+                    .get(i)
+                    .and_then(|c| at(c.bbox.center_x(), c.baseline, c.size)),
+                ..base
+            })
+            .collect(),
+        None => vec![
+            Attr {
+                link: at(w.bbox.center_x(), w.baseline, w.size),
+                ..base
+            };
+            n
+        ],
+    }
 }
 
 // ---------------------------------------------------------------- superscripts
@@ -823,6 +922,20 @@ fn escape_alt(s: &str) -> String {
 
 fn escape_text(s: &str, alt: bool) -> String {
     let chars: Vec<char> = s.chars().collect();
+    let flags = escape_flags(&chars, alt);
+    let mut out = String::with_capacity(s.len());
+    for (&c, f) in chars.iter().zip(flags) {
+        if f {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Which chars of `chars` [`escape_text`] escapes (shared with [`crate::inline`], which
+/// escapes the plain text around its markers with the same context).
+pub(crate) fn escape_flags(chars: &[char], alt: bool) -> Vec<bool> {
     let mut unmatched = vec![false; chars.len()];
     if alt {
         let mut open = Vec::new();
@@ -837,9 +950,10 @@ fn escape_text(s: &str, alt: bool) -> String {
             unmatched[i] = true;
         }
     }
-    let mut out = String::with_capacity(s.len());
-    for (i, &c) in chars.iter().enumerate() {
-        let escape = match c {
+    chars
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| match c {
             '\\' | '*' | '`' => true,
             '[' | ']' if unmatched[i] => true,
             // A bracket pair is a link only when `]` is followed by `(`, `[` or `:` (our
@@ -861,19 +975,20 @@ fn escape_text(s: &str, alt: bool) -> String {
                     && next.is_some_and(|c| c.is_alphanumeric()))
             }
             _ => false,
-        };
-        if escape {
-            out.push('\\');
-        }
-        out.push(c);
-    }
-    out
+        })
+        .collect()
 }
 
 /// Escapes what would start a block at the beginning of a line: `#`, `>`, `-`, `+`,
 /// `=`, `~`, `|`, and `1.` / `1)`.
+#[cfg(test)]
 fn escape_block_start(s: &str) -> String {
-    let t = escape_inline(s);
+    block_start(escape_inline(s))
+}
+
+/// [`escape_block_start`] for text already escaped inline (and maybe with inline
+/// markers, which never start a block: `**`, `` ` ``, `[`).
+fn block_start(t: String) -> String {
     if t.starts_with(['#', '>', '-', '+', '=', '~', '|']) {
         return format!("\\{t}");
     }
@@ -1533,7 +1648,7 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
                 "<!-- pdfsift: page {n} is a scan; its text comes from an OCR layer -->\n"
             )),
             Item::Heading(l, segs, _) => {
-                let mut t = escape_inline(&join_lines(segs, ev));
+                let mut t = rich_text(segs, ev, &opts.links, Context::Heading);
                 if t.ends_with('#') {
                     t.insert(t.len() - 1, '\\');
                 }
@@ -1543,7 +1658,12 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
                 out.push('\n');
             }
             Item::Paragraph { segs, .. } => {
-                out.push_str(&escape_block_start(&join_lines(segs, ev)));
+                out.push_str(&block_start(rich_text(
+                    segs,
+                    ev,
+                    &opts.links,
+                    Context::Body,
+                )));
                 out.push('\n');
             }
             // Diagram labels and map legends are not prose: one comment keeps them for
@@ -1552,11 +1672,11 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
                 let t = comment_safe(&texts.join(" | "));
                 out.push_str(&format!("<!-- figure text: {t} -->\n"));
             }
-            Item::Table(page, body) => out.push_str(&table_text(page, body, ev)),
+            Item::Table(page, body) => out.push_str(&table_text(page, body, ev, &opts.links)),
             Item::Footnote { label, segs, .. } => {
                 out.push_str(&format!(
                     "[^{label}]: {}\n",
-                    escape_inline(&join_lines(segs, ev))
+                    rich_text(segs, ev, &opts.links, Context::Body)
                 ));
             }
             Item::Code(t) => {
@@ -1573,7 +1693,12 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
                 let (indent, _) = stack.open(*x, *size, prefix_width(&prefix));
                 out.push_str(&" ".repeat(indent));
                 out.push_str(&prefix);
-                out.push_str(&escape_block_start(&join_lines(segs, ev)));
+                out.push_str(&block_start(rich_text(
+                    segs,
+                    ev,
+                    &opts.links,
+                    Context::Body,
+                )));
                 out.push('\n');
             }
         }
@@ -1638,21 +1763,30 @@ fn scan_warnings(no_layer: &[(usize, Option<String>)], ocr: &[usize]) -> Vec<Str
 /// A table as Markdown: a GFM pipe table for a grid (header = first row, cell lines
 /// joined and de-hyphenated like a paragraph, `|` escaped, empty cells empty), or a
 /// fenced block with the words at their x position for an uncertain grid.
-fn table_text(page: &Page, body: &Body, ev: &DocEvidence) -> String {
+fn table_text(page: &Page, body: &Body, ev: &DocEvidence, links: &[Link]) -> String {
     match body {
         Body::Grid { align, rows } => {
             let mut out = String::new();
             for (ri, row) in rows.iter().enumerate() {
                 out.push('|');
-                for cell in row {
-                    let segs: Vec<Seg> = cell
-                        .iter()
-                        .map(|l| Seg {
-                            page,
-                            words: l.as_slice(),
-                        })
-                        .collect();
-                    let t = escape_inline(&join_lines(&segs, ev)).replace('|', "\\|");
+                let cells: Vec<Vec<RichChar>> = row
+                    .iter()
+                    .map(|cell| {
+                        let segs: Vec<Seg> = cell
+                            .iter()
+                            .map(|l| Seg {
+                                page,
+                                words: l.as_slice(),
+                            })
+                            .collect();
+                        join_rich(&segs, ev, links)
+                    })
+                    .collect();
+                // Whole-row emphasis (a bold header) is the row's style (achado 022).
+                let (bold, italic) = inline::row_style(&cells);
+                for cell in &cells {
+                    let ctx = Context::Cell { bold, italic };
+                    let t = inline::render(cell, ctx).replace('|', "\\|");
                     out.push(' ');
                     out.push_str(&t);
                     out.push_str(if t.is_empty() { "|" } else { " |" });
@@ -2372,7 +2506,7 @@ mod tests {
             ],
         };
         assert_eq!(
-            table_text(p, &grid, &ev),
+            table_text(p, &grid, &ev, &[]),
             r"| Nome | Valor |
 |---|---:|
 | a\|b | |
@@ -2386,7 +2520,7 @@ mod tests {
             ],
         };
         assert_eq!(
-            table_text(p, &layout, &ev),
+            table_text(p, &layout, &ev, &[]),
             "```
 Ano                 Total
 2023                  12

@@ -245,7 +245,8 @@ fn third_party_tables() {
     assert_eq!(t.len(), 1, "{t:?}");
     assert_eq!(t[0][0][0], "System");
     assert_eq!(t[0].len(), 12);
-    assert_eq!(t[0][8], ["MeanFlowSE", "G", "8.5", "0.013", "40.7"]);
+    // The best value of each column is bold (`NimbusRomNo9L-Medi`, achado 022).
+    assert_eq!(t[0][8], ["MeanFlowSE", "G", "8.5", "**0.013**", "40.7"]);
     let blocks = fenced(&icassp);
     assert_eq!(blocks.len(), 1, "{blocks:?}");
     assert!(blocks[0].contains("With Reverb") && blocks[0].contains("3.681"));

@@ -504,13 +504,28 @@ pub fn blocks(lines: Vec<Line>) -> Vec<Block> {
     groups.into_iter().map(make_block).collect()
 }
 
+/// Every word with a letter is bold. A bold heading line is bold through; a paragraph
+/// that opens with a run-in heading has a mostly bold first line that goes on in regular
+/// type (`Reasoning Recent studies…` in `LinBiolinumTBO`, 2502.12447; `ABSTRACT` and
+/// `Baseline Systems.` in `NimbusRomNo9L-Medi`, 2509.23299), and must not be cut from
+/// its paragraph (achado 022). The majority style split them once those fonts were
+/// read as bold.
+fn all_bold(l: &Line) -> bool {
+    let mut letters = l
+        .words
+        .iter()
+        .filter(|w| w.text.chars().any(char::is_alphabetic))
+        .peekable();
+    letters.peek().is_some() && letters.all(|w| w.style.bold)
+}
+
 /// Whether `line` continues the block made of `g` (non-empty).
 fn joins(g: &[Line], line: &Line) -> bool {
     let (Some(first), Some(prev)) = (g.first(), g.last()) else {
         return false;
     };
     let size = prev.size.max(line.size);
-    if !same_size(prev.size, line.size) || first.style.bold != line.style.bold {
+    if !same_size(prev.size, line.size) || all_bold(first) != all_bold(line) {
         return false;
     }
     if first.style.mono != line.style.mono {
