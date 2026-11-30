@@ -99,7 +99,7 @@ Microtarefas, 1ª leva (agentes em paralelo):
 2ª leva: **0.3.0-f** `--help` para LLMs, Agent Skill, trecho para AGENTS.md, experimento com agentes; **0.3.0-z** README, CHANGELOG, release.
 
 ### 0.4.0: texto rico
-- [ ] Defeitos expostos pela avaliação (achado 021): URL quebrada na linha com espaço (`usgs. gov`), item de lista que engole o parágrafo seguinte (arXiv 2509.09931), tabela de layout cortada por quebra de página, hífen não desfeito (`classifi-cation`, `submis-sions`)
+- [x] Defeitos expostos pela avaliação (achado 021; resolvidos no achado 026, avaliação 95% → 97%; resta a tabela de layout cortada pela página no LaTeX): URL quebrada na linha com espaço (`usgs. gov`), item de lista que engole o parágrafo seguinte (arXiv 2509.09931), tabela de layout cortada por quebra de página, hífen não desfeito (`classifi-cation`, `submis-sions`)
 - [ ] Nota de rodapé do Chrome sai como lista ordenada (`1. Notas…↩︎`)
 - [ ] Experimento com agentes reais (adocao.md, passos 2–3)
 - [ ] Ênfase inline (negrito, itálico) só no trecho; negrito por sufixos (`Medi`, `TB`, `TBO`) e peso relativo (achado 010)
@@ -111,12 +111,12 @@ Microtarefas, 1ª leva (agentes em paralelo):
 
 Microtarefas, 1ª leva (agentes em paralelo):
 - [ ] **0.4.0-a** (`agent/inline`, achado 022): ênfase inline (negrito, itálico, ambos; negrito por sufixo e peso relativo) e links das anotações `/Link`, no texto de parágrafos, listas, títulos e células
-- [ ] **0.4.0-b** (`agent/corpus-texto-rico`, achado 023): documento `rich-text` no corpus: várias notas (inclusive numeração que reinicia), citações (aninhadas), listas que atravessam página, links internos e externos, ênfase mista, URLs longas quebradas na linha
+- [x] **0.4.0-b** (`agent/corpus-texto-rico`, achado 023): documento `rich-text` no corpus: várias notas (inclusive numeração que reinicia), citações (aninhadas), listas que atravessam página, links internos e externos, ênfase mista, URLs longas quebradas na linha
 - [ ] **0.4.0-c** (`agent/notas`, achado 024): notas de rodapé conforme a decisão 0005 (`[^n]` e definição no fim da página), tags `Note`; nota do Chrome que sai como lista
 - [ ] **0.4.0-d** (`agent/citacoes-listas`, achado 025): citações em bloco (`> `), listas que continuam em outra página, item de lista que engole o parágrafo seguinte (achado 021)
-- [ ] **0.4.0-e** (`agent/defeitos-021`, achado 026): URL quebrada na linha sem espaço, hífens não desfeitos (`classifi-cation`, `submis-sions`) com idioma pelo `/Lang`, tabela de layout cortada por quebra de página
+- [x] **0.4.0-e** (`agent/defeitos-021`, achado 026): URL quebrada na linha sem espaço, hífens não desfeitos (`classifi-cation`, `submis-sions`) com idioma pelo `/Lang`, tabela de layout cortada por quebra de página
 
-2ª leva: experimento com agentes reais (adocao.md); **0.4.0-z** README, CHANGELOG, release.
+2ª leva: tabela que continua depois da quebra de página (juntar ao bloco anterior, achado 026); travessão no início da linha não é marcador de lista e marcador numerado colado ao texto no LibreOffice (achado 023); experimento com agentes reais (adocao.md); **0.4.0-z** README, CHANGELOG, release.
 
 ### 0.5.0: tabelas II
 - [ ] Células mescladas conforme a [decisão 0006](decisoes/0006-celulas-mescladas.md), com spans das tags (`/ColSpan`, `/RowSpan`, `/Scope`) por caractere
