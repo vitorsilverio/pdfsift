@@ -258,6 +258,7 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
         images: found,
         scans,
         figures: figure_labels,
+        links: crate::links::document_links(&doc),
         lang: raw_doc.as_ref().and_then(tags::RawDoc::language),
     };
     let text = if opts.json {

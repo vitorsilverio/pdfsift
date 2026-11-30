@@ -115,6 +115,8 @@ def classify(q, text):
 
 
 def main():
+    # The report has non-ASCII characters; Windows consoles default to cp1252.
+    sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     exe = "pdfsift.exe" if os.name == "nt" else "pdfsift"
     ap.add_argument("--pdfsift", default=os.path.join(ROOT, "target", "release", exe))
