@@ -101,13 +101,12 @@ Microtarefas, 1ª leva (agentes em paralelo):
 ### 0.4.0: texto rico
 - [x] Defeitos expostos pela avaliação (achado 021; resolvidos no achado 026, avaliação 95% → 97%; resta a tabela de layout cortada pela página no LaTeX): URL quebrada na linha com espaço (`usgs. gov`), item de lista que engole o parágrafo seguinte (arXiv 2509.09931), tabela de layout cortada por quebra de página, hífen não desfeito (`classifi-cation`, `submis-sions`)
 - [x] Nota de rodapé do Chrome sai como lista ordenada (`1. Notas…↩︎`)
-- [ ] Experimento com agentes reais (adocao.md, passos 2–3)
 - [x] Ênfase inline (negrito, itálico) só no trecho; negrito por sufixos (`Medi`, `TB`, `TBO`) e peso relativo (achado 010)
 - [x] Links das anotações `/Link`
 - [x] Notas de rodapé conforme a [decisão 0005](decisoes/0005-notas-de-rodape.md); tags `Note` quando a geometria não basta
 - [x] Citações em bloco
 - [x] Listas que continuam em outra página (aninhamento preservado)
-- [ ] Idioma (`/Lang`) para ligar as pistas de português da desifenização
+- [x] Idioma (`/Lang`) para ligar as pistas de português da desifenização
 
 Microtarefas, 1ª leva (agentes em paralelo):
 - [x] **0.4.0-a** (`agent/inline`, achado 022): ênfase inline (negrito, itálico, ambos; negrito por sufixo e peso relativo) e links das anotações `/Link`, no texto de parágrafos, listas, títulos e células
@@ -116,7 +115,12 @@ Microtarefas, 1ª leva (agentes em paralelo):
 - [x] **0.4.0-d** (`agent/citacoes-listas`, achado 025): citações em bloco (`> `), listas que continuam em outra página, item de lista que engole o parágrafo seguinte (achado 021)
 - [x] **0.4.0-e** (`agent/defeitos-021`, achado 026): URL quebrada na linha sem espaço, hífens não desfeitos (`classifi-cation`, `submis-sions`) com idioma pelo `/Lang`, tabela de layout cortada por quebra de página
 
-2ª leva: célula mono que sai da tabela; título em linha que se separa quando a linha já foi partida (ICASSP); campo `links` no JSON (opcional); tabela que continua depois da quebra de página (juntar ao bloco anterior, achado 026); experimento com agentes reais (adocao.md); **0.4.0-z** README, CHANGELOG, release.
+Microtarefas, 2ª leva:
+- [ ] **0.4.0-f** (`agent/tabela-quebra`, achado 027): tabela que continua depois da quebra de página (juntar à parte anterior, cabeçalho repetido descartado; achado 026) e célula mono que sai da tabela (achado 022)
+- [ ] **0.4.0-g** (`agent/titulo-em-linha`, achado 028): título em linha que se separa quando a linha justificada já foi partida (ICASSP `Baseline Systems.`, `ABSTRACT`; achado 022)
+- [ ] **0.4.0-z** (coordenador): README, CHANGELOG, release
+
+Adiados para depois da 0.4.0: campo `links` no JSON; experimento com agentes reais (adocao.md, vai para a fase de adoção da 1.0).
 
 ### 0.5.0: tabelas II
 - [ ] Células mescladas conforme a [decisão 0006](decisoes/0006-celulas-mescladas.md), com spans das tags (`/ColSpan`, `/RowSpan`, `/Scope`) por caractere
@@ -139,3 +143,4 @@ Microtarefas, 1ª leva (agentes em paralelo):
 - [ ] Congelar o formato de saída ([uso.md](uso.md))
 - [ ] Benchmarks no README
 - [ ] Registro MCP, listas awesome
+- [ ] Experimento com agentes reais (adocao.md, passos 2–3)
