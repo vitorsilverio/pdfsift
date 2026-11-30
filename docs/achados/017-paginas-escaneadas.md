@@ -159,3 +159,26 @@ Testes: `real_scans_in_the_images_document` (p. 4 com `![page 4 (scanned)](…p0
 - Uma página só com uma figura do tamanho da mancha, sem legenda nem texto de corpo (só o número de página), passa a ser `Scanned`. Antes isso já acontecia com figura do tamanho da folha. Sem pixels não dá para separar uma da outra; nenhum caso no corpus.
 - A mancha é um retângulo envolvente: uma única página com texto fora das margens comuns (tabela larga, nota marginal) a alarga, o que só torna a regra mais conservadora.
 - Scans reais de scanner (faixas, form XObject, margens irregulares, páginas tortas) continuam sem amostra; o scan do corpus é uma rasterização limpa do `pdftoppm`.
+
+## Cópia do JPEG do scan (0.2.0-i)
+
+Microtarefa 0.2.0-i, 2026-11-30, branch `agent/alfa-scan-jpeg`. Fontes: `tests/corpus/generated/images/out/*.pdf` (p. 4) e PDFs sintéticos com o `scan.jpg` do corpus.
+
+**Observado:** os 5 produtores guardam a p. 4 como **uma única imagem DCT cinza 827 × 1170**, de pé (`b = c = 0`, `a, d > 0`), sem máscara. LaTeX, Chrome e Typst usam o mesmo JPEG (62 523 B; o Typst com espaço ICC de 8 bpp); o LibreOffice, com e sem tags, outro (81 169 B), e tem também dois objetos de texto (o número "4", mobília, e um vazio). Renderizada a 150 dpi, a página dava PNGs de 509–703 KB.
+
+**Regra** (`images::scan_jpeg`, `RawPage::sole_image`): numa página já classificada como `Scanned` (ou `Mixed` só com mobília), o JPEG é copiado como `p00N-page.jpg` quando:
+
+1. a página tem `/Rotate 0` e, no nível de topo, **exatamente um objeto imagem** e, além dele, só objetos de texto (o texto visível já é só mobília, pela classificação). Caminho, sombreamento, form ou segunda imagem (scan em faixas): renderiza;
+2. a matriz da imagem é de pé (`b = c = 0`, `a > 0`, `d > 0`): girada ou espelhada pela matriz, a cópia sairia diferente da página;
+3. valem as regras de cópia de JPEG do achado 016: filtros exatamente `[DCTDecode]`, Gray/RGB/Cal/ICC a 8 ou 24 bpp, `FF D8 FF`, hash conferido, até 64 MiB, sem orientação EXIF, **sem máscara** (render nativo todo opaco).
+
+Senão, renderiza como antes. A posição da imagem na folha não importa (o LibreOffice a põe dentro das margens): a classificação já disse que ela é a página. O número de página carimbado (mobília) se perde na cópia, como no texto.
+
+**Resultado:** 5/5 produtores copiam o JPEG (62 523 ou 81 169 B, contra 509–703 KB de PNG antes; o arquivo é o JPEG guardado, byte a byte). A p. 5 do LaTeX (camada OCR) não muda: não é gravada. Nenhuma outra saída mudou. Testes: `real_scans_in_the_images_document` agora exige `p004-page.jpg`; `scan_jpeg_is_copied_only_when_it_is_the_whole_page` (PDF sintético com o `scan.jpg`): só a imagem → `.jpg` igual ao arquivo; com um retângulo vetorial, com `/Rotate 180` ou com matriz espelhada → `.png`.
+
+**Limites:**
+
+- `/Rotate 90`/`270`: a página nem é classificada como scan hoje (o layout não trata rotação; sai `has no text` e a imagem vai como imagem comum). Fora do escopo; o guarda de rotação fica em `sole_image`.
+- O clip da imagem não é conferido: um scan recortado por um clip menor que a imagem sairia inteiro na cópia. Não visto.
+- Imagem dentro de form XObject (embrulho de alguns scanners) não é copiada: renderiza.
+- O aviso continua dizendo "rendered to …jpg" (texto em `markdown.rs`, fora do escopo desta microtarefa); melhor seria "saved to".

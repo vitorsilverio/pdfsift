@@ -91,3 +91,48 @@ assets::safe_name(name) -> bool; assets::sanitize_stem(stem) -> String
 - Tamanho mínimo e deduplicação em PDFs reais com logos repetidos (só no sintético).
 - JPEG CMYK, 16 bits, JBIG2, CCITT, imagens inline, estêncil (`/ImageMask`): nenhum no corpus; caem no caminho PNG, cuja qualidade não foi conferida.
 - Diretório temporário em Linux/macOS (só Windows testado aqui).
+
+## Máscara e alfa (0.2.0-i)
+
+Microtarefa 0.2.0-i, 2026-11-30, branch `agent/alfa-scan-jpeg`. Fontes: os 5 PDFs de `tests/corpus/generated/images/out/` (o `selo.png`: disco vermelho com furo transparente e anel translúcido, achado 014), os 14 PDFs antigos e os 4 de terceiros. Resolve a questão aberta 9k.
+
+### Como obter a máscara com o PDFium
+
+O PDFium não expõe o `/SMask` (achado 015, item 2) e `FPDFPageObj_HasTransparency` não o vê. O único caminho é **renderizar**. `FPDFImageObj_GetRenderedBitmap` aplica `/SMask`/`/Mask`, mas dimensiona a saída pela matriz do objeto (1 px por ponto). Truque (`RawDoc::image_rendered_native`, em `tags.rs`): trocar a matriz por `[w 0 0 h 0 0]` (w × h = pixels nativos), chamar, restaurar. O bitmap sai exatamente w × h e a imagem é desenhada 1:1.
+
+**Observado:**
+
+- As cores renderizadas são **iguais byte a byte** às do `GetBitmap` em todas as imagens do corpus, inclusive nos pixels translúcidos (diferença máxima 0; o BGRA do PDFium não vem pré-multiplicado). Então a cor vem do `GetBitmap` (exata, do decodificador) e só o alfa vem do render (`images::with_alpha`).
+- **O render aplica o recorte (clip path) do objeto.** Nas duas fotos JPX da USGS p. 2 (sem máscara no dicionário, JP2 com 3 componentes), o render dava uma borda transparente de ~2 px (2378 e 3471 pixels com alfa 0): o InDesign recorta com `re`/curvas `W n` de cantos arredondados 1 pt para dentro da imagem (inset medido 2,14–2,23 px a 150 dpi). Isso é geometria da página, não dado da imagem, e transformaria toda foto recortada (comum no Word e no InDesign) em PNG. Durante a chamada, o clip é escalado `CLIP_NEUTRAL_SCALE` = 10⁴ vezes em torno do centro do seu retângulo envolvente (`FPDFPageObj_TransformClipPath`) e depois volta (erro ~1e-4 pt). Com isso as duas fotos ficam 100 % opacas. O `dump --images` (72 dpi, sem o truque) continua contando o clip no `alpha=`.
+- `SetMatrix` não move o clip (fica em coordenadas da página: `[31, 439.35, 199, 552.75]` antes e depois), e mesmo assim o recorte aparecia alinhado à imagem. Como o PDFium mapeia o clip nessa chamada não foi entendido; a neutralização funciona nas duas leituras.
+
+### Regra
+
+Toda imagem exportada passa por um render nativo (um decode a mais; sem diferença de tempo mensurável no corpus). Se algum pixel tem alfa < 255: PNG RGBA (ou cinza + alfa) com a cor do `GetBitmap` e o alfa do render, **mesmo que a imagem seja DCT copiável** (o LibreOffice guarda o `selo.png` como DCT + SMask). Senão nada muda (JPEG copiado ou PNG sem alfa). Se o render falhar, a imagem segue como antes, sem alfa.
+
+Na cópia de JPEG, também: um JPEG com orientação EXIF ≠ 1 é decodificado para PNG (o PDF ignora o EXIF, mas visualizadores o aplicam, e a cópia abriria girada). Nenhum no corpus; testado com JPEG sintético (`jpeg_rotated`).
+
+### Resultados
+
+| PDF | imagem | antes | depois | alfa 0 / 1–254 / 255 |
+|---|---|---|---|---|
+| images chrome | `selo` (Flate ICC + SMask) | PNG RGB | PNG RGBA | 8960 / 3424 / 13216 |
+| images libreoffice | `selo` (**DCT** + SMask) | **JPEG copiado** (alfa perdido) | PNG RGBA | 8960 / 3424 / 13216 |
+| images libreoffice-tagged | idem | JPEG copiado | PNG RGBA | 8960 / 3424 / 13216 |
+| images pandoc-lualatex | `selo` (Flate RGB + SMask) | PNG RGB | PNG RGBA | 8960 / 3424 / 13216 |
+| images pandoc-typst | `selo` (Flate ICC + SMask) | PNG RGB | PNG RGBA | 8960 / 3424 / 13216 |
+| arXiv ACM 2502.12447 | figura (Flate + SMask) | PNG RGB | PNG RGBA | 326 504 / 29 099 / 139 499 |
+| USGS p. 1 | 4 inserções do mapa (3 com SMask toda opaca) | PNG RGB | igual, byte a byte | – |
+| USGS p. 2 | 2 fotos JPX recortadas | PNG RGB | igual, byte a byte | – (só o clip, neutralizado) |
+| todas as outras | kitchen-sink, JPEG do Word, foto e ícones do `images` | | igual, byte a byte | – |
+
+O alfa do `selo` é **idêntico pixel a pixel ao do `selo.png` original** nos 5 produtores (diferença máxima 0; furo central 0, anel 115, disco 255). As cores do JPEG do LibreOffice decodificadas pelo PDFium são iguais às do arquivo antes copiado, decodificado pelo PIL. Diff de toda a saída (Markdown e arquivos) dos 23 PDFs contra a versão anterior: só mudaram as 6 imagens com SMask e o link `.jpg` → `.png` do LibreOffice.
+
+Testes: `soft_masks_become_png_alpha` (`tests/images.rs`: histograma do `selo` nos 5, ACM, USGS sem alfa, foto ainda `.jpg`); unitários `alpha_is_kept_only_when_some_pixel_is_not_opaque` e `exif_orientation_other_than_normal_blocks_the_copy`.
+
+### Limites e não verificado
+
+- `/Matte` (SMask pré-multiplicada): a cor do `GetBitmap` viria misturada com a cor de fundo. Não visto.
+- Opacidade constante do ExtGState (`/ca`) provavelmente entra no alfa (o renderizador de imagem a aplica): uma marca d'água a 30 % sairia com alfa 77. Não visto.
+- Estêncil (`/ImageMask`) e `/Mask` de chave de cor: o render daria o alfa, mas a cor do `GetBitmap` de um estêncil não é a cor de preenchimento. Nenhum no corpus.
+- Clip com furo (regra par-ímpar) escalado pode não cobrir a imagem toda. Não visto.
