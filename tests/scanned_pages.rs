@@ -354,7 +354,9 @@ fn real_scans_in_the_images_document() {
         };
         let ctx = format!("{name}\n{}", run.stderr);
         assert!(
-            run.stdout.contains("![page 4 (scanned)](") && run.stdout.contains("p004-page.png"),
+            // Every producer stores the scan as one upright grey DCT image: copied
+            // (achado 017, "Cópia do JPEG"), not rendered.
+            run.stdout.contains("![page 4 (scanned)](") && run.stdout.contains("p004-page.jpg"),
             "{ctx}"
         );
         assert!(
@@ -385,5 +387,116 @@ fn real_scans_in_the_images_document() {
         );
         assert!(!run.stdout.contains("has no text -->"), "{ctx}");
         assert!(!run.stderr.contains("cannot render"), "{ctx}");
+    }
+}
+
+// ---------------------------------------------------------------- JPEG copy
+
+/// Minimal PDF from object bodies (exact xref offsets).
+fn assemble(objs: &[Vec<u8>]) -> Vec<u8> {
+    let mut out = b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend(format!("{} 0 obj\n", i + 1).as_bytes());
+        out.extend(o);
+        out.extend(b"\nendobj\n");
+    }
+    let xref = out.len();
+    out.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for off in offsets {
+        out.extend(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    out.extend(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objs.len() + 1
+        )
+        .as_bytes(),
+    );
+    out
+}
+
+fn scan_jpg() -> Vec<u8> {
+    std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/generated/images/scan.jpg"),
+    )
+    .expect("scan.jpg")
+}
+
+/// One-page PDF drawing the corpus scan JPEG (`images/scan.jpg`, 827 × 1170 grey) with
+/// `content` and `/Rotate rotate`.
+fn jpeg_scan_pdf(name: &str, content: &str, rotate: u32) -> PathBuf {
+    let jpg = scan_jpg();
+    let mut img = format!(
+        "<< /Type /XObject /Subtype /Image /Width 827 /Height 1170 /ColorSpace /DeviceGray \
+         /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>\nstream\n",
+        jpg.len()
+    )
+    .into_bytes();
+    img.extend(&jpg);
+    img.extend(b"\nendstream");
+    let mut c = format!("<< /Length {} >>\nstream\n", content.len()).into_bytes();
+    c.extend(content.as_bytes());
+    c.extend(b"\nendstream");
+    let objs = [
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Rotate {rotate} \
+             /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>"
+        )
+        .into_bytes(),
+        img,
+        c,
+    ];
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("scanned_pages");
+    std::fs::create_dir_all(&dir).expect("create test dir");
+    let path = dir.join(name);
+    std::fs::write(&path, assemble(&objs)).expect("write test PDF");
+    path
+}
+
+/// The page is copied as JPEG only when it is exactly one upright image: a vector
+/// drawing beside it, a rotated page or a flipped image matrix make it rendered.
+#[test]
+fn scan_jpeg_is_copied_only_when_it_is_the_whole_page() {
+    let image = "q 595 0 0 842 0 0 cm /Im1 Do Q";
+    let with_path = format!("{image} 0 0 1 rg 20 20 50 50 re f");
+    let cases = [
+        ("jpeg-plain.pdf", image, 0, "jpg"),
+        ("jpeg-path.pdf", with_path.as_str(), 0, "png"),
+        // 180: same page size. With 90 the page is not classified as a scan at all (rotation
+        // is not handled by the layout, achado 017 limitations).
+        ("jpeg-rotate.pdf", image, 180, "png"),
+        (
+            "jpeg-flip.pdf",
+            "q 595 0 0 -842 0 842 cm /Im1 Do Q",
+            0,
+            "png",
+        ),
+    ];
+    let jpg = scan_jpg();
+    for (name, content, rotate, ext) in cases {
+        let pdf = jpeg_scan_pdf(name, content, rotate);
+        let md = pdf.with_extension("md");
+        let assets = pdf.with_file_name(format!("{}_assets", name.trim_end_matches(".pdf")));
+        let _ = std::fs::remove_dir_all(&assets);
+        let Some(run) = convert(&pdf, &["-o", md.to_str().unwrap()]) else {
+            return;
+        };
+        let out = std::fs::read_to_string(&md).expect("markdown");
+        let file = assets.join(format!("p001-page.{ext}"));
+        assert!(
+            out.contains(&format!("p001-page.{ext})")) && file.exists(),
+            "{name}: {out}\n{}",
+            run.stderr
+        );
+        let bytes = std::fs::read(&file).expect("page image");
+        if ext == "jpg" {
+            assert_eq!(bytes, jpg, "{name}: the stored JPEG, byte for byte");
+        } else {
+            png_size(&bytes);
+        }
     }
 }
