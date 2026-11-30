@@ -175,7 +175,7 @@ fn starts_with_list_marker(b: &Block) -> bool {
 }
 
 /// Dominant size of the body text: the size covering most characters.
-fn body_size(pages: &[Page]) -> f32 {
+pub(crate) fn body_size(pages: &[Page]) -> f32 {
     let mut sizes: Vec<(f32, usize)> = Vec::new();
     for w in pages
         .iter()

@@ -14,14 +14,6 @@ use crate::layout::Rect;
 use crate::layout::extract::FIGURE_MAX_PAGE_SHARE;
 use crate::tags::{Elem, ImageInfo, NativePixels, RawDoc, RawPage, fnv1a};
 
-/// Images with fewer pixels than this on either side are not content: spacer and rule
-/// images, 1×1 tracking pixels, tiny bullets. A first, conservative cut; the measured
-/// decorative filter (achado 015, rule 5) is another microtask.
-pub const MIN_PIXELS: u32 = 16;
-/// Images drawn smaller than this share of the page area are skipped (bullets, small
-/// icons). Conservative on purpose: 0.25 % of a Letter page is ~33 × 33 pt. Smallest
-/// content image of the corpus: a USGS map inset of 49 × 36 pt (0.36 %), kept.
-pub const MIN_PAGE_SHARE: f32 = 0.0025;
 /// Safety caps against hostile files: images per document, decoded pixels per image
 /// (50 MP is 200 MB as RGBA), bytes of one copied JPEG stream.
 pub const MAX_IMAGES: usize = 2000;
@@ -74,6 +66,9 @@ pub struct Candidate {
     /// its enclosing form's).
     pub alt: Option<String>,
     pub key: Key,
+    /// In `/Artifact` marked content, or owned by an `Artifact` structure element
+    /// (achado 019): decorative by the producer's own declaration.
+    pub artifact: bool,
     jpeg: bool,
 }
 
@@ -81,7 +76,6 @@ pub struct Candidate {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
     pub found: usize,
-    pub skipped_small: usize,
     pub failed: usize,
     pub capped: usize,
 }
@@ -116,12 +110,9 @@ pub fn candidates(
             stats.failed += 1;
             continue;
         };
+        // Size alone decides nothing here: decorative images are found over the whole
+        // document by `crate::decorative` (achado 019).
         let (w, h) = info.pixels.unwrap_or((0, 0));
-        let area = rect.width() * rect.height();
-        if w < MIN_PIXELS || h < MIN_PIXELS || area.is_nan() || area < MIN_PAGE_SHARE * page_area {
-            stats.skipped_small += 1;
-            continue;
-        }
         let figure = form
             .filter(|f| f.width() * f.height() < FIGURE_MAX_PAGE_SHARE * page_area)
             .and_then(|f| Some((*info.path.first()?, f)));
@@ -130,6 +121,7 @@ pub fn candidates(
             figure,
             alt: info.mcid.and_then(|m| alt_for(&tree, m)),
             key: (info.raw_len, info.raw_hash, w, h),
+            artifact: info.artifact || info.mcid.is_some_and(|m| artifact_elem(&tree, m)),
             jpeg: jpeg_copyable(&info),
             path: info.path,
         });
@@ -239,6 +231,24 @@ pub fn png_from_bgra(bgra: &[u8], width: usize, height: usize, stride: usize) ->
     })
 }
 
+/// Whether the structure element owning `mcid`, or one of its ancestors, is an
+/// `Artifact` (InDesign puts the page-1 banner of USGS fact sheets in
+/// `Document > Art > Artifact`, achado 019; not a standard structure type, but the intent
+/// is plain).
+pub fn artifact_elem(tree: &[Elem], mcid: i32) -> bool {
+    fn go(e: &Elem, mcid: i32, inherited: bool, depth: usize) -> Option<bool> {
+        let here = inherited || e.kind == "Artifact";
+        if e.mcids.contains(&mcid) {
+            return Some(here);
+        }
+        if depth >= 64 {
+            return None;
+        }
+        e.children.iter().find_map(|c| go(c, mcid, here, depth + 1))
+    }
+    tree.iter().find_map(|e| go(e, mcid, false, 0)) == Some(true)
+}
+
 /// Alt text of the structure element owning `mcid`, or of its nearest ancestor with one
 /// (the `Figure` usually owns the MCID itself). `/Alt` first, then `/ActualText`.
 pub fn alt_for(tree: &[Elem], mcid: i32) -> Option<String> {
@@ -297,6 +307,20 @@ mod tests {
         assert_eq!(alt_for(&tree, 7).as_deref(), Some("Chart"));
         assert_eq!(alt_for(&tree, 9), None);
         assert_eq!(alt_for(&tree, 42), None);
+        assert!(!artifact_elem(&tree, 3));
+        let banner = vec![elem(
+            "Document",
+            None,
+            vec![],
+            vec![elem(
+                "Art",
+                None,
+                vec![],
+                vec![elem("Artifact", None, vec![0], vec![])],
+            )],
+        )];
+        assert!(artifact_elem(&banner, 0));
+        assert!(!artifact_elem(&banner, 1));
     }
 
     fn decode(png_bytes: &[u8]) -> (png::ColorType, u32, u32, Vec<u8>) {
