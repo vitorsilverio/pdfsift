@@ -60,6 +60,9 @@ pub struct Options {
     pub scans: BTreeMap<usize, ScanNote>,
     /// Label blocks of the figures rendered as one picture (achado 020).
     pub figures: Vec<FigureLabels>,
+    /// The catalog's `/Lang` (`en-US`), which picks the de-hyphenation's language cues
+    /// over the word-count guess (achado 026).
+    pub lang: Option<String>,
 }
 
 /// Blocks drawn inside a figure that [`crate::figures`] found (achado 020).
@@ -542,6 +545,10 @@ fn line_join(prev: &Seg, next: &Seg, ev: &DocEvidence) -> Join {
         // `10-` + `20`: PDFium flags no hyphen after a digit; it is never a typesetter
         // hyphen (achado 003), so keep it and glue.
         if before_hyphen.ends_with(|c: char| c.is_ascii_digit()) {
+            return Join::Glue;
+        }
+        // A URL cut at the line end (achado 026).
+        if hyphen::url_continues(&w.text, &n.text) {
             return Join::Glue;
         }
         return Join::Space;
@@ -1038,7 +1045,41 @@ pub(crate) fn list_number(marker: &str) -> Option<u64> {
     body.parse().ok()
 }
 
-fn is_portuguese(pages: &[Page]) -> bool {
+/// Language of the text for the de-hyphenation cues (achado 026): the catalog's `/Lang`
+/// when it names Portuguese or English, else the count of common words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Language {
+    Portuguese,
+    English,
+    Other,
+}
+
+fn language(pages: &[Page], lang: Option<&str>) -> Language {
+    let primary = lang
+        .map(|l| {
+            l.split(['-', '_'])
+                .next()
+                .unwrap_or("")
+                .to_ascii_lowercase()
+        })
+        .unwrap_or_default();
+    match primary.as_str() {
+        "pt" => return Language::Portuguese,
+        "en" => return Language::English,
+        "" => {}
+        _ => return Language::Other,
+    }
+    let (pt, en) = common_words(pages);
+    if pt > en {
+        Language::Portuguese
+    } else if en > pt {
+        Language::English
+    } else {
+        Language::Other
+    }
+}
+
+fn common_words(pages: &[Page]) -> (usize, usize) {
     const PT: &[&str] = &[
         "de", "que", "não", "uma", "com", "para", "os", "as", "da", "do", "em", "é", "um",
     ];
@@ -1056,7 +1097,7 @@ fn is_portuguese(pages: &[Page]) -> bool {
         pt += usize::from(PT.contains(&t.as_str()));
         en += usize::from(EN.contains(&t.as_str()));
     }
-    pt > en
+    (pt, en)
 }
 
 /// What [`build`] produces: the items in reading order and what emitting their text
@@ -1110,7 +1151,9 @@ pub(crate) fn build<'a>(pages: &'a [Page], outline: &[OutlineEntry], opts: &Opti
     let (heads, used) = headings(pages, outline, body, opts.heading_source);
     let level_of = |id: BlockId| heads.iter().find(|(h, _)| *h == id).map(|(_, l)| *l);
     let chars: Vec<Vec<crate::layout::Char>> = pages.iter().map(|p| p.chars.clone()).collect();
-    let ev = DocEvidence::from_pages(&chars, is_portuguese(pages));
+    let lang = language(pages, opts.lang.as_deref());
+    let mut ev = DocEvidence::from_pages(&chars, lang == Language::Portuguese);
+    ev.english = lang == Language::English;
     let selected = |n: usize| opts.pages.as_ref().is_none_or(|s| s.contains(&n));
     // Scanned pages, warned about once per kind at the end (a scanned book is one
     // warning, not hundreds).

@@ -73,6 +73,11 @@ const EXPECTED: &[(&str, usize)] = &[
     ("generated/hard-tables/out/libreoffice-tagged.pdf", 0),
     ("generated/hard-tables/out/pandoc-lualatex.pdf", 0),
     ("generated/hard-tables/out/pandoc-typst.pdf", 0),
+    ("generated/rich-text/out/chrome.pdf", 0),
+    ("generated/rich-text/out/libreoffice.pdf", 0),
+    ("generated/rich-text/out/libreoffice-tagged.pdf", 0),
+    ("generated/rich-text/out/pandoc-lualatex.pdf", 0),
+    ("generated/rich-text/out/pandoc-typst.pdf", 0),
     // ACM: one raster figure, stays an image object.
     ("third-party/arxiv/2502.12447v3.pdf", 0),
     // Word Fig. 2 (vector form); Fig. 1 is a JPEG.
