@@ -84,7 +84,7 @@ pub fn parse_pages(spec: Option<&str>) -> Result<Option<Vec<PdfPageIndex>>> {
 
 pub fn run(file: &Path, opts: &Options) -> Result<()> {
     let pdfium = engine::load()?;
-    let doc = engine::open(&pdfium, file, None)?;
+    let doc = engine::open(pdfium, file, None)?;
     let raw = tags::RawDoc::open(doc.bindings(), &file.to_string_lossy());
 
     // ---- document ----

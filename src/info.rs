@@ -133,7 +133,7 @@ pub struct PageSize {
 /// Analyses `path` and summarises it (needs PDFium).
 pub fn info(path: &Path, password: Option<&str>) -> Result<Info> {
     let pdfium = engine::load()?;
-    let doc = engine::open(&pdfium, path, password)?;
+    let doc = engine::open(pdfium, path, password)?;
     let raw = tags::RawDoc::open_with_password(doc.bindings(), &path.to_string_lossy(), password);
     let pages = layout::analyze_document(&doc, raw.as_ref());
     let outline = convert::outline(&doc);

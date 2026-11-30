@@ -142,7 +142,7 @@ pub fn text(toc: &Toc) -> String {
 /// destination, else the headings of the conversion pipeline.
 pub fn toc(path: &Path, password: Option<&str>) -> Result<Toc> {
     let pdfium = engine::load()?;
-    let doc = engine::open(&pdfium, path, password)?;
+    let doc = engine::open(pdfium, path, password)?;
     let pages = usize::try_from(doc.pages().len()).unwrap_or(0);
     let outline = convert::outline(&doc);
     if !outline.is_empty() {

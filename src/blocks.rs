@@ -20,7 +20,7 @@ pub struct Options {
 
 pub fn run(file: &Path, opts: &Options) -> Result<()> {
     let pdfium = engine::load()?;
-    let doc = engine::open(&pdfium, file, None)?;
+    let doc = engine::open(pdfium, file, None)?;
     // Second, raw handle for marked content (tags.rs); without it chars carry no marks.
     let raw_doc = tags::RawDoc::open(doc.bindings(), &file.to_string_lossy());
     outln!("== document: {}", file.display());

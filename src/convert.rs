@@ -176,7 +176,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
 pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
     let pdfium = engine::load()?;
     let password = opts.password.as_deref();
-    let doc = engine::open(&pdfium, file, password)?;
+    let doc = engine::open(pdfium, file, password)?;
     let count = usize::try_from(doc.pages().len()).unwrap_or(0);
     check_selection(file, count, opts.pages.as_deref())?;
     let raw_doc =

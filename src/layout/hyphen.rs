@@ -569,7 +569,7 @@ mod corpus {
             return;
         };
         for (producer, max_pt, max) in LIMITS {
-            let row = evaluate(&pdfium, producer, &src).expect("corpus PDF opens");
+            let row = evaluate(pdfium, producer, &src).expect("corpus PDF opens");
             eprintln!(
                 "{producer}: {} decided, {} errors (pt), {} (no pt), {} (lexical only); unknown {:?}; reasons {:?}",
                 row.decided,
