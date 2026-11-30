@@ -1,0 +1,10 @@
+# A5 single column so the text spans several pages and LuaLaTeX (babel, lang: pt-BR)
+# hyphenates. Footnote numbering restarts at every \section (the only producer of
+# this document that does it; see achado 023). The hook works with pandoc's
+# unnumbered sections, where the section counter does not step.
+variables:
+  papersize: a5
+  geometry:
+    - margin=1.5cm
+  header-includes:
+    - \AddToHook{cmd/section/before}{\setcounter{footnote}{0}}
