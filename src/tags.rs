@@ -91,6 +91,15 @@ impl<'a> RawDoc<'a> {
         unsafe { self.b.FPDFCatalog_IsTagged(self.doc) != 0 }
     }
 
+    /// The catalog's `/Lang` (`en-US`, `pt-BR`), when present and not empty. It is the
+    /// document's default language only: structure elements and spans may override it.
+    pub fn language(&self) -> Option<String> {
+        let (b, doc) = (self.b, self.doc);
+        utf16(|buf, len| unsafe { b.FPDFCatalog_GetLanguage(doc, buf as *mut FPDF_WCHAR, len) })
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+    }
+
     pub fn page(&self, index: PdfPageIndex) -> Option<RawPage<'a>> {
         let page = unsafe { self.b.FPDF_LoadPage(self.doc, index as c_int) };
         (!page.is_null()).then_some(RawPage { b: self.b, page })

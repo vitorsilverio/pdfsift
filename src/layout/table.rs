@@ -90,6 +90,13 @@ pub const MIN_STEP: f32 = 0.5;
 /// times the smallest step (the line pitch inside a cell).
 pub const CELL_CHAIN: f32 = 1.15;
 
+/// A vertically merged label (`Margem`, `Indicador`) is centred between the rows it
+/// spans, so it is a physical row of its own about half a pitch below the first one:
+/// LaTeX 0.60 em, Chrome 0.75 em (`Margem`) and 0.88 em (`Indicador`). Row and wrapped
+/// line pitches are 1.15 em or more (LibreOffice), so a label-only row at most this far
+/// (em) below its neighbour sits inside that row's span (achado 026, defect 3).
+pub const MERGED_LABEL_STEP: f32 = 0.95;
+
 /// Safety bound for the pairwise side-by-side test (lines per region).
 const MAX_LINES: usize = 4000;
 
@@ -687,9 +694,44 @@ fn analyze(lines: &[(usize, &crate::layout::Line)]) -> Option<Body> {
             .collect();
         return Some(Body::Grid { align, rows: grid });
     }
-    Some(Body::Layout {
-        rows: rows.into_iter().map(|r| r.words).collect(),
-    })
+    let mut rows: Vec<Vec<Word>> = rows.into_iter().map(|r| r.words).collect();
+    attach_merged_labels(&mut rows, size);
+    Some(Body::Layout { rows })
+}
+
+/// Moves a vertically merged label into the first row it spans, so a layout block reads
+/// `Margem  21,0 …` / `18,4 …` instead of putting the label below the values (Chrome)
+/// or after the last row on the page (LaTeX, the table cut by a page break).
+///
+/// A row is such a label when every word of it lies left of every word of the row above
+/// (the row above has an empty first column), it is at most [`MERGED_LABEL_STEP`] below
+/// that row, and the row below, if any, also leaves the label's x-range empty. Anything
+/// else (a wrapped first cell under a filled one, a label a full pitch down) stays.
+fn attach_merged_labels(rows: &mut Vec<Vec<Word>>, size: f32) {
+    let left = |r: &[Word]| r.iter().map(|w| w.bbox.left).reduce(f32::min);
+    let right = |r: &[Word]| r.iter().map(|w| w.bbox.right).reduce(f32::max);
+    let base = |r: &[Word]| r.first().map(|w| w.baseline);
+    let mut i = 1;
+    while i < rows.len() {
+        let label = &rows[i];
+        let above = &rows[i - 1];
+        let fits = (|| {
+            let (lr, ab) = (right(label)?, left(above)?);
+            let step = base(label)? - base(above)?;
+            let below_clear = rows
+                .get(i + 1)
+                .is_none_or(|b| left(b).is_some_and(|bl| bl > lr));
+            Some(lr < ab && (0.0..=MERGED_LABEL_STEP * size).contains(&step) && below_clear)
+        })()
+        .unwrap_or(false);
+        if fits {
+            let mut label = rows.remove(i);
+            label.append(&mut rows[i - 1]);
+            rows[i - 1] = label;
+        } else {
+            i += 1;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -964,6 +1006,38 @@ mod tests {
         };
         assert_eq!(rows.len(), 5);
         assert_eq!(ts[0].blocks.len(), 8);
+    }
+
+    #[test]
+    fn merged_labels_join_the_first_row_they_span() {
+        let row = |t: &str, x: f32, b: f32| words(t, x, b);
+        // Chrome: `Margem` 0.75 em below `21,0 …`, the second row 0.75 em further.
+        let mut rows = vec![
+            row("Receita 1,0", 10.0, 100.0),
+            row("21,0 23,9", 100.0, 115.0),
+            row("Margem", 10.0, 122.5),
+            row("18,4 19,2", 100.0, 130.0),
+        ];
+        attach_merged_labels(&mut rows, SIZE);
+        let text = |r: &Vec<Word>| r.iter().map(|w| w.text.clone()).collect::<Vec<_>>();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(text(&rows[1]), ["Margem", "21,0", "23,9"]);
+        // LaTeX: the label is the last row on the page.
+        let mut rows = vec![row("21,0 23,9", 100.0, 115.0), row("Margem", 10.0, 121.0)];
+        attach_merged_labels(&mut rows, SIZE);
+        assert_eq!(rows.len(), 1);
+        // A full pitch down: a row of its own.
+        let mut rows = vec![row("21,0 23,9", 100.0, 115.0), row("Total", 10.0, 127.0)];
+        attach_merged_labels(&mut rows, SIZE);
+        assert_eq!(rows.len(), 2);
+        // The row below has a first cell: not a merged label.
+        let mut rows = vec![
+            row("21,0 23,9", 100.0, 115.0),
+            row("Margem", 10.0, 121.0),
+            row("Lucro 18,4", 10.0, 127.0),
+        ];
+        attach_merged_labels(&mut rows, SIZE);
+        assert_eq!(rows.len(), 3);
     }
 
     #[test]

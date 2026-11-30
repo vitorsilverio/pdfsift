@@ -39,6 +39,10 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 
 9l. **`--no-images`:** hoje emite `\[image: alt\]` (escolha da 0.2.0-c). Manter, ou só o alt como texto, ou nada quando não houver alt? (Achado 016.)
 
+9m. **Documentos com mais de um idioma:** ler o `Lang` de spans e elementos de estrutura (hoje só o `/Lang` do catálogo). (Achado 026.)
+
+9n. **Convenção de hífens do Word** (hífen real como objeto próprio) vem de um único documento: confirmar em outros PDFs do Word. (Achado 026.)
+
 ## Técnico
 10. **PDFium estático:** existe build estático confiável para todos os alvos (especialmente musl e Windows arm64)? Se não, qual é o plano B? (A ser respondido no spike.)
 11. **Tamanho do binário:** qual é o limite aceitável? (Estimativa: 10 a 20 MB.)

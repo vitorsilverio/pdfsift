@@ -50,7 +50,28 @@ pub enum Reason {
     DocMarksSoftHyphens,
     OwnObject,
     InsideRun,
+    /// Word: alone in its object like the document's mid-line hyphens.
+    ObjectLikeRealHyphens,
+    /// Word: inside the run, unlike the document's mid-line hyphens.
+    RunUnlikeRealHyphens,
     DigitOrCapitals,
+    /// A fragment already holds a hyphen (`state-of-the-` / `art`): TeX never breaks a
+    /// word with an explicit hyphen elsewhere.
+    HyphenInFragment,
+    /// The text before the hyphen is a URL or path (`…/generative-ai-` / `embraced`):
+    /// URLs are broken after their own hyphens, never hyphenated.
+    UrlLike,
+    /// Lowercase before, capital after (`Woon-` / `Seng`, `Centro-` / `Oeste`).
+    CapitalAfter,
+    /// Portuguese weekday (`segunda-` / `feira`).
+    PtWeekday,
+    /// English: the second fragment is a common suffix (`classifi-` / `cation`).
+    EnSuffix,
+    /// English: the first fragment heads a hyphenated compound elsewhere in the
+    /// document (`self-` / `critic` next to `self-supervised`).
+    EnCompoundHead,
+    /// English: the second fragment is an adjective-compound tail (`computer-` / `based`).
+    EnCompoundTail,
     SeenJoined,
     SeenHyphenated,
     PtSameVowel,
@@ -94,13 +115,36 @@ pub struct DocEvidence {
     pub marks_soft_hyphens: bool,
     /// Some candidate is an object of its own after a multi-char run.
     pub separates_hyphen_objects: bool,
+    /// Mid-line hyphens between two letters (`squeeze-and`), all three chars with a
+    /// known object: how many are an object of their own (neither letter shares its
+    /// object) and how many sit inside a letter run. Word writes every real hyphen as its
+    /// own object and its typesetter hyphens inside the run (arXiv 2509.09931: 4/4 and
+    /// 33/33), the opposite of untagged LibreOffice (achado 026, defect 2).
+    pub midline_own: usize,
+    pub midline_in_run: usize,
     /// Lowercased words of the document outside line breaks, trimmed of punctuation,
     /// U+00AD removed. Compounds keep their hyphen (`segunda-feira`).
     pub words: BTreeSet<String>,
     /// The text is Portuguese (enables rule 3's orthographic cues). The caller decides;
     /// nothing here detects the language.
     pub portuguese: bool,
+    /// The text is English (enables rule 3's English cues). The caller decides.
+    pub english: bool,
 }
+
+impl DocEvidence {
+    /// The document's own mid-line hyphens are objects of their own (Word), so a
+    /// line-final hyphen alone in its object looks like a real one. Needs a clear
+    /// majority of at least [`MIN_MIDLINE`] hyphens: an odd hyphen kerned apart in a
+    /// LibreOffice run must not flip the LibreOffice rule.
+    fn real_hyphens_are_objects(&self) -> bool {
+        self.midline_own >= MIN_MIDLINE && self.midline_own >= 4 * self.midline_in_run
+    }
+}
+
+/// Fewest mid-line hyphens that establish the Word convention (arXiv 2509.09931 has
+/// dozens; see [`DocEvidence::midline_own`]).
+const MIN_MIDLINE: usize = 3;
 
 const SOFT_HYPHEN: &str = "\u{AD}";
 
@@ -129,7 +173,13 @@ pub fn decide(c: &Candidate, doc: &DocEvidence) -> (Decision, Reason) {
         return (Keep, Reason::DocMarksSoftHyphens);
     }
     match s.own_object {
+        Some(true) if doc.real_hyphens_are_objects() => {
+            return (Keep, Reason::ObjectLikeRealHyphens);
+        }
         Some(true) => return (Join, Reason::OwnObject),
+        Some(false) if doc.separates_hyphen_objects && doc.real_hyphens_are_objects() => {
+            return (Join, Reason::RunUnlikeRealHyphens);
+        }
         Some(false) if doc.separates_hyphen_objects => return (Keep, Reason::InsideRun),
         _ => {}
     }
@@ -149,6 +199,32 @@ pub fn decide(c: &Candidate, doc: &DocEvidence) -> (Decision, Reason) {
     if doc.words.contains(&format!("{al}-{bl}")) {
         return (Keep, Reason::SeenHyphenated);
     }
+    if is_url_like(a) {
+        return (Keep, Reason::UrlLike);
+    }
+    if a.contains('-') || b.contains('-') {
+        return (Keep, Reason::HyphenInFragment);
+    }
+    if a_last.is_lowercase() && b_first.is_uppercase() {
+        return (Keep, Reason::CapitalAfter);
+    }
+    if doc.english {
+        if EN_SUFFIXES.iter().any(|s| bl == *s) {
+            return (Join, Reason::EnSuffix);
+        }
+        let head = format!("{al}-");
+        let heads_compound = doc
+            .words
+            .range(head.clone()..)
+            .next()
+            .is_some_and(|w| w.starts_with(&head));
+        if al.chars().count() >= EN_HEAD_MIN && heads_compound {
+            return (Keep, Reason::EnCompoundHead);
+        }
+        if al.chars().count() >= EN_HEAD_MIN && EN_COMPOUND_TAILS.contains(&bl.as_str()) {
+            return (Keep, Reason::EnCompoundTail);
+        }
+    }
     if doc.portuguese {
         let a_last = base_letter(al.chars().last().unwrap_or(' '));
         let b_first = base_letter(bl.chars().next().unwrap_or(' '));
@@ -161,6 +237,11 @@ pub fn decide(c: &Candidate, doc: &DocEvidence) -> (Decision, Reason) {
         if b_first == 'h' {
             return (Keep, Reason::PtH);
         }
+        // `segunda-feira`: never hyphenated as `segun-da` + … would be.
+        if bl == "feira" && ["segunda", "terça", "quarta", "quinta", "sexta"].contains(&al.as_str())
+        {
+            return (Keep, Reason::PtWeekday);
+        }
         // `fazê-lo`, `tratá-los`.
         let accented = al.chars().last().is_some_and(|ch| "áéíóúâêôã".contains(ch));
         if accented && ["lo", "la", "los", "las"].contains(&bl.as_str()) {
@@ -168,6 +249,70 @@ pub fn decide(c: &Candidate, doc: &DocEvidence) -> (Decision, Reason) {
         }
     }
     (Join, Reason::Default)
+}
+
+/// English suffixes a typesetter leaves on the next line (`classifi-cation`,
+/// `submis-sions`, `result-ing`): with one of these the break is never a compound.
+const EN_SUFFIXES: &[&str] = &[
+    "tion", "tions", "sion", "sions", "cation", "cations", "ment", "ments", "ing", "ings", "ity",
+    "ities", "ness", "ly", "ed", "er", "ers", "es", "able", "ible", "ance", "ence", "ances",
+    "ences", "ive", "ives", "ical", "ically", "ization", "izations", "ture", "tures", "ous", "ism",
+    "ist", "ists", "ial",
+];
+
+/// Second elements of English adjective compounds, written with a hyphen after a noun
+/// (`computer-based`, `fine-grained`, `large-scale`; arXiv 2502.12447 and 2509.23299).
+/// Closed forms a typesetter could split the same way (`data-base`) are caught earlier
+/// when the joined word appears elsewhere. Left out on purpose: `wise` (`other-wise`),
+/// `free`, `wide`, `time`, `like`, all common as closed compounds too.
+const EN_COMPOUND_TAILS: &[&str] = &[
+    "based", "driven", "oriented", "specific", "aware", "grained", "related", "level", "scale",
+    "agnostic",
+];
+
+/// Shortest first fragment taken as a compound head: two-letter syllables (`re`, `co`)
+/// head compounds and plain hyphenations alike.
+const EN_HEAD_MIN: usize = 3;
+
+/// A URL: a scheme, `www.`, or a `/` and a `.` inside the token (`doi.org/10.1175/`).
+/// A bare `/` is not enough: `input/out-` + `put` is prose.
+pub(crate) fn is_url_like(t: &str) -> bool {
+    let l = t.to_ascii_lowercase();
+    l.contains("://") || l.starts_with("www.") || (l.contains('/') && l.contains('.'))
+}
+
+/// Chars that only a URL continuation has inside it (`gov/crnmap`, `BAMS-D-23-0236.1`).
+const URL_CHARS: &[char] = &['/', '.', '-', '_', '?', '=', '#', '%', '&', '~'];
+
+/// The last word of a line (`prev`) is a URL cut by the line break and the next line's
+/// first word (`next`) continues it, so the two are glued without a space (achado 026,
+/// defect 1: `https://rconnect.usgs.` / `gov/crnmap/CRNmap.html`).
+///
+/// `prev` must start with a scheme or `www.`, and must not end with `,` `;` `:` `)` `]`
+/// `>` (a finished URL in a sentence; `https://` itself is allowed). `next`, without
+/// trailing punctuation, must still hold a URL char, so a following word (`Accessed:`,
+/// `The`, `Fig.`) never glues. After a `.` (`https://waterdata.`), which could end the
+/// sentence, `next` must also start with a lowercase letter or a digit.
+pub(crate) fn url_continues(prev: &str, next: &str) -> bool {
+    let p = prev.trim_start_matches(['(', '[', '<', '"', '\u{201C}']);
+    let lp = p.to_ascii_lowercase();
+    let schemed = ["http://", "https://", "ftp://", "www."]
+        .iter()
+        .any(|s| lp.starts_with(s));
+    if !schemed || (p.ends_with([',', ';', ':', ')', ']', '>']) && !p.ends_with("://")) {
+        return false;
+    }
+    let n = next.trim_end_matches(['.', ',', ';', ':', ')', ']', '>', '"', '\u{201D}']);
+    let Some(first) = n.chars().next() else {
+        return false;
+    };
+    if !n.contains(URL_CHARS) {
+        return false;
+    }
+    if p.ends_with('.') && !(first.is_lowercase() || first.is_ascii_digit()) {
+        return false;
+    }
+    true
 }
 
 /// Lowercase letter without its accent, for the vowel test.
@@ -252,6 +397,25 @@ impl DocEvidence {
             ..Default::default()
         };
         for chars in pages {
+            for w in chars.windows(3) {
+                let [p, h, n] = w else { continue };
+                if h.ch != '-' || h.kind != CharKind::Text {
+                    continue;
+                }
+                if !(p.ch.is_alphabetic() && n.ch.is_alphabetic()) {
+                    continue;
+                }
+                let (Some(po), Some(ho), Some(no)) =
+                    (p.source.object, h.source.object, n.source.object)
+                else {
+                    continue;
+                };
+                if ho != po && ho != no {
+                    ev.midline_own += 1;
+                } else {
+                    ev.midline_in_run += 1;
+                }
+            }
             ev.marks_real_hyphens |= chars.iter().any(|c| {
                 c.source.actual_text.as_deref() == Some("-")
                     || c.source.hidden_text_before.as_deref() == Some("-")
@@ -376,8 +540,15 @@ mod tests {
         };
         let r = |a: &str, b: &str| decide(&cand(a, b), &d);
         assert_eq!(r("NBR", "6023"), (Decision::Keep, Reason::DigitOrCapitals));
-        // `La-` / `TeX`: only capitals on both sides keep the hyphen.
-        assert_eq!(r("La", "TeX").0, Decision::Join);
+        // `La-` / `TeX`: a capital after a lowercase letter keeps the hyphen (`Woon-Seng`,
+        // `Centro-Oeste`) unless the joined word is seen elsewhere.
+        assert_eq!(r("La", "TeX"), (Decision::Keep, Reason::CapitalAfter));
+        let latex = DocEvidence {
+            words: ["latex".to_string()].into(),
+            ..doc()
+        };
+        assert_eq!(decide(&cand("La", "TeX"), &latex).1, Reason::SeenJoined);
+        assert_eq!(r("terça", "feira"), (Decision::Keep, Reason::PtWeekday));
         assert_eq!(r("Hife", "nização"), (Decision::Join, Reason::SeenJoined));
         assert_eq!(
             r("segunda", "feira"),
@@ -395,6 +566,112 @@ mod tests {
         };
         assert_eq!(decide(&cand("micro", "ondas"), &not_pt).0, Decision::Join);
         assert_eq!(decide(&cand("", ""), &not_pt).0, Decision::Join);
+    }
+
+    #[test]
+    fn word_puts_real_hyphens_in_their_own_objects() {
+        // arXiv 2509.09931 (Word): mid-line hyphens 35 own / 0 in a run.
+        let word = DocEvidence {
+            separates_hyphen_objects: true,
+            midline_own: 35,
+            ..doc()
+        };
+        let mut c = cand("classifi", "cation");
+        c.signals.own_object = Some(false);
+        assert_eq!(
+            decide(&c, &word),
+            (Decision::Join, Reason::RunUnlikeRealHyphens)
+        );
+        let mut c = cand("CNN", "GRU");
+        c.signals.own_object = Some(true);
+        assert_eq!(
+            decide(&c, &word),
+            (Decision::Keep, Reason::ObjectLikeRealHyphens)
+        );
+        // LibreOffice: mid-line hyphens inside runs (0 own / 36). A few kerned-apart
+        // hyphens do not flip the rule.
+        let lo = DocEvidence {
+            separates_hyphen_objects: true,
+            midline_own: 2,
+            midline_in_run: 36,
+            ..doc()
+        };
+        assert_eq!(decide(&c, &lo), (Decision::Join, Reason::OwnObject));
+    }
+
+    #[test]
+    fn language_independent_lexical_cues() {
+        let r = |a: &str, b: &str| decide(&cand(a, b), &doc());
+        assert_eq!(
+            r("state-of-the", "art"),
+            (Decision::Keep, Reason::HyphenInFragment)
+        );
+        assert_eq!(
+            r("pas", "sa-gem"),
+            (Decision::Keep, Reason::HyphenInFragment)
+        );
+        assert_eq!(
+            r("https://news.harvard.edu/gazette/generative", "ai"),
+            (Decision::Keep, Reason::UrlLike)
+        );
+        assert_eq!(r("Woon", "Seng"), (Decision::Keep, Reason::CapitalAfter));
+        // A plain `/` is prose.
+        assert_eq!(r("input/out", "put").1, Reason::Default);
+    }
+
+    #[test]
+    fn english_cues() {
+        let en = DocEvidence {
+            english: true,
+            words: ["self-supervised".to_string()].into(),
+            ..doc()
+        };
+        let r = |a: &str, b: &str| decide(&cand(a, b), &en);
+        assert_eq!(
+            r("self", "critic"),
+            (Decision::Keep, Reason::EnCompoundHead)
+        );
+        assert_eq!(
+            r("computer", "based"),
+            (Decision::Keep, Reason::EnCompoundTail)
+        );
+        assert_eq!(r("self", "ing"), (Decision::Join, Reason::EnSuffix));
+        assert_eq!(r("classifi", "cation"), (Decision::Join, Reason::EnSuffix));
+        assert_eq!(r("per", "form"), (Decision::Join, Reason::Default));
+        // Not English: no English cues.
+        assert_eq!(
+            decide(&cand("self", "critic"), &doc()),
+            (Decision::Join, Reason::Default)
+        );
+    }
+
+    #[test]
+    fn urls_cut_at_the_line_end() {
+        for (a, b) in [
+            ("https://rconnect.usgs.", "gov/crnmap/CRNmap.html"),
+            ("https://", "dashboard.waterdata.usgs.gov/."),
+            ("https://doi.org/10.1175/", "BAMS-D-23-0236.1."),
+            ("(https://www.usgs.gov/", "programs/groundwater-and"),
+            ("www.example.com/a", "b_c.html"),
+        ] {
+            assert!(url_continues(a, b), "{a} + {b}");
+        }
+        for (a, b) in [
+            // The next word is prose.
+            ("https://ai.stanford.edu/blog/teaching/.", "Accessed:"),
+            ("https://example.com/", "Fig."),
+            ("https://example.com/", "The"),
+            // The URL is finished.
+            ("https://example.com/a,", "b.c"),
+            ("(https://example.com/a)", "b.c"),
+            // After a `.`, a capital starts a sentence.
+            ("https://example.com.", "The.end"),
+            // Not a URL.
+            ("example.com/", "a.b"),
+            ("and/or", "x.y"),
+        ] {
+            assert!(!url_continues(a, b), "{a} + {b}");
+        }
     }
 
     fn ch(c: char, x: f32, base: f32, obj: Option<u32>) -> Char {
@@ -555,9 +832,10 @@ mod corpus {
             .expect("source.md")
             .replace('\u{AD}', "")
             .to_lowercase();
-        // (producer, max errors with Portuguese cues, without): measured in achado 009.
+        // (producer, max errors with Portuguese cues, without): measured in achado 009,
+        // LaTeX 5 → 1 with the lexical cues of achado 026 (left: `ex-presidente`).
         const LIMITS: &[(&str, usize, usize)] = &[
-            ("pandoc-lualatex", 5, 6),
+            ("pandoc-lualatex", 1, 3),
             ("pandoc-typst", 0, 0),
             ("libreoffice", 0, 0),
             ("libreoffice-tagged", 0, 0),

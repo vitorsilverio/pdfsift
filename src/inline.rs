@@ -39,10 +39,33 @@ pub(crate) type RichChar<'a> = (char, Option<Attr<'a>>);
 /// What kind of item the text belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Context {
-    /// Paragraphs, list items, table cells.
+    /// Paragraphs and list items.
     Body,
     /// A heading: a code span covering the whole heading is dropped too.
     Heading,
+    /// A table cell. Whole-item emphasis is decided per row ([`row_style`]): a bold
+    /// header row is the header's style, but one bold cell in a body row is emphasis
+    /// (`rich-text`: `importante` in the `Exemplo` column).
+    Cell { bold: bool, italic: bool },
+}
+
+/// Whether every letter of a table row (all its cells) is bold, and italic.
+pub(crate) fn row_style(cells: &[Vec<RichChar>]) -> (bool, bool) {
+    let mut letters = cells
+        .iter()
+        .flatten()
+        .filter(|(c, _)| c.is_alphabetic())
+        .filter_map(|(_, a)| *a)
+        .peekable();
+    if letters.peek().is_none() {
+        return (false, false);
+    }
+    let (mut bold, mut italic) = (true, true);
+    for a in letters {
+        bold &= a.bold && !a.code;
+        italic &= a.italic && !a.code;
+    }
+    (bold, italic)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -212,7 +235,12 @@ pub(crate) fn render<'a>(text: &[RichChar<'a>], ctx: Context) -> String {
     let letters: Vec<usize> = (0..n).filter(|&k| chars[k].is_alphabetic()).collect();
     if !letters.is_empty() {
         for d in [Dim::Bold, Dim::Italic] {
-            if letters.iter().all(|&k| get(&attrs[k], d)) {
+            let whole = match (ctx, d) {
+                (Context::Cell { bold, .. }, Dim::Bold) => bold,
+                (Context::Cell { italic, .. }, Dim::Italic) => italic,
+                _ => letters.iter().all(|&k| get(&attrs[k], d)),
+            };
+            if whole {
                 attrs.iter_mut().for_each(|a| set(a, d, false));
             }
         }
@@ -474,6 +502,17 @@ mod tests {
         assert_eq!(md(&[("Uma", I), ("citação", I)]), "Uma citação");
         // Bold and italic over everything, italic over part: only bold goes.
         assert_eq!(md(&[("a", BI), ("b", B)]), "*a* b");
+        // Table cells: per row.
+        let cells = [rich(&[("Negrito", R)]), rich(&[("importante", B)])];
+        assert_eq!(row_style(&cells), (false, false));
+        let cell = Context::Cell {
+            bold: false,
+            italic: false,
+        };
+        assert_eq!(render(&cells[1], cell), "**importante**");
+        let header = [rich(&[("Estilo", B)]), rich(&[("Exemplo", B)])];
+        let (bold, italic) = row_style(&header);
+        assert_eq!(render(&header[0], Context::Cell { bold, italic }), "Estilo");
         let h = render(&rich(&[("main", C)]), Context::Heading);
         assert_eq!(h, "main");
         assert_eq!(md(&[("main", C)]), "`main`");

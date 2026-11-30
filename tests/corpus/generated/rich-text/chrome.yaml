@@ -1,0 +1,6 @@
+# A5 page (see chrome.css). Footnotes become an endnote section in HTML.
+css:
+  - chrome.css
+variables:
+  # Keep pandoc's default CSS (it is dropped when --css is given).
+  document-css: true
