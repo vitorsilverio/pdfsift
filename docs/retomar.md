@@ -17,7 +17,7 @@ Os agentes fazem commits pequenos e frequentes e mantêm `docs/achados/<n>-*.md`
 
 ## Estado (2026-11-29)
 
-Alfa 0.1.0 publicada em todos os canais ([release-0.1.0.md](release-0.1.0.md)); trusted publishing configurado no npm e no crates.io; `CHANGELOG.md` criado. O roadmap agora é por versão (0.1.1 → 1.0.0), com milestones de mesmo nome no GitHub (sem issues: a fonte da verdade é `docs/roadmap.md`). 0.2.0 (imagens) publicada em 2026-11-30. 0.3.0 (interface para agentes) publicada em 2026-11-30. Em andamento: **0.4.0, 1ª leva** (0.4.0-a a 0.4.0-e no roadmap, worktrees `.worktrees/<nome>`). Pendente do usuário: aprovar a decisão 0007 (código 4). Documentação para usuários: só README e `llms.txt` (decisão do usuário).
+Alfa 0.1.0 publicada em todos os canais ([release-0.1.0.md](release-0.1.0.md)); trusted publishing configurado no npm e no crates.io; `CHANGELOG.md` criado. O roadmap agora é por versão (0.1.1 → 1.0.0), com milestones de mesmo nome no GitHub (sem issues: a fonte da verdade é `docs/roadmap.md`). 0.2.0 (imagens) publicada em 2026-11-30. 0.3.0 (interface para agentes) publicada em 2026-11-30; 0.4.0 (texto rico) em 2026-12-01. Próxima: **0.5.0 (tabelas II)**, a dividir em microtarefas. Pendente do usuário: aprovar a decisão 0007 (código 4). Documentação para usuários: só README e `llms.txt` (decisão do usuário).
 
 ## Como retomar
 1. `git worktree list` e `git log --oneline main..agent/<nome>` para ver o que cada branch já tem.
