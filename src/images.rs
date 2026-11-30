@@ -203,7 +203,7 @@ pub fn jpeg_rotated(data: &[u8]) -> bool {
         let Some(seg) = data.get(i + 4..i + 2 + len.max(2)) else {
             break;
         };
-        if marker == 0xE1 && seg.starts_with(b"Exif  ") {
+        if marker == 0xE1 && seg.starts_with(b"Exif\0\0") {
             return exif_orientation(&seg[6..]).is_some_and(|o| o > 1);
         }
         i += 2 + len;
@@ -505,7 +505,7 @@ mod tests {
         tiff.extend_from_slice(&u16b(orientation));
         tiff.extend_from_slice(&[0, 0]);
         tiff.extend_from_slice(&u32b(0));
-        let mut app1 = b"Exif  ".to_vec();
+        let mut app1 = b"Exif\0\0".to_vec();
         app1.extend_from_slice(&tiff);
         let mut j = vec![0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 0, 0, 0xFF, 0xE1];
         j.extend_from_slice(&u16::try_from(app1.len() + 2).unwrap().to_be_bytes());
