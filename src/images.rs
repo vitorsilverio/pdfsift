@@ -5,10 +5,14 @@
 //! - **JPEG copy** (achado 015, rule 3): filters exactly `[DCTDecode]`, colour space
 //!   Gray/RGB/CalGray/CalRGB/ICC at 8 or 24 bpp, and the stored bytes start with the
 //!   JPEG SOI marker `FF D8 FF`. CMYK JPEGs are often stored inverted (Adobe APP14), and
-//!   JPX is rarely readable by agents: those are decoded.
+//!   JPX is rarely readable by agents: those are decoded. Not copied either: a JPEG
+//!   with a mask, or with an EXIF orientation (achado 016, "Máscara e alfa").
 //! - **PNG** for everything else, from `FPDFImageObj_GetBitmap`: native pixel size,
-//!   colour space converted, mask ignored (achado 015, items 2–4: the rendered bitmap
-//!   comes out at 72 dpi, and pdfium-render's rescaled one is off by a few pixels).
+//!   colour space converted (achado 015, items 2–4). It ignores the mask, so the alpha
+//!   comes from a native-size render ([`RawDoc::image_rendered_native`]) and is kept
+//!   only when some pixel is not opaque.
+//! - **Scanned page** made of one upright JPEG: copied as the page image
+//!   ([`scan_jpeg`], achado 017).
 
 use crate::layout::Rect;
 use crate::layout::extract::FIGURE_MAX_PAGE_SHARE;
