@@ -105,18 +105,18 @@ Microtarefas, 1ª leva (agentes em paralelo):
 - [x] Ênfase inline (negrito, itálico) só no trecho; negrito por sufixos (`Medi`, `TB`, `TBO`) e peso relativo (achado 010)
 - [x] Links das anotações `/Link`
 - [x] Notas de rodapé conforme a [decisão 0005](decisoes/0005-notas-de-rodape.md); tags `Note` quando a geometria não basta
-- [ ] Citações em bloco
-- [ ] Listas que continuam em outra página (aninhamento preservado)
+- [x] Citações em bloco
+- [x] Listas que continuam em outra página (aninhamento preservado)
 - [ ] Idioma (`/Lang`) para ligar as pistas de português da desifenização
 
 Microtarefas, 1ª leva (agentes em paralelo):
 - [x] **0.4.0-a** (`agent/inline`, achado 022): ênfase inline (negrito, itálico, ambos; negrito por sufixo e peso relativo) e links das anotações `/Link`, no texto de parágrafos, listas, títulos e células
 - [x] **0.4.0-b** (`agent/corpus-texto-rico`, achado 023): documento `rich-text` no corpus: várias notas (inclusive numeração que reinicia), citações (aninhadas), listas que atravessam página, links internos e externos, ênfase mista, URLs longas quebradas na linha
 - [x] **0.4.0-c** (`agent/notas`, achado 024): notas de rodapé conforme a decisão 0005 (`[^n]` e definição no fim da página), tags `Note`; nota do Chrome que sai como lista
-- [ ] **0.4.0-d** (`agent/citacoes-listas`, achado 025): citações em bloco (`> `), listas que continuam em outra página, item de lista que engole o parágrafo seguinte (achado 021)
+- [x] **0.4.0-d** (`agent/citacoes-listas`, achado 025): citações em bloco (`> `), listas que continuam em outra página, item de lista que engole o parágrafo seguinte (achado 021)
 - [x] **0.4.0-e** (`agent/defeitos-021`, achado 026): URL quebrada na linha sem espaço, hífens não desfeitos (`classifi-cation`, `submis-sions`) com idioma pelo `/Lang`, tabela de layout cortada por quebra de página
 
-2ª leva: célula mono que sai da tabela; título em linha que se separa quando a linha já foi partida (ICASSP); campo `links` no JSON (opcional); tabela que continua depois da quebra de página (juntar ao bloco anterior, achado 026); travessão no início da linha não é marcador de lista e marcador numerado colado ao texto no LibreOffice (achado 023); experimento com agentes reais (adocao.md); **0.4.0-z** README, CHANGELOG, release.
+2ª leva: célula mono que sai da tabela; título em linha que se separa quando a linha já foi partida (ICASSP); campo `links` no JSON (opcional); tabela que continua depois da quebra de página (juntar ao bloco anterior, achado 026); experimento com agentes reais (adocao.md); **0.4.0-z** README, CHANGELOG, release.
 
 ### 0.5.0: tabelas II
 - [ ] Células mescladas conforme a [decisão 0006](decisoes/0006-celulas-mescladas.md), com spans das tags (`/ColSpan`, `/RowSpan`, `/Scope`) por caractere
