@@ -108,3 +108,5 @@ cargo run -q -- blocks <file.pdf> [--pages N] [--words] [--chars] > out.txt
 ```
 
 Before the blocks of each region, a line `-- region i: band b, column c/n  x= y= w= h=` is printed. Regions are listed in reading order. After the body blocks of a page, `-- furniture (out of the reading order)` lists the furniture blocks, each with `[furniture: repeated|page-number|shared-row|artifact]`. Each block shows its bbox, line count, dominant size and style, and its text with ` ⏎ ` at line breaks. `--words` adds per-line words, x, the baseline step (restarted at each region) and the largest gap in em. Compare against `source.md` of the generated corpus document, for **every** producer.
+
+- Run-in headings (finding 028): `RUN_IN_MAX_GAP` = 2.0 em in `lines_in`: a bold lead-in followed by a gap > `LINE_SPLIT_GAP` does not split a line that otherwise reaches the column's right edge (LaTeX `\paragraph` leaves 1.34 em).

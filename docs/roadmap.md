@@ -117,7 +117,7 @@ Microtarefas, 1ª leva (agentes em paralelo):
 
 Microtarefas, 2ª leva:
 - [ ] **0.4.0-f** (`agent/tabela-quebra`, achado 027): tabela que continua depois da quebra de página (juntar à parte anterior, cabeçalho repetido descartado; achado 026) e célula mono que sai da tabela (achado 022)
-- [ ] **0.4.0-g** (`agent/titulo-em-linha`, achado 028): título em linha que se separa quando a linha justificada já foi partida (ICASSP `Baseline Systems.`, `ABSTRACT`; achado 022)
+- [x] **0.4.0-g** (`agent/titulo-em-linha`, achado 028): título em linha que se separa quando a linha justificada já foi partida (ICASSP `Baseline Systems.`, `ABSTRACT`; achado 022)
 - [ ] **0.4.0-z** (coordenador): README, CHANGELOG, release
 
 Adiados para depois da 0.4.0: campo `links` no JSON; experimento com agentes reais (adocao.md, vai para a fase de adoção da 1.0).
