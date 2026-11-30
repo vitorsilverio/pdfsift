@@ -33,7 +33,7 @@ pub struct Options {
 const MAX_OUTLINE_DEPTH: usize = 16;
 const MAX_OUTLINE_ENTRIES: usize = 10_000;
 
-fn outline(doc: &PdfDocument) -> Vec<OutlineEntry> {
+pub(crate) fn outline(doc: &PdfDocument) -> Vec<OutlineEntry> {
     fn walk(first: &PdfBookmark, depth: usize, out: &mut Vec<OutlineEntry>) {
         // iter_siblings() does not include the node itself.
         for bm in std::iter::once(first.clone()).chain(first.iter_siblings()) {
@@ -69,7 +69,7 @@ fn outline(doc: &PdfDocument) -> Vec<OutlineEntry> {
 /// `sink` (None with `--no-images`): the page's own JPEG when it is the whole page
 /// ([`images::scan_jpeg`]), a rendered PNG otherwise. A page whose only visible text is page furniture (a stamped page number on a
 /// scan: [`scanned::PageKind::Mixed`] with no body block) is a scan too.
-fn scan_notes(
+pub(crate) fn scan_notes(
     doc: &PdfDocument,
     raw: Option<&tags::RawDoc>,
     pages: &[layout::Page],
@@ -223,7 +223,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
 
 /// What image export did, for `--image-stats` and the tests.
 #[derive(Default)]
-struct ImageReport {
+pub(crate) struct ImageReport {
     stats: Stats,
     /// Images placed in the Markdown (each reference counts).
     placed: usize,
@@ -235,10 +235,12 @@ struct ImageReport {
     png: usize,
     /// Figures rendered as one picture (achado 020), image objects merged into them,
     /// label blocks taken out of the text, and one line per figure for `--image-stats`.
-    figures: usize,
+    pub figures: usize,
     merged: usize,
     labels: usize,
     figure_log: Vec<String>,
+    /// Distinct image data placed (decorative ones left out), for `pdfsift info`.
+    pub distinct: BTreeSet<images::Key>,
 }
 
 /// One thing to place on a page: an image object or a figure region.
@@ -253,7 +255,7 @@ enum Entry<'a> {
 /// pages are skipped: the page itself is rendered (achado 017). Decorative images
 /// (achado 019) are left out; repetition is judged over the whole document, whatever
 /// `--pages` selects, so the decision does not depend on the selection.
-fn collect_images(
+pub(crate) fn collect_images(
     doc: &PdfDocument,
     raw: Option<&tags::RawDoc>,
     pages: &[layout::Page],
@@ -496,6 +498,7 @@ fn collect_images(
             }
             prev = key;
             report.placed += 1;
+            report.distinct.insert(c.key);
             out.push(markdown::Image {
                 page: number,
                 rect: rects[k],
