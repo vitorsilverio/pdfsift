@@ -1069,7 +1069,7 @@ pub(crate) enum Item<'a> {
     },
     Code(String),
     /// A table (achado 013): a grid, or rows laid out by x when the grid is uncertain.
-    Table(&'a Page, table::Body),
+    Table(TableItem<'a>),
     /// Labels drawn inside one figure (form XObject, achado 012), in reading order.
     FigureText((usize, u32), Vec<String>),
     /// A footnote or endnote definition (decision 0005, achado 024): label, page and its
@@ -1296,6 +1296,30 @@ pub(crate) fn build<'a>(
     let mut no_layer: Vec<(usize, Option<String>)> = Vec::new();
     let mut ocr: Vec<usize> = Vec::new();
 
+    // Tables of every page first (achado 013), so a table cut by a page break is joined
+    // with its continuation (achado 027). Headings, figure text and footnotes never take
+    // part; a code block only as a cell inside a table (achado 022).
+    let page_tables: Vec<Vec<table::Table>> = pages
+        .iter()
+        .enumerate()
+        .map(|(pi, p)| {
+            let labels = figure_labels(opts, p.number);
+            let ok = |bi: usize| {
+                let b = &p.blocks[bi];
+                !notes.is_def(pi, bi)
+                    && figure_of(b).is_none()
+                    && !labels.contains(&bi)
+                    && level_of((pi, bi)).is_none()
+            };
+            table::detect_with(
+                p,
+                |bi| ok(bi) && !p.blocks[bi].style.mono,
+                |bi| ok(bi) && p.blocks[bi].style.mono,
+            )
+        })
+        .collect();
+    let chains = table_chains(pages, &page_tables, notes, opts);
+
     let mut items: Vec<Item> = Vec::new();
     // A quote the previous page ended in (achado 025).
     let mut quote_open: Option<quotes::Open> = None;
@@ -1319,22 +1343,9 @@ pub(crate) fn build<'a>(
         // Stable: same slot keeps the top-to-bottom order.
         order.sort_by_key(|(s, _)| *s);
         // Labels of figures found by `figures` (achado 020) leave the text flow.
-        let labels: BTreeSet<usize> = opts
-            .figures
-            .iter()
-            .filter(|f| f.page == p.number)
-            .flat_map(|f| f.blocks.iter().copied())
-            .collect();
-        // Tables first: their blocks are replaced by one item (achado 013). Headings,
-        // figure text and code never take part.
-        let tables = table::detect(p, |bi| {
-            let b = &p.blocks[bi];
-            !notes.is_def(pi, bi)
-                && figure_of(b).is_none()
-                && !labels.contains(&bi)
-                && level_of((pi, bi)).is_none()
-                && !b.style.mono
-        });
+        let labels = figure_labels(opts, p.number);
+        // Tables first: their blocks are replaced by one item (achado 013).
+        let tables = &page_tables[pi];
         let mut in_table = vec![None; p.blocks.len()];
         for (ti, t) in tables.iter().enumerate() {
             for &bi in &t.blocks {
@@ -1521,7 +1532,9 @@ pub(crate) fn build<'a>(
             if let Some(ti) = in_table[bi] {
                 if !emitted[ti] {
                     emitted[ti] = true;
-                    items.push(Item::Table(p, tables[ti].body.clone()));
+                    if let Some(t) = table_item(pages, &page_tables, &chains, (pi, ti), &selected) {
+                        items.push(Item::Table(t));
+                    }
                 }
                 continue;
             }
@@ -1853,7 +1866,7 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
                 let t = comment_safe(&texts.join(" | "));
                 out.push_str(&format!("<!-- figure text: {t} -->\n"));
             }
-            Item::Table(page, body) => out.push_str(&table_text(page, body, ev, &opts.links)),
+            Item::Table(t) => out.push_str(&table_text(t, ev, &opts.links)),
             Item::Footnote { label, segs, .. } => {
                 out.push_str(&format!(
                     "[^{label}]: {}\n",
@@ -1945,11 +1958,210 @@ fn scan_warnings(no_layer: &[(usize, Option<String>)], ocr: &[usize]) -> Vec<Str
     out
 }
 
+/// Block indices of the labels of figures found by `figures` (achado 020) on a page.
+fn figure_labels(opts: &Options, page: usize) -> BTreeSet<usize> {
+    opts.figures
+        .iter()
+        .filter(|f| f.page == page)
+        .flat_map(|f| f.blocks.iter().copied())
+        .collect()
+}
+
+/// A table cut by page breaks: its parts as (page index, table index), one per page in
+/// page order, and the joined table.
+struct Chain {
+    parts: Vec<(usize, usize)>,
+    joined: table::Joined,
+}
+
+fn part_refs<'p>(
+    pages: &'p [Page],
+    tables: &'p [Vec<table::Table>],
+    parts: &[(usize, usize)],
+) -> Vec<(&'p Page, &'p table::Table)> {
+    parts
+        .iter()
+        .map(|&(p, t)| (&pages[p], &tables[p][t]))
+        .collect()
+}
+
+/// Tables that continue on the next page (achado 027). A part must be the last content
+/// of its page (after it only footnotes, and no image placed after it) and the next part
+/// the first content of the next page (no image before it); [`table::join`] checks the
+/// columns and the repeated header. A table can run over several pages.
+fn table_chains(
+    pages: &[Page],
+    tables: &[Vec<table::Table>],
+    notes: &Notes,
+    opts: &Options,
+) -> Vec<Chain> {
+    let slots = |p: &Page| {
+        let rects: Vec<Rect> = opts
+            .images
+            .iter()
+            .filter(|i| i.page == p.number)
+            .map(|i| i.rect)
+            .collect();
+        place_images(p, &rects)
+    };
+    // The table that ends page `pi`, and the one that opens it.
+    let ends = |pi: usize| {
+        let p = &pages[pi];
+        let (ti, t) = tables[pi]
+            .iter()
+            .enumerate()
+            .max_by_key(|(_, t)| t.blocks.last().copied())?;
+        let last = *t.blocks.last()?;
+        let after_ok = (last + 1..p.blocks.len()).all(|bi| notes.is_def(pi, bi))
+            && slots(p).iter().all(|&s| s <= last);
+        after_ok.then_some(ti)
+    };
+    let opens = |pi: usize| {
+        let p = &pages[pi];
+        let (ti, t) = tables[pi]
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, t)| t.blocks.first().copied())?;
+        let first = *t.blocks.first()?;
+        let before_ok =
+            (0..first).all(|bi| notes.is_def(pi, bi)) && slots(p).iter().all(|&s| s > first);
+        before_ok.then_some(ti)
+    };
+    let mut out: Vec<Chain> = Vec::new();
+    let mut cur: Option<Chain> = None;
+    for pi in 1..pages.len() {
+        let (Some(a), Some(b)) = (ends(pi - 1), opens(pi)) else {
+            out.extend(cur.take());
+            continue;
+        };
+        let mut parts = match cur.take() {
+            Some(c) if c.parts.last() == Some(&(pi - 1, a)) => c.parts,
+            other => {
+                out.extend(other);
+                vec![(pi - 1, a)]
+            }
+        };
+        parts.push((pi, b));
+        match table::join(&part_refs(pages, tables, &parts)) {
+            Some(joined) => cur = Some(Chain { parts, joined }),
+            None => {
+                // The chain so far (if any) stays as it was.
+                parts.pop();
+                if parts.len() >= 2
+                    && let Some(joined) = table::join(&part_refs(pages, tables, &parts))
+                {
+                    out.push(Chain { parts, joined });
+                }
+            }
+        }
+    }
+    out.extend(cur);
+    out
+}
+
+/// The item for table `ti` of page `pi`, or None when an earlier part of its chain is
+/// shown (it was emitted there, whole). A table belongs to the page where it starts;
+/// when that page is not selected, the first selected part is emitted with the parts
+/// after it.
+fn table_item<'a>(
+    pages: &'a [Page],
+    tables: &[Vec<table::Table>],
+    chains: &[Chain],
+    at: (usize, usize),
+    selected: &dyn Fn(usize) -> bool,
+) -> Option<TableItem<'a>> {
+    let single = || {
+        Some(TableItem::single(
+            &pages[at.0],
+            tables[at.0][at.1].body.clone(),
+        ))
+    };
+    let Some((chain, j)) = chains
+        .iter()
+        .find_map(|ch| ch.parts.iter().position(|&x| x == at).map(|j| (ch, j)))
+    else {
+        return single();
+    };
+    if chain.parts[..j]
+        .iter()
+        .any(|&(p, _)| selected(pages[p].number))
+    {
+        return None;
+    }
+    let rest = &chain.parts[j..];
+    let joined = match j {
+        0 => Some(chain.joined.clone()),
+        _ if rest.len() >= 2 => table::join(&part_refs(pages, tables, rest)),
+        _ => None,
+    };
+    match joined {
+        Some(jn) => Some(TableItem {
+            pages: rest.iter().map(|&(p, _)| &pages[p]).collect(),
+            shifts: jn.shifts,
+            body: jn.body,
+        }),
+        None => single(),
+    }
+}
+
+/// A table on its page, or joined across page breaks (achado 027): the parts' pages in
+/// order and how their rows were moved to follow each other.
+#[derive(Clone, Debug)]
+pub(crate) struct TableItem<'a> {
+    pub(crate) pages: Vec<&'a Page>,
+    pub(crate) shifts: Vec<table::Shift>,
+    pub(crate) body: Body,
+}
+
+impl<'a> TableItem<'a> {
+    fn single(page: &'a Page, body: Body) -> Self {
+        TableItem {
+            pages: vec![page],
+            shifts: Vec::new(),
+            body,
+        }
+    }
+
+    /// The page the table starts on.
+    pub(crate) fn page(&self) -> &'a Page {
+        self.pages[0] // invariant: built with at least one page
+    }
+
+    /// A cell's lines, each with its page and its words back in page coordinates (the
+    /// chars and links are looked up on that page).
+    pub(crate) fn cell_lines(&self, cell: &table::Cell) -> Vec<(&'a Page, Vec<Word>)> {
+        cell.iter()
+            .map(|l| {
+                let mut part = 0;
+                let words = l
+                    .iter()
+                    .map(|w| {
+                        let (k, w) = table::locate(&self.shifts, w);
+                        part = k;
+                        w
+                    })
+                    .collect();
+                (*self.pages.get(part).unwrap_or(&self.page()), words)
+            })
+            .collect()
+    }
+
+    pub(crate) fn segs<'b>(lines: &'b [(&'b Page, Vec<Word>)]) -> Vec<Seg<'b>> {
+        lines
+            .iter()
+            .map(|(page, words)| Seg {
+                page,
+                words: words.as_slice(),
+            })
+            .collect()
+    }
+}
+
 /// A table as Markdown: a GFM pipe table for a grid (header = first row, cell lines
 /// joined and de-hyphenated like a paragraph, `|` escaped, empty cells empty), or a
 /// fenced block with the words at their x position for an uncertain grid.
-fn table_text(page: &Page, body: &Body, ev: &DocEvidence, links: &[Link]) -> String {
-    match body {
+fn table_text(t: &TableItem, ev: &DocEvidence, links: &[Link]) -> String {
+    match &t.body {
         Body::Grid { align, rows } => {
             let mut out = String::new();
             for (ri, row) in rows.iter().enumerate() {
@@ -1957,14 +2169,8 @@ fn table_text(page: &Page, body: &Body, ev: &DocEvidence, links: &[Link]) -> Str
                 let cells: Vec<Vec<RichChar>> = row
                     .iter()
                     .map(|cell| {
-                        let segs: Vec<Seg> = cell
-                            .iter()
-                            .map(|l| Seg {
-                                page,
-                                words: l.as_slice(),
-                            })
-                            .collect();
-                        join_rich(&segs, ev, links)
+                        let lines = t.cell_lines(cell);
+                        join_rich(&TableItem::segs(&lines), ev, links)
                     })
                     .collect();
                 // Whole-row emphasis (a bold header) is the row's style (achado 022).
@@ -2858,7 +3064,7 @@ mod tests {
             ],
         };
         assert_eq!(
-            table_text(p, &grid, &ev, &[]),
+            table_text(&TableItem::single(p, grid.clone()), &ev, &[]),
             r"| Nome | Valor |
 |---|---:|
 | a\|b | |
@@ -2872,7 +3078,7 @@ mod tests {
             ],
         };
         assert_eq!(
-            table_text(p, &layout, &ev, &[]),
+            table_text(&TableItem::single(p, layout.clone()), &ev, &[]),
             "```
 Ano                 Total
 2023                  12

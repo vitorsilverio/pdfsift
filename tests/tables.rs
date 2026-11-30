@@ -12,8 +12,14 @@ use std::process::Command;
 
 /// Runs `pdfsift <pdf>`; `None` when PDFium is not available.
 fn convert(pdf: &Path) -> Option<String> {
+    convert_with(pdf, &[])
+}
+
+/// Runs `pdfsift <pdf> <args>`; `None` when PDFium is not available.
+fn convert_with(pdf: &Path, args: &[&str]) -> Option<String> {
     let out = Command::new(env!("CARGO_BIN_EXE_pdfsift"))
         .arg(pdf)
+        .args(args)
         .output()
         .expect("failed to run pdfsift");
     let stderr = String::from_utf8_lossy(&out.stderr);
@@ -128,10 +134,9 @@ fn source_tables(pdf: &Path) -> Vec<Table> {
     pipe_tables(&pipe.join("\n"))
 }
 
-/// Every pipe table of the source, exactly, in every producer. One known failure:
-/// Chrome splits hard-tables' "Células com várias linhas" across pages 2 and 3; the
-/// page-2 part (header and row 1, two logical rows) is below the 3-row minimum and comes
-/// out as a layout block, the page-3 part (repeated header, rows 2–4) as a grid.
+/// Every pipe table of the source, exactly, in every producer. Chrome splits
+/// hard-tables' "Células com várias linhas" across pages 2 and 3 (header repeated); the
+/// two parts are joined into one grid (achado 027).
 #[test]
 fn source_pipe_tables_come_out_cell_by_cell() {
     let mut failures = Vec::new();
@@ -139,15 +144,8 @@ fn source_pipe_tables_come_out_cell_by_cell() {
         for pdf in corpus(&format!("generated/{doc}/out")) {
             let Some(md) = convert(&pdf) else { return };
             let got = pipe_tables(&md);
-            let split = doc == "hard-tables" && pdf.ends_with("chrome.pdf");
             for want in source_tables(&pdf) {
-                let ok = if split && want[0][0] == "Etapa" {
-                    got.iter().any(|t| t[0] == want[0] && t[1..] == want[2..])
-                        && fenced(&md).iter().any(|b| b.contains("Levantamento"))
-                } else {
-                    got.contains(&want)
-                };
-                if !ok {
+                if !got.contains(&want) {
                     failures.push(format!("{}: table {:?} not found", pdf.display(), want[0]));
                 }
             }
@@ -193,6 +191,91 @@ fn merged_cells_become_a_layout_block() {
             "{}: `Margem` is not on the 21,0 row",
             pdf.display()
         );
+    }
+}
+
+/// A table cut by a page break is one table, at the page where it starts (achado 027):
+/// LaTeX's merged-cell table (pages 1 → 2, header repeated) is one layout block whose
+/// `18,4` row follows `Margem 21,0`, with the header once; Chrome's multi-line table
+/// (pages 2 → 3) is one grid before the page-3 marker. With `--pages` on the second page
+/// alone, its part comes out alone, with its own header.
+#[test]
+fn tables_cut_by_a_page_break_are_joined() {
+    for pdf in corpus("generated/hard-tables/out") {
+        let Some(md) = convert(&pdf) else { return };
+        let block = fenced(&md)
+            .into_iter()
+            .find(|b| b.contains("Indicador"))
+            .unwrap_or_default();
+        let lines: Vec<&str> = block.lines().collect();
+        let margem = lines.iter().position(|l| l.starts_with("Margem"));
+        assert!(
+            margem.is_some_and(|i| lines.get(i + 1).is_some_and(|l| l.contains("18,4"))),
+            "{}: `18,4` does not follow `Margem 21,0`:
+{block}",
+            pdf.display()
+        );
+        assert_eq!(
+            md.matches("Indicador").count(),
+            1,
+            "{}: header repeated",
+            pdf.display()
+        );
+        assert_eq!(md.matches("| Etapa |").count(), 1, "{}", pdf.display());
+    }
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/generated/hard-tables/out");
+    let chrome = dir.join("chrome.pdf");
+    let Some(md) = convert(&chrome) else { return };
+    let (p2, p3) = md.split_once("<!-- page: 3 -->").expect("page 3 marker");
+    assert!(p2.contains("| 1 | Levantamento") && p2.contains("| 4 | Publicação. |"));
+    assert!(!p3.contains("Etapa"));
+    let Some(only3) = convert_with(&chrome, &["--pages", "3"]) else {
+        return;
+    };
+    let t = pipe_tables(&only3);
+    assert!(
+        t.iter()
+            .any(|t| t[0][0] == "Etapa" && t[1][0] == "2" && t.len() == 4),
+        "{only3}"
+    );
+    let latex = dir.join("pandoc-lualatex.pdf");
+    let Some(only2) = convert_with(&latex, &["--pages", "2"]) else {
+        return;
+    };
+    assert!(only2.contains("Indicador") && only2.contains("18,4"));
+    assert!(!only2.contains("21,0"));
+    // JSON: one table item, on the first page.
+    let Some(json) = convert_with(&chrome, &["--json"]) else {
+        return;
+    };
+    assert_eq!(json.matches("\"Etapa\"").count(), 1, "{json}");
+    assert!(!json.contains(
+        "Levantamento dos documentos existentes,
+"
+    ));
+}
+
+/// A monospace cell stays in its table as inline code (achado 022: `cargo test` used to
+/// come out as a code block after the table, leaving the cell empty).
+#[test]
+fn monospace_cells_stay_in_the_table() {
+    for pdf in corpus("generated/rich-text/out") {
+        let Some(md) = convert(&pdf) else { return };
+        let row = md.lines().find(|l| l.contains("Código")).unwrap_or("");
+        assert!(row.contains("cargo test"), "{}: {row}", pdf.display());
+        assert!(
+            !md.contains(
+                "```
+cargo test
+```"
+            ),
+            "{}: code block left",
+            pdf.display()
+        );
+        // Grids render it as inline code (LaTeX's table is a layout block).
+        if !pdf.ends_with("pandoc-lualatex.pdf") {
+            assert!(row.contains("| `cargo test` |"), "{}: {row}", pdf.display());
+        }
     }
 }
 
