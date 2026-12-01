@@ -262,3 +262,37 @@ fn third_party_columns_and_reading_order() {
         Err(m) => eprintln!("KNOWN FAILURE: 2502.12447 authors: {m}"),
     }
 }
+
+/// A `table*` without rules whose right-hand cells start 0.76 em inside the gutter
+/// (generated `right-intrusion`, LuaLaTeX only; achado 032): the table and its caption
+/// are read in a full-width band before the two columns of p. 2, and the columns below
+/// it are still found.
+#[test]
+fn right_intrusion_table_gets_a_full_width_band() {
+    let pdf = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/corpus/generated/right-intrusion/out/pandoc-lualatex.pdf");
+    let Some(out) = run_blocks(&pdf) else {
+        eprintln!("SKIPPED: PDFium not found (set PDFSIFT_PDFIUM to run this test)");
+        return;
+    };
+    let p2 = &pages(&out)[1];
+    for cell in [
+        "Tabela 1:",
+        "Método",
+        "Precisão",
+        "Medida F",
+        "0,712",
+        "0,915",
+    ] {
+        let r = p2
+            .iter()
+            .find(|r| r.blocks.iter().any(|b| b.contains(cell)))
+            .unwrap_or_else(|| panic!("p. 2: no block with {cell:?}"));
+        assert_eq!(r.columns, 1, "p. 2: {cell:?} must be full width");
+    }
+    assert_eq!(p2[0].columns, 1, "p. 2 starts with the table band");
+    assert!(
+        p2.iter().filter(|r| r.columns == 2).count() == 2,
+        "p. 2: two columns below the table"
+    );
+}
