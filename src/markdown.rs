@@ -2253,20 +2253,36 @@ fn table_text(t: &TableItem, ev: &DocEvidence, links: &[Link]) -> String {
             rows,
             header,
         } => {
-            // Every row rendered first: the header rows (more than one under column-group
-            // labels) are joined into one with ` / ` (decision 0006).
-            let rendered: Vec<Vec<String>> = rows
+            let rich: Vec<Vec<Vec<RichChar>>> = rows
                 .iter()
                 .map(|row| {
-                    let cells: Vec<Vec<RichChar>> = row
-                        .iter()
+                    row.iter()
                         .map(|cell| {
                             let lines = t.cell_lines(cell);
                             join_rich(&TableItem::segs(&lines), ev, links)
                         })
-                        .collect();
-                    // Whole-row emphasis (a bold header) is the row's style (achado 022).
-                    let (bold, italic) = inline::row_style(&cells);
+                        .collect()
+                })
+                .collect();
+            // Whole-row emphasis (a bold header) is the row's style (achado 022). A header
+            // level of numbers alone (`2023` under `1º semestre`) has no letters to tell:
+            // it takes the style of the whole header, which is one emitted row (achado
+            // 029).
+            let levels = (*header).clamp(1, rich.len().max(1));
+            let head_cells: Vec<Vec<RichChar>> =
+                rich.iter().take(levels).flatten().cloned().collect();
+            let head_style = inline::row_style(&head_cells);
+            let has_letters =
+                |cells: &[Vec<RichChar>]| cells.iter().flatten().any(|(c, _)| c.is_alphabetic());
+            let rendered: Vec<Vec<String>> = rich
+                .iter()
+                .enumerate()
+                .map(|(ri, cells)| {
+                    let (bold, italic) = if ri < levels && !has_letters(cells) {
+                        head_style
+                    } else {
+                        inline::row_style(cells)
+                    };
                     cells
                         .iter()
                         .map(|cell| {
@@ -2276,28 +2292,29 @@ fn table_text(t: &TableItem, ev: &DocEvidence, links: &[Link]) -> String {
                         .collect()
                 })
                 .collect();
-            let h = (*header).max(1).min(rendered.len());
-            let head = table::join_header(&rendered[..h]);
-            let mut out = String::new();
-            for (ri, row) in std::iter::once(&head).chain(&rendered[h..]).enumerate() {
+            let (head, body) = header_and_body(&rendered, *header, align.len());
+            let line = |out: &mut String, cells: &[String]| {
                 out.push('|');
-                for t in row {
+                for c in cells {
                     out.push(' ');
-                    out.push_str(t);
-                    out.push_str(if t.is_empty() { "|" } else { " |" });
+                    out.push_str(c);
+                    out.push_str(if c.is_empty() { "|" } else { " |" });
                 }
                 out.push('\n');
-                if ri == 0 {
-                    out.push('|');
-                    for a in align {
-                        out.push_str(match a {
-                            Align::Left => "---|",
-                            Align::Right => "---:|",
-                            Align::Center => ":---:|",
-                        });
-                    }
-                    out.push('\n');
-                }
+            };
+            let mut out = String::new();
+            line(&mut out, &head);
+            out.push('|');
+            for a in align {
+                out.push_str(match a {
+                    Align::Left => "---|",
+                    Align::Right => "---:|",
+                    Align::Center => ":---:|",
+                });
+            }
+            out.push('\n');
+            for row in body {
+                line(&mut out, row);
             }
             out
         }
@@ -2307,6 +2324,28 @@ fn table_text(t: &TableItem, ev: &DocEvidence, links: &[Link]) -> String {
             format!("{fence}\n{t}\n{fence}\n")
         }
     }
+}
+
+/// A grid's rendered rows split into the header row and the body: the first `head`
+/// rows (at least one) are header levels, joined per column by [`table::header_text`]
+/// (ADR 0006: `1º semestre / 2023`).
+pub(crate) fn header_and_body(
+    rows: &[Vec<String>],
+    head: usize,
+    ncols: usize,
+) -> (Vec<String>, &[Vec<String>]) {
+    let head = head.clamp(1, rows.len().max(1)).min(rows.len());
+    let (levels, body) = rows.split_at(head);
+    let header = (0..ncols)
+        .map(|c| {
+            let col: Vec<&str> = levels
+                .iter()
+                .map(|r| r.get(c).map_or("", String::as_str))
+                .collect();
+            table::header_text(&col)
+        })
+        .collect();
+    (header, body)
 }
 
 /// Rows of words as pre-formatted text, like `pdftotext -layout`: a run of words closer

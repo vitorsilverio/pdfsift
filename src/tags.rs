@@ -19,6 +19,32 @@ pub struct Elem {
     pub expansion: Option<String>,
     pub mcids: Vec<i32>,
     pub children: Vec<Elem>,
+    /// Attributes (`/A`), one entry per key, in PDFium's order: (owner `/O`, key, value).
+    /// Tables use owner `Table` for `/ColSpan`, `/RowSpan`, `/Scope` (ISO 32000-1 §14.8.5.7).
+    pub attrs: Vec<Attr>,
+}
+
+/// One structure attribute (achado 029).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Attr {
+    /// The `/O` of its attribute dictionary (`Table`, `Layout`, `List`…), when readable.
+    pub owner: Option<String>,
+    pub key: String,
+    pub value: MarkValue,
+}
+
+impl Elem {
+    /// Number value of attribute `key` with owner `owner` (or no readable owner).
+    pub fn num_attr(&self, owner: &str, key: &str) -> Option<f32> {
+        self.attrs
+            .iter()
+            .filter(|a| a.key == key && a.owner.as_deref().is_none_or(|o| o == owner))
+            .find_map(|a| match a.value {
+                MarkValue::Int(v) => Some(v as f32),
+                MarkValue::Num(v) => Some(v),
+                _ => None,
+            })
+    }
 }
 
 /// One marked-content mark (`/Tag <<params>> BDC … EMC`, or `/Tag BMC`) enclosing a page
@@ -37,6 +63,8 @@ pub enum MarkValue {
     Str(String),
     /// A PDF name, without the slash.
     Name(String),
+    /// A real number (structure attributes; mark params are read as integers).
+    Num(f32),
     /// A value of another PDF type, which we only name (`name`, `dict`, `array`…).
     Other(&'static str),
 }
@@ -978,8 +1006,117 @@ unsafe fn read_elem(b: &dyn PdfiumLibraryBindings, e: FPDF_STRUCTELEMENT, depth:
             expansion,
             mcids,
             children,
+            attrs: read_attrs(b, e),
         }
     }
+}
+
+/// Every attribute of every attribute dictionary of `e` (achado 029). Numbers, names,
+/// strings and booleans are read; arrays and dictionaries are only named. Names are read
+/// with `FPDF_StructElement_Attr_GetStringValue`, which accepts `FPDF_OBJECT_NAME` here
+/// (unlike the mark-param call, achado 007): `/Scope /Column` comes back as `Column`.
+unsafe fn read_attrs(b: &dyn PdfiumLibraryBindings, e: FPDF_STRUCTELEMENT) -> Vec<Attr> {
+    unsafe {
+        let mut out = Vec::new();
+        for i in 0..b
+            .FPDF_StructElement_GetAttributeCount(e)
+            .clamp(0, MAX_ATTRS)
+        {
+            let a = b.FPDF_StructElement_GetAttributeAtIndex(e, i);
+            if a.is_null() {
+                continue;
+            }
+            let mut dict = Vec::new();
+            for k in 0..b.FPDF_StructElement_Attr_GetCount(a).clamp(0, MAX_ATTRS) {
+                let Some(key) = utf8_out(|buf, len, out| {
+                    b.FPDF_StructElement_Attr_GetName(a, k, buf, len, out)
+                }) else {
+                    continue;
+                };
+                // The crate turns `key` into a CString with unwrap(): a NUL would panic.
+                if key.is_empty() || key.contains('\0') {
+                    continue;
+                }
+                let v = b.FPDF_StructElement_Attr_GetValue(a, &key);
+                if v.is_null() {
+                    continue;
+                }
+                let value = match b.FPDF_StructElement_Attr_GetType(v) {
+                    OBJECT_NUMBER => {
+                        let mut f: f32 = 0.0;
+                        if b.FPDF_StructElement_Attr_GetNumberValue(v, &mut f) != 0 && f.is_finite()
+                        {
+                            MarkValue::Num(f)
+                        } else {
+                            MarkValue::Other("number")
+                        }
+                    }
+                    OBJECT_NAME => utf16_out_void(|buf, len, out| {
+                        b.FPDF_StructElement_Attr_GetStringValue(v, buf, len, out)
+                    })
+                    .map_or(MarkValue::Other("name"), MarkValue::Name),
+                    OBJECT_STRING => blob(|buf, len, out| {
+                        b.FPDF_StructElement_Attr_GetBlobValue(v, buf as *mut c_void, len, out)
+                    })
+                    .map_or(MarkValue::Other("string"), |raw| {
+                        MarkValue::Str(decode_text_string(&raw))
+                    }),
+                    OBJECT_BOOLEAN => {
+                        let mut f: FPDF_BOOL = 0;
+                        if b.FPDF_StructElement_Attr_GetBooleanValue(v, &mut f) != 0 {
+                            MarkValue::Int(f)
+                        } else {
+                            MarkValue::Other("bool")
+                        }
+                    }
+                    OBJECT_ARRAY => MarkValue::Other("array"),
+                    OBJECT_DICTIONARY => MarkValue::Other("dict"),
+                    _ => MarkValue::Other("?"),
+                };
+                dict.push((key, value));
+            }
+            let owner = dict.iter().find_map(|(k, v)| match v {
+                MarkValue::Name(n) if k == "O" => Some(n.clone()),
+                _ => None,
+            });
+            out.extend(
+                dict.into_iter()
+                    .filter(|(k, _)| k != "O")
+                    .map(|(key, value)| Attr {
+                        owner: owner.clone(),
+                        key,
+                        value,
+                    }),
+            );
+        }
+        out
+    }
+}
+
+/// Bound on attribute dictionaries per element and keys per dictionary (untrusted counts).
+const MAX_ATTRS: c_int = 256;
+
+/// `FPDF_StructElement_Attr_GetName`: the key comes back as a NUL-terminated byte string
+/// (ASCII for names in practice), the needed size through an out pointer.
+fn utf8_out(f: impl Fn(*mut c_void, c_ulong, *mut c_ulong) -> FPDF_BOOL) -> Option<String> {
+    let mut needed: c_ulong = 0;
+    if f(std::ptr::null_mut(), 0, &mut needed) == 0 || needed == 0 {
+        return None;
+    }
+    let mut buf = vec![0u8; needed as usize];
+    let mut got: c_ulong = 0;
+    if f(buf.as_mut_ptr() as *mut c_void, needed, &mut got) == 0 {
+        return None;
+    }
+    while buf.last() == Some(&0) {
+        buf.pop();
+    }
+    Some(String::from_utf8_lossy(&buf).into_owned())
+}
+
+/// [`utf16_out`] for the `*mut c_void` buffer flavour of the struct-attribute calls.
+fn utf16_out_void(f: impl Fn(*mut c_void, c_ulong, *mut c_ulong) -> FPDF_BOOL) -> Option<String> {
+    utf16_out(|buf, len, out| f(buf as *mut c_void, len, out))
 }
 
 /// Calls a PDFium "fill a UTF-16LE buffer" function (two-call protocol: size, then data).

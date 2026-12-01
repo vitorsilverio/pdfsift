@@ -59,17 +59,19 @@ pdfsift 475a5b4 (antes das microtarefas a–d). **Células** = células do gabar
 
 ### pdfsift
 
-| Tabela | LaTeX | Typst | LibreOffice (= tagged) | Chrome |
-|---|---|---|---|---|
-| T1 2 níveis, fios (30 cél.) | layout, 0; linhas 7/7 | layout, 0; 7/7 | layout, 0; 7/7 | layout, 0; 7/7 |
-| T2 2 níveis, sem fios (30) | layout, 0; 6/6 | layout, 0; 6/6 | layout, 0; 6/6 | layout, 0; 6/6 |
-| T3 spans no corpo, fios (35) | layout, 0; 6/7 (rowspans centrados em linha própria) | layout, 0; 7/7 | **grade errada**, 25: `Enfermagem Pedagogia` e `Noite sem oferta em 2024` numa célula só; rowspans vazios | layout, 0; 6/7 |
-| T4 spans no corpo, sem fios (25) | layout, 0; 4/5 | **grade com buracos**, 22: células cobertas vazias (`\| \| Digitalização \| 17/02 \| 28/03 \| \|`) | grade com buracos, 22 | layout, 0; 4/5 |
-| T5 simples (15) | **layout**, 0; 5/5 | grade 15 | grade 15 | grade 15 |
-| T6 simples, isca antes (15) | **layout**, 0; 5/5 | grade 15 | **espalhada** na faixa de 2 colunas abaixo: `Região`, `Sudeste Sul Nordeste Norte` em parágrafos, `Prazo mínimo` e seus números colados a um parágrafo da coluna direita; 0, 2/5 | grade 15 |
-| T7 estreita numa coluna (15) | grade 15 | grade 15 | **misturada ao texto** da outra coluna num bloco de layout (a tabela atravessa a quebra de coluna); 0 | grade 15 |
-| T8 larga, 2 níveis (35) | layout, 0; 6/6 | grade 29: cabeçalho em 2 linhas, rótulos de grupo em colunas próprias (`\| Método \| \| Ruído leve \| \| \|…`) | grade 29, idem | layout, 0; 6/6 |
-| T9 larga, sem fios (42) | layout, 0; 6/6 | layout (`Popula-⏎ção 2010` quebra no cabeçalho), 0; 5/6 | grade 38: cabeçalho de 2 linhas em 2 linhas da tabela | grade **42/42** |
+| Tabela | LaTeX | Typst | LibreOffice (= tagged) | Chrome | depois de 0.5.0-a+b+c+d: células, LaTeX / Typst / LibreOffice / LO tagged / Chrome |
+|---|---|---|---|---|---|
+| T1 2 níveis, fios (30 cél.) | layout, 0; linhas 7/7 | layout, 0; 7/7 | layout, 0; 7/7 | layout, 0; 7/7 | 30 / 30 / 30 / 30 / 30 |
+| T2 2 níveis, sem fios (30) | layout, 0; 6/6 | layout, 0; 6/6 | layout, 0; 6/6 | layout, 0; 6/6 | 28 / 30 / 28 / 30 / 30 |
+| T3 spans no corpo, fios (35) | layout, 0; 6/7 (rowspans centrados em linha própria) | layout, 0; 7/7 | **grade errada**, 25: `Enfermagem Pedagogia` e `Noite sem oferta em 2024` numa célula só; rowspans vazios | layout, 0; 6/7 | 0 / **35** / 20 / **35** / **35** |
+| T4 spans no corpo, sem fios (25) | layout, 0; 4/5 | **grade com buracos**, 22: células cobertas vazias (`\| \| Digitalização \| 17/02 \| 28/03 \| \|`) | grade com buracos, 22 | layout, 0; 4/5 | 0 / **25** / 22 / **25** / **25** |
+| T5 simples (15) | **layout**, 0; 5/5 | grade 15 | grade 15 | grade 15 | 0 / 15 / 15 / 15 / 15 |
+| T6 simples, isca antes (15) | **layout**, 0; 5/5 | grade 15 | **espalhada** na faixa de 2 colunas abaixo: `Região`, `Sudeste Sul Nordeste Norte` em parágrafos, `Prazo mínimo` e seus números colados a um parágrafo da coluna direita; 0, 2/5 | grade 15 | 0 / 15 / 0 / 0 / 15 |
+| T7 estreita numa coluna (15) | grade 15 | grade 15 | **misturada ao texto** da outra coluna num bloco de layout (a tabela atravessa a quebra de coluna); 0 | grade 15 | 15 / 15 / 0 / 0 / 15 |
+| T8 larga, 2 níveis (35) | layout, 0; 6/6 | grade 29: cabeçalho em 2 linhas, rótulos de grupo em colunas próprias (`\| Método \| \| Ruído leve \| \| \|…`) | grade 29, idem | layout, 0; 6/6 | 35 / 35 / 0 / 35 / 35 |
+| T9 larga, sem fios (42) | layout, 0; 6/6 | layout (`Popula-⏎ção 2010` quebra no cabeçalho), 0; 5/6 | grade 38: cabeçalho de 2 linhas em 2 linhas da tabela | grade **42/42** | 0 / 0 / 3 / **42** / 42 |
+
+A última coluna (branch `agent/tabela-tags`, main com 0.5.0-b, c, d e e mais a 0.5.0-a, achado 029) conta as células do gabarito **na mesma linha e coluna** da tabela pipe que mais acerta (0 sem tabela pipe). É mais estrita que a contagem da linha de base para grades com uma linha a mais: o LibreOffice sem tags T9 (cabeçalho em 2 linhas) dá 3 por ela, 38 pela de cima. Com tags, as mesclas de corpo (T3, T4) e os cabeçalhos de 2 níveis saem certos em Chrome, Typst e LibreOffice tagged; o que falta nesses três é a T9 do Typst (layout: `Popula-⏎ção` quebra o cabeçalho, sem mescla, e a decisão 0009 só deixa as tags trocarem um layout que vem de mescla) e as T6/T7 do LibreOffice tagged (a faixa de duas colunas, achado 6: uma palavra do texto entra no candidato). A T2 de LaTeX e LibreOffice sem tags (28) põe `Matrículas` só sobre a coluna do meio do grupo de 3.
 
 Legendas (pdfsift 475a5b4 não liga legenda a tabela; a legenda sai como parágrafo onde estiver na ordem de leitura):
 - Acima: parágrafo logo antes da tabela, exceto **LaTeX T8**, cuja legenda (no alto da p. 4, sobre a `table*`) sai **no fim do documento**, e **Chrome T3**, cuja legenda fica no fim da p. 1 e a tabela na p. 2.

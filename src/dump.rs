@@ -412,6 +412,7 @@ fn fmt_marks(marks: &[tags::Mark]) -> String {
                 .iter()
                 .map(|(k, v)| match v {
                     tags::MarkValue::Int(i) => format!("{k}={i}"),
+                    tags::MarkValue::Num(f) => format!("{k}={f}"),
                     tags::MarkValue::Str(s) => format!("{k}={:?}", truncate(s, 60)),
                     tags::MarkValue::Name(n) => format!("{k}=/{n}"),
                     tags::MarkValue::Other(t) => format!("{k}=<{t}>"),
@@ -626,6 +627,17 @@ fn print_elem(e: &tags::Elem, depth: usize) {
     }
     if let Some(a) = &e.expansion {
         line.push_str(&format!(" e={:?}", truncate(a, 60)));
+    }
+    for a in &e.attrs {
+        let v = match &a.value {
+            tags::MarkValue::Int(v) => v.to_string(),
+            tags::MarkValue::Num(v) => v.to_string(),
+            tags::MarkValue::Str(s) => format!("{:?}", truncate(s, 40)),
+            tags::MarkValue::Name(n) => format!("/{n}"),
+            tags::MarkValue::Other(t) => format!("<{t}>"),
+        };
+        let owner = a.owner.as_deref().unwrap_or("?");
+        line.push_str(&format!(" {owner}:{}={v}", a.key));
     }
     outln!("{line}");
     for c in &e.children {

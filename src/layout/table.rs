@@ -31,6 +31,8 @@
 use crate::layout::group::{BASELINE_TOL, LINE_SPLIT_GAP};
 use crate::layout::{Block, Page, Rect, Word};
 
+mod tagged;
+
 /// Vertical core of a line for the side-by-side test, in em above and below the
 /// baseline (0.9 em in all). Loose boxes cannot be used: LaTeX's are 1.41 em tall and
 /// overlap the next line (achado 002, finding 7). Row pitches are 1.15 em (LibreOffice,
@@ -114,12 +116,14 @@ pub type Cell = Vec<Vec<Word>>;
 /// What a detected table becomes.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Body {
-    /// A grid: one alignment per column; rows of cells (the first row is the header).
+    /// A grid: one alignment per column; rows of cells. The first `header` rows (at
+    /// least one) are the header: a multi-level header (ADR 0006) is emitted as one
+    /// row, the levels of each column joined top to bottom by [`header_text`].
     Grid {
         align: Vec<Align>,
         rows: Vec<Vec<Cell>>,
-        /// Leading rows that form the header, joined into one with ` / ` on output
-        /// (decision 0006): 1, or more under column-group labels ([`spanned_header`]).
+        /// Leading rows that form the header: 1, more under column-group labels
+        /// ([`spanned_header`]) or a tagged multi-level header (achado 029).
         header: usize,
     },
     /// The grid is uncertain: the physical rows, each a run of words left to right.
@@ -132,6 +136,75 @@ pub struct Table {
     /// Indices into [`Page::blocks`] that the table replaces, ascending.
     pub blocks: Vec<usize>,
     pub body: Body,
+}
+
+/// A cell of a grid with spans, placed at its top-left slot (ADR 0006, achado 029).
+/// Tags give these (`/RowSpan`, `/ColSpan`); geometric header spans (0.5.0-b) give the
+/// same, so both go through [`flatten`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct SpanCell<T> {
+    pub row: usize,
+    pub col: usize,
+    pub row_span: usize,
+    pub col_span: usize,
+    pub content: T,
+}
+
+/// Flattens a grid with spans into `nrows` × `ncols` plain cells (ADR 0006): a merged
+/// cell's content is repeated in every slot it covers, across and down, so each row
+/// reads on its own. Exception: inside the first `head` rows (the header), a cell that
+/// spans down is kept in its top slot only and the slots below it stay empty, so that
+/// [`header_text`] gives `Indicador` and not `Indicador / Indicador`; the part of it
+/// that reaches below the header is repeated like any body cell. Slots no cell covers
+/// stay `T::default()` (empty cells).
+///
+/// `None` when the cells do not form a grid: a zero span, a cell outside the grid, or two
+/// cells covering one slot.
+pub fn flatten<T: Clone + Default>(
+    nrows: usize,
+    ncols: usize,
+    head: usize,
+    cells: &[SpanCell<T>],
+) -> Option<Vec<Vec<T>>> {
+    let mut out = vec![vec![T::default(); ncols]; nrows];
+    let mut taken = vec![vec![false; ncols]; nrows];
+    for c in cells {
+        if c.row_span == 0 || c.col_span == 0 {
+            return None;
+        }
+        let (r1, c1) = (
+            c.row.checked_add(c.row_span)?,
+            c.col.checked_add(c.col_span)?,
+        );
+        if r1 > nrows || c1 > ncols {
+            return None;
+        }
+        for r in c.row..r1 {
+            for k in c.col..c1 {
+                if std::mem::replace(&mut taken[r][k], true) {
+                    return None;
+                }
+                if !(r < head && r > c.row) {
+                    out[r][k] = c.content.clone();
+                }
+            }
+        }
+    }
+    Some(out)
+}
+
+/// The header cell of one column from its levels, top to bottom (ADR 0006): the
+/// non-empty ones joined with ` / ` (`1º semestre / 2023`). A label right under the same
+/// label counts once (a header cell repeated down by a source that did not go through
+/// [`flatten`]; achado 030).
+pub fn header_text<S: AsRef<str>>(levels: &[S]) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for t in levels.iter().map(|s| s.as_ref().trim()) {
+        if !t.is_empty() && parts.last() != Some(&t) {
+            parts.push(t);
+        }
+    }
+    parts.join(" / ")
 }
 
 /// Finds the tables of a page. `eligible(i)` tells whether block `i` may be part of a
@@ -164,6 +237,11 @@ pub fn detect_with(
                 .flat_map(|&b| page.blocks[b].lines.iter().map(move |l| (b, l)))
                 .collect();
             if let Some(body) = analyze(&lines, &page.rules) {
+                // The structure tree, when it agrees with the geometry, gives the grid
+                // with its merged cells (decision 0009, achado 029).
+                let joinable = |i: usize| page.blocks[i].region == r && (eligible(i) || inside(i));
+                let (blocks, body) =
+                    tagged::rebuild(page, &blocks, &body, joinable).unwrap_or((blocks, body));
                 out.push(Table { blocks, body });
             }
         }
@@ -615,6 +693,30 @@ fn alignment(grid: &[Vec<Cell>], c: usize, tol: f32) -> Aligned {
     }
 }
 
+/// Alignment of each column from its cells' edges; a column whose non-empty cells below
+/// the `head` header rows are all numbers leans right.
+fn column_aligns(grid: &[Vec<Cell>], ncols: usize, head: usize, tol: f32) -> Vec<Align> {
+    (0..ncols)
+        .map(|c| {
+            let a = alignment(grid, c, tol);
+            let numeric = grid
+                .iter()
+                .skip(head)
+                .filter_map(|row| row.get(c))
+                .filter(|x| !x.is_empty())
+                .all(|x| x.iter().all(|l| is_numeric(l)));
+            match (a.left, a.right, a.center) {
+                (_, true, _) if numeric => Align::Right,
+                (true, _, _) => Align::Left,
+                (false, true, _) => Align::Right,
+                (false, false, true) => Align::Center,
+                _ if numeric => Align::Right,
+                _ => Align::Left,
+            }
+        })
+        .collect()
+}
+
 /// Rows with text in both columns `c` and `c + 1`.
 fn both(grid: &[Vec<Cell>], c: usize) -> usize {
     grid.iter()
@@ -662,28 +764,9 @@ impl Solved {
             && !self.grid.iter().flatten().any(has_inner_gap)
     }
 
-    /// Column alignments of a certain grid.
+    /// Column alignments of a certain grid (its first row is the header).
     fn align(&self, tol: f32) -> Vec<Align> {
-        (0..=self.gaps.len())
-            .map(|c| {
-                let a = alignment(&self.grid, c, tol);
-                let numeric = self
-                    .grid
-                    .iter()
-                    .skip(1)
-                    .filter_map(|row| row.get(c))
-                    .filter(|x| !x.is_empty())
-                    .all(|x| x.iter().all(|l| is_numeric(l)));
-                match (a.left, a.right, a.center) {
-                    (_, true, _) if numeric => Align::Right,
-                    (true, _, _) => Align::Left,
-                    (false, true, _) => Align::Right,
-                    (false, false, true) => Align::Center,
-                    _ if numeric => Align::Right,
-                    _ => Align::Left,
-                }
-            })
-            .collect()
+        column_aligns(&self.grid, self.gaps.len() + 1, 1, tol)
     }
 }
 
@@ -890,51 +973,6 @@ pub const CENTER_TOL: f32 = 0.5;
 /// 2509.23299 (it can span the column boxes: `\tabcolsep` 6 pt is 0.6 em at 10 pt).
 pub const RULE_ALIGN: f32 = 1.0;
 
-/// A cell spanning rows and columns, for [`flatten`].
-#[derive(Clone, Debug, PartialEq)]
-pub struct Spanned {
-    pub row: usize,
-    pub col: usize,
-    /// Rows and columns covered (0 counts as 1).
-    pub rows: usize,
-    pub cols: usize,
-    pub cell: Cell,
-}
-
-/// A grid with spans as plain rows (decision 0006): the value of a spanning cell is
-/// repeated in every position it covers; positions no cell covers are empty; spans
-/// beyond `nrows × ncols` are clipped, and a later cell wins over an earlier one.
-pub fn flatten(nrows: usize, ncols: usize, cells: &[Spanned]) -> Vec<Vec<Cell>> {
-    let mut out = vec![vec![Cell::new(); ncols]; nrows];
-    for s in cells {
-        for row in out.iter_mut().take(s.row + s.rows.max(1)).skip(s.row) {
-            for c in row.iter_mut().take(s.col + s.cols.max(1)).skip(s.col) {
-                c.clone_from(&s.cell);
-            }
-        }
-    }
-    out
-}
-
-/// The rendered header rows of a grid joined into one (decision 0006): per column, the
-/// non-empty labels from top to bottom joined with ` / `; a label right under the same
-/// label (a header cell spanning rows) counts once.
-pub fn join_header(rows: &[Vec<String>]) -> Vec<String> {
-    let ncols = rows.iter().map(Vec::len).max().unwrap_or(0);
-    (0..ncols)
-        .map(|c| {
-            let mut parts: Vec<&str> = Vec::new();
-            for row in rows {
-                let t = row.get(c).map_or("", |s| s.trim());
-                if !t.is_empty() && parts.last() != Some(&t) {
-                    parts.push(t);
-                }
-            }
-            parts.join(" / ")
-        })
-        .collect()
-}
-
 /// Runs of words of a row closer than a cell gap: the labels of a header row.
 fn runs(words: &[Word], size: f32) -> Vec<Vec<Word>> {
     let mut out: Vec<Vec<Word>> = Vec::new();
@@ -972,7 +1010,9 @@ fn spanned_header(rows: &[Phys], size: f32, tol: f32, rules: &RuleRows) -> Optio
             continue;
         };
         let ncols = solved.gaps.len() + 1;
-        let mut grid = flatten(k, ncols, &cells);
+        let Some(mut grid) = flatten(k, ncols, k, &cells) else {
+            continue;
+        };
         let align = solved.align(tol);
         grid.extend(solved.grid);
         return Some(Body::Grid {
@@ -994,7 +1034,7 @@ fn header_cells(
     size: f32,
     tol: f32,
     rules: &RuleRows,
-) -> Option<Vec<Spanned>> {
+) -> Option<Vec<SpanCell<Cell>>> {
     let ncols = solved.gaps.len() + 1;
     // Content extent of each column of the grid.
     let ext: Vec<(f32, f32)> = (0..ncols)
@@ -1065,12 +1105,12 @@ fn header_cells(
                 return None;
             }
             claim.iter_mut().for_each(|t| *t = true);
-            out.push(Spanned {
+            out.push(SpanCell {
                 row: i,
                 col: c,
-                rows: 1,
-                cols: d - c + 1,
-                cell: vec![run],
+                row_span: 1,
+                col_span: d - c + 1,
+                content: vec![run],
             });
         }
     }
@@ -1340,7 +1380,7 @@ fn attach_merged_labels(rows: &mut Vec<Vec<Word>>, size: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::layout::{Line, Rect, Region, Style};
+    use crate::layout::{Line, Rect, Region, Style, TagCell};
 
     const SIZE: f32 = 10.0;
 
@@ -1811,49 +1851,307 @@ mod tests {
         assert!(detect_with(&q, |_| false, |_| true).is_empty());
     }
 
+    #[test]
+    fn flatten_repeats_merged_cells_except_down_the_header() {
+        let c = |row, col, row_span, col_span, t: &str| SpanCell {
+            row,
+            col,
+            row_span,
+            col_span,
+            content: t.to_string(),
+        };
+        // hard-tables T3, without the middle rows.
+        let cells = [
+            c(0, 0, 2, 1, "Indicador"),
+            c(0, 1, 1, 2, "1º sem."),
+            c(1, 1, 1, 1, "2023"),
+            c(1, 2, 1, 1, "2024"),
+            c(2, 0, 1, 1, "Investimento"),
+            c(2, 1, 1, 2, "sem"),
+            c(3, 0, 2, 1, "Margem"),
+            c(3, 1, 1, 1, "21,0"),
+            c(3, 2, 1, 1, "23,9"),
+            c(4, 1, 1, 1, "18,4"),
+        ];
+        let flat = flatten(5, 3, 2, &cells).expect("a grid");
+        assert_eq!(flat[0], ["Indicador", "1º sem.", "1º sem."]);
+        assert_eq!(flat[1], ["", "2023", "2024"]);
+        assert_eq!(flat[2], ["Investimento", "sem", "sem"]);
+        assert_eq!(flat[3], ["Margem", "21,0", "23,9"]);
+        // The uncovered slot stays empty.
+        assert_eq!(flat[4], ["Margem", "18,4", ""]);
+        let headers: Vec<String> = (0..3)
+            .map(|k| header_text(&[flat[0][k].as_str(), flat[1][k].as_str()]))
+            .collect();
+        assert_eq!(headers, ["Indicador", "1º sem. / 2023", "1º sem. / 2024"]);
+        // Not a grid: overlap, outside, zero span.
+        assert!(flatten(5, 3, 2, &[c(0, 0, 1, 2, "a"), c(0, 1, 1, 1, "b")]).is_none());
+        assert!(flatten(2, 2, 1, &[c(1, 1, 2, 1, "a")]).is_none());
+        assert!(flatten(2, 2, 1, &[c(0, 0, 0, 1, "a")]).is_none());
+    }
+
+    /// Gives every word of `p` one char carrying the tag cell `f` assigns it.
+    fn tag(p: &mut Page, f: impl Fn(&Word) -> Option<TagCell>) {
+        let mut chars = Vec::new();
+        for b in &mut p.blocks {
+            for l in &mut b.lines {
+                for w in &mut l.words {
+                    w.chars = chars.len()..chars.len() + 1;
+                    chars.push(crate::layout::Char {
+                        ch: 'x',
+                        bbox: w.bbox,
+                        ink: None,
+                        baseline: w.baseline,
+                        size: w.size,
+                        font: w.font.clone(),
+                        style: w.style,
+                        generated: false,
+                        kind: Default::default(),
+                        source: crate::layout::CharSource {
+                            struct_cell: f(w),
+                            ..Default::default()
+                        },
+                    });
+                }
+            }
+        }
+        p.chars = chars;
+    }
+
+    type Tags = Vec<(&'static str, u32, u32, u32, u32)>;
+
+    /// The page of `a_cell_spanning_a_boundary_gives_a_layout` plus a second `Margem`
+    /// row, and the tag cell of each word: (text, row, cell, row span, col span).
+    fn merged_page() -> (Page, Tags) {
+        let a = |t: &str| r(t, 150.0);
+        let b = |t: &str| r(t, 210.0);
+        let p = page(vec![
+            column(
+                &["Indicador", "Receita", "Despesa", "Investimento", "Margem"],
+                |_| 50.0,
+            ),
+            block(&[("2023", a("2023"), y(0)), ("1.240,5", a("1.240,5"), y(1))]),
+            block(&[("2024", b("2024"), y(0)), ("1.318,2", b("1.318,2"), y(1))]),
+            block(&[("980,1", a("980,1"), y(2))]),
+            block(&[("1.002,7", b("1.002,7"), y(2))]),
+            block(&[("sem investimento", b("sem investimento"), y(3))]),
+            block(&[("21,0", a("21,0"), y(4)), ("18,4", a("18,4"), y(5))]),
+            block(&[("23,9", b("23,9"), y(4)), ("19,2", b("19,2"), y(5))]),
+        ]);
+        let tags = vec![
+            ("Indicador", 0, 0, 1, 1),
+            ("2023", 0, 1, 1, 1),
+            ("2024", 0, 2, 1, 1),
+            ("Receita", 1, 0, 1, 1),
+            ("1.240,5", 1, 1, 1, 1),
+            ("1.318,2", 1, 2, 1, 1),
+            ("Despesa", 2, 0, 1, 1),
+            ("980,1", 2, 1, 1, 1),
+            ("1.002,7", 2, 2, 1, 1),
+            ("Investimento", 3, 0, 1, 1),
+            ("sem", 3, 1, 1, 2),
+            ("investimento", 3, 1, 1, 2),
+            ("Margem", 4, 0, 2, 1),
+            ("21,0", 4, 1, 1, 1),
+            ("23,9", 4, 2, 1, 1),
+            ("18,4", 5, 0, 1, 1),
+            ("19,2", 5, 1, 1, 1),
+        ];
+        (p, tags)
+    }
+
+    fn cell_from(tags: &Tags, w: &Word) -> Option<TagCell> {
+        let &(_, row, cell, row_span, col_span) = tags.iter().find(|t| t.0 == w.text)?;
+        Some(TagCell {
+            table: 0,
+            row,
+            cell,
+            col_span,
+            row_span,
+            header: row == 0,
+        })
+    }
+
+    fn is_layout(p: &Page) -> bool {
+        matches!(detect(p, |_| true)[0].body, Body::Layout { .. })
+    }
+
+    #[test]
+    fn tags_with_merged_cells_rebuild_the_grid() {
+        let (mut p, tags) = merged_page();
+        // Without tags: a layout block, as before.
+        assert!(is_layout(&p));
+        tag(&mut p, |w| cell_from(&tags, w));
+        let ts = detect(&p, |_| true);
+        assert_eq!(ts.len(), 1);
+        let Body::Grid {
+            align,
+            rows,
+            header,
+        } = &ts[0].body
+        else {
+            panic!("expected a grid");
+        };
+        assert_eq!(*header, 1);
+        assert_eq!(align, &[Align::Left, Align::Right, Align::Right]);
+        let text: Vec<Vec<String>> = rows.iter().map(|r| r.iter().map(texts).collect()).collect();
+        assert_eq!(
+            text[3],
+            ["Investimento", "sem investimento", "sem investimento"]
+        );
+        assert_eq!(text[4], ["Margem", "21,0", "23,9"]);
+        assert_eq!(text[5], ["Margem", "18,4", "19,2"]);
+    }
+
+    #[test]
+    fn tags_that_disagree_with_the_page_are_ignored() {
+        // Cells of a row in the reverse order of the page.
+        let (mut p, mut tags) = merged_page();
+        for t in tags.iter_mut().filter(|t| t.1 == 1) {
+            t.2 = 2 - t.2;
+        }
+        tag(&mut p, |w| cell_from(&tags, w));
+        assert!(is_layout(&p));
+        // A word outside any cell.
+        let (mut p, tags) = merged_page();
+        tag(&mut p, |w| {
+            if w.text == "Receita" {
+                None
+            } else {
+                cell_from(&tags, w)
+            }
+        });
+        assert!(is_layout(&p));
+        // No merged cell: the tags cannot explain why the geometry gave up.
+        let (mut p, tags) = merged_page();
+        tag(&mut p, |w| {
+            cell_from(&tags, w).map(|mut c| {
+                c.row_span = 1;
+                c.col_span = 1;
+                c
+            })
+        });
+        assert!(is_layout(&p));
+    }
+
+    #[test]
+    fn tags_without_empty_cells_confirm_the_geometric_grid() {
+        // The tree has no element for an empty cell (Chrome; PDFium's per-page tree for
+        // Typst and LibreOffice): a short row is placed by x.
+        let grid_rows = [
+            ["Estado", "Soja", "Feijão"],
+            ["MT", "39", "512"],
+            ["GO", "17", ""],
+            ["MS", "13", "7"],
+            ["PR", "21", "701"],
+            ["RS", "18", "120"],
+        ];
+        let build = |skip: &[&str]| {
+            let col = |k: usize| -> Vec<&str> {
+                grid_rows
+                    .iter()
+                    .map(|r| r[k])
+                    .filter(|t| !t.is_empty() && !skip.contains(t))
+                    .collect()
+            };
+            // Rows keep their y even when a cell above is empty.
+            let blk = |k: usize, x: &dyn Fn(&str) -> f32| {
+                let lines: Vec<(&str, f32, f32)> = grid_rows
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, r)| col(k).contains(&r[k]))
+                    .map(|(i, r)| (r[k], x(r[k]), y(i)))
+                    .collect();
+                block(&lines)
+            };
+            page(vec![
+                blk(0, &|_| 50.0),
+                blk(1, &|t| r(t, 150.0)),
+                blk(2, &|t| r(t, 210.0)),
+            ])
+        };
+        let cell_of = |w: &Word| {
+            let row = grid_rows
+                .iter()
+                .position(|r| r.contains(&w.text.as_str()))?;
+            let cell = grid_rows[row]
+                .iter()
+                .filter(|t| !t.is_empty())
+                .position(|t| *t == w.text)?;
+            Some(TagCell {
+                table: 0,
+                row: row as u32,
+                cell: cell as u32,
+                col_span: 1,
+                row_span: 1,
+                header: row == 0,
+            })
+        };
+        let mut p = build(&[]);
+        let before = detect(&p, |_| true);
+        tag(&mut p, cell_of);
+        let after = detect(&p, |_| true);
+        assert_eq!(grid(&before[0]).1, grid(&after[0]).1);
+        assert_eq!(grid(&after[0]).1[2], ["GO", "17", ""]);
+        // A short row whose only value is in the last column: it goes there.
+        let mut q = build(&["13"]);
+        let before = detect(&q, |_| true);
+        tag(&mut q, |w| {
+            cell_of(w).map(|mut c| {
+                if w.text == "7" {
+                    c.cell = 1;
+                }
+                c
+            })
+        });
+        let after = detect(&q, |_| true);
+        assert_eq!(grid(&before[0]).1, grid(&after[0]).1);
+        assert_eq!(grid(&after[0]).1[3], ["MS", "", "7"]);
+    }
+
     // ------------------------------------------------------------ achado 030
 
     #[test]
     fn flatten_repeats_spanning_values() {
-        let c = |t: &str| vec![words(t, 0.0, 0.0)];
+        let c = |row, col, row_span, col_span, t: &str| SpanCell {
+            row,
+            col,
+            row_span,
+            col_span,
+            content: vec![words(t, 0.0, 0.0)],
+        };
         let cells = [
-            Spanned {
-                row: 0,
-                col: 0,
-                rows: 2,
-                cols: 1,
-                cell: c("Indicador"),
-            },
-            Spanned {
-                row: 0,
-                col: 1,
-                rows: 1,
-                cols: 2,
-                cell: c("1o"),
-            },
-            Spanned {
-                row: 1,
-                col: 1,
-                rows: 1,
-                cols: 1,
-                cell: c("2023"),
-            },
-            // Clipped: beyond the grid.
-            Spanned {
-                row: 1,
-                col: 2,
-                rows: 5,
-                cols: 5,
-                cell: c("2024"),
-            },
+            c(0, 0, 2, 1, "Indicador"),
+            c(0, 1, 1, 2, "1o"),
+            c(1, 1, 1, 1, "2023"),
+            c(1, 2, 1, 1, "2024"),
         ];
-        let g = flatten(2, 3, &cells);
+        // No header rows: the row span is repeated down.
+        let g = flatten(2, 3, 0, &cells).expect("a grid");
         let t: Vec<Vec<String>> = g.iter().map(|r| r.iter().map(texts).collect()).collect();
         assert_eq!(
             t,
             [["Indicador", "1o", "1o"], ["Indicador", "2023", "2024"]]
         );
-        assert_eq!(flatten(1, 2, &[]), vec![vec![Cell::new(), Cell::new()]]);
+        let empty: [SpanCell<Cell>; 0] = [];
+        assert_eq!(
+            flatten(1, 2, 1, &empty),
+            Some(vec![vec![Cell::new(), Cell::new()]])
+        );
+    }
+
+    /// The header row of a grid's rendered rows, as the emitters build it.
+    fn joined(rows: &[Vec<String>]) -> Vec<String> {
+        let ncols = rows.iter().map(Vec::len).max().unwrap_or(0);
+        (0..ncols)
+            .map(|c| {
+                let col: Vec<&str> = rows
+                    .iter()
+                    .map(|r| r.get(c).map_or("", String::as_str))
+                    .collect();
+                header_text(&col)
+            })
+            .collect()
     }
 
     #[test]
@@ -1865,10 +2163,10 @@ mod tests {
             s(&["System", "SIG", "BAK"]),
         ];
         assert_eq!(
-            join_header(&rows),
+            joined(&rows),
             ["System", "With Reverb / SIG", "With Reverb / BAK"]
         );
-        assert!(join_header(&[]).is_empty());
+        assert!(joined(&[]).is_empty());
     }
 
     /// Group labels on row 0 (`label_a` over columns 1–2, `Grupo dois` over 3–4),
@@ -1918,7 +2216,7 @@ mod tests {
         let (_, rows) = grid(&ts[0]);
         assert_eq!(rows.len(), 6);
         assert_eq!(
-            join_header(&rows[..2]),
+            joined(&rows[..2]),
             [
                 "Nome",
                 "Grupo um / SIG",
@@ -1940,7 +2238,7 @@ mod tests {
         let ts = detect(&p, |_| true);
         let (_, rows) = grid(&ts[0]);
         assert_eq!(
-            join_header(&rows[..2])[1..3],
+            joined(&rows[..2])[1..3],
             ["Grupo xxxxx / SIG", "Grupo xxxxx / BAK"]
         );
         // A rule elsewhere (under columns 3–4 only) does not help.

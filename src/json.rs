@@ -373,7 +373,7 @@ fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> No
             rows,
             header: header_rows,
         } => {
-            let mut rows: Vec<Vec<String>> = rows
+            let rows: Vec<Vec<String>> = rows
                 .iter()
                 .map(|row| {
                     row.iter()
@@ -384,12 +384,11 @@ fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> No
                         .collect()
                 })
                 .collect();
-            // Header rows joined with ` / ` (decision 0006).
-            let h = (*header_rows).max(1).min(rows.len());
-            let header = if rows.is_empty() {
-                Vec::new()
+            let (header, rows) = if rows.is_empty() {
+                (Vec::new(), Vec::new())
             } else {
-                crate::layout::table::join_header(&rows.drain(..h).collect::<Vec<_>>())
+                let (h, b) = markdown::header_and_body(&rows, *header_rows, align.len());
+                (h, b.to_vec())
             };
             Node::Table {
                 page: page.number,

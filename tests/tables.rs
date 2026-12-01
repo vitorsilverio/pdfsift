@@ -149,7 +149,9 @@ fn source_pipe_tables_come_out_cell_by_cell() {
                     failures.push(format!("{}: table {:?} not found", pdf.display(), want[0]));
                 }
             }
-            let expected = source_tables(&pdf).len();
+            // The merged-cell table is one more pipe table where tags give its grid.
+            let expected =
+                source_tables(&pdf).len() + usize::from(doc == "hard-tables" && tagged(&pdf));
             if got.len() != expected {
                 failures.push(format!(
                     "{}: {} pipe tables, expected {expected}",
@@ -162,13 +164,79 @@ fn source_pipe_tables_come_out_cell_by_cell() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// hard-tables' merged-cell table (`colspan`, `rowspan`) has an uncertain grid: it must
-/// come out as a layout block with its numbers, never as a wrong grid. LaTeX breaks it
+/// Producers that tag tables with `/ColSpan` and `/RowSpan` (achado 006, finding 8).
+fn tagged(pdf: &Path) -> bool {
+    let stem = pdf.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+    matches!(stem, "chrome" | "libreoffice-tagged" | "pandoc-typst")
+}
+
+/// hard-tables' merged-cell table (`colspan`, `rowspan`), flattened per ADR 0006.
+const MERGED: [[&str; 5]; 6] = [
+    [
+        "Indicador",
+        "1º semestre / 2023",
+        "1º semestre / 2024",
+        "2º semestre / 2023",
+        "2º semestre / 2024",
+    ],
+    [
+        "Receita líquida",
+        "1.240,5",
+        "1.318,2",
+        "1.402,9",
+        "1.511,0",
+    ],
+    ["Despesa total", "980,1", "1.002,7", "1.115,3", "1.090,4"],
+    [
+        "Investimento",
+        "sem investimento",
+        "sem investimento",
+        "87,6",
+        "120,0",
+    ],
+    ["Margem", "21,0", "23,9", "20,5", "27,8"],
+    ["Margem", "18,4", "19,2", "17,9", "22,1"],
+];
+
+/// hard-tables' merged-cell table: with tags (Chrome, Typst, LibreOffice tagged) it is a
+/// flattened pipe table, the merged values repeated and the two header levels joined
+/// (ADR 0006, achado 029); without tags the grid is uncertain and it must come out as a
+/// layout block with its numbers, never as a wrong grid (decision 0009). LaTeX breaks it
 /// across pages 1 and 2.
 #[test]
 fn merged_cells_become_a_layout_block() {
     for pdf in corpus("generated/hard-tables/out") {
         let Some(md) = convert(&pdf) else { return };
+        if tagged(&pdf) {
+            let want: Table = MERGED
+                .iter()
+                .map(|r| r.iter().map(|c| c.to_string()).collect())
+                .collect();
+            assert!(
+                pipe_tables(&md).contains(&want),
+                "{}: merged table not flattened:
+{md}",
+                pdf.display()
+            );
+            assert!(!fenced(&md).concat().contains("Indicador"));
+            // The JSON mirror has the same cells.
+            let Some(json) = convert_with(&pdf, &["--json"]) else {
+                return;
+            };
+            let squash: String = json.split_whitespace().collect::<Vec<_>>().join(" ");
+            for want in [
+                r#""Indicador", "1º semestre / 2023", "1º semestre / 2024", "2º semestre / 2023""#,
+                r#"[ "Investimento", "sem investimento", "sem investimento", "87,6", "120,0" ]"#,
+                r#"[ "Margem", "18,4", "19,2", "17,9", "22,1" ]"#,
+            ] {
+                assert!(
+                    squash.contains(want),
+                    "{}: {want} not in JSON",
+                    pdf.display()
+                );
+            }
+            continue;
+        }
         let blocks = fenced(&md);
         let all = blocks.concat();
         for v in ["1.240,5", "sem investimento", "22,1"] {
@@ -203,6 +271,11 @@ fn merged_cells_become_a_layout_block() {
 fn tables_cut_by_a_page_break_are_joined() {
     for pdf in corpus("generated/hard-tables/out") {
         let Some(md) = convert(&pdf) else { return };
+        assert_eq!(md.matches("| Etapa |").count(), 1, "{}", pdf.display());
+        if tagged(&pdf) {
+            // The merged-cell table is a grid there (merged_cells_become_a_layout_block).
+            continue;
+        }
         let block = fenced(&md)
             .into_iter()
             .find(|b| b.contains("Indicador"))
@@ -221,7 +294,6 @@ fn tables_cut_by_a_page_break_are_joined() {
             "{}: header repeated",
             pdf.display()
         );
-        assert_eq!(md.matches("| Etapa |").count(), 1, "{}", pdf.display());
     }
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/generated/hard-tables/out");
     let chrome = dir.join("chrome.pdf");
@@ -393,4 +465,45 @@ fn json_header_is_joined() {
     };
     assert!(json.contains("\"With Reverb / SIG ↑\""), "{json}");
     assert_eq!(json.matches("\"With Reverb\"").count(), 0, "{json}");
+}
+
+/// The `esperado` tables of tables-ii's `source.md` (achado 033), in order.
+fn expected_tables_ii() -> Vec<Table> {
+    let src = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/generated/tables-ii/source.md"),
+    )
+    .expect("source.md");
+    src.split("<!-- esperado:")
+        .skip(1)
+        .filter_map(|b| b.split("-->").next())
+        .filter_map(|b| pipe_tables(b).into_iter().next())
+        .collect()
+}
+
+/// With tags, tables-ii's merged cells (body rowspans and colspans, two-level headers)
+/// come out as the flattened tables of the source (ADR 0006, achado 029), exactly. The
+/// tables each producer still misses are listed in achado 029: Typst T9 (a wrapped
+/// header, layout) and LibreOffice tagged T6 and T7 (the two-column band, achado 033).
+#[test]
+fn tagged_tables_ii_come_out_flattened() {
+    let want = expected_tables_ii();
+    assert_eq!(want.len(), 9);
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/generated/tables-ii/out");
+    for (producer, tables) in [
+        ("chrome", &[1, 2, 3, 4, 5, 6, 7, 8, 9][..]),
+        ("pandoc-typst", &[1, 2, 3, 4, 5, 6, 7, 8][..]),
+        ("libreoffice-tagged", &[1, 2, 3, 4, 5, 8, 9][..]),
+    ] {
+        let Some(md) = convert(&dir.join(format!("{producer}.pdf"))) else {
+            return;
+        };
+        let got = pipe_tables(&md);
+        for &t in tables {
+            assert!(
+                got.contains(&want[t - 1]),
+                "{producer}: T{t} not flattened as expected: {:?}\n{md}",
+                want[t - 1][0]
+            );
+        }
+    }
 }

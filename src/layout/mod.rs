@@ -196,6 +196,8 @@ pub struct CharSource {
     /// The MCID is inside a `Note` or `FENote` structure element (a footnote or endnote
     /// body; Typst tags its footnotes `Note`, achado 024).
     pub struct_note: bool,
+    /// The `TH`/`TD` structure element of a `Table` that owns the MCID (achado 029).
+    pub struct_cell: Option<TagCell>,
     /// Inside an `/Artifact` mark (pagination, layout, background content).
     pub artifact: Option<Artifact>,
     /// ActualText of the object right before this char's object in the content stream,
@@ -212,6 +214,25 @@ pub struct CharSource {
     /// under the page image (achado 017). Read through pdfium-render, so it is set even
     /// without the raw handle.
     pub invisible: bool,
+}
+
+/// A table cell of the structure tree, as seen from one page (achado 029). PDFium's
+/// per-page tree only has elements with marked content on that page: empty `TD`s
+/// (Typst, LibreOffice tagged) are missing, and Chrome omits them from the file, so
+/// `cell` is the position among the *visible* cells of the row, not a column.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TagCell {
+    /// `Table` element, in pre-order of the page's tree (innermost table wins).
+    pub table: u32,
+    /// `TR` of the table, in order across `THead`/`TBody`/`TFoot`.
+    pub row: u32,
+    /// Visible `TH`/`TD` of the row, in order.
+    pub cell: u32,
+    /// `/ColSpan` and `/RowSpan` (owner `/Table`), 1 when absent or not a sane integer.
+    pub col_span: u32,
+    pub row_span: u32,
+    /// `TH`, or any cell inside `THead`.
+    pub header: bool,
 }
 
 /// A form XObject drawn on the page that looks like a figure (achado 012).

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pdfium_render::prelude::*;
 
-use super::{Artifact, Char, CharKind, CharSource, Figure, Rect, Style};
+use super::{Artifact, Char, CharKind, CharSource, Figure, Rect, Style, TagCell};
 use crate::tags::{Elem, Mark, MarkValue, ObjMarks, RawPage};
 
 /// Reads every character of a page, in PDFium's text order (which follows the
@@ -200,6 +200,8 @@ pub struct PageSignals {
     struct_quote: BTreeMap<i32, u8>,
     /// MCIDs inside a `Note` / `FENote` element.
     struct_note: BTreeSet<i32>,
+    /// MCID -> table cell that owns it (achado 029).
+    struct_cell: BTreeMap<i32, TagCell>,
     /// Top-level object index of the form XObject each raw char is drawn in (None
     /// outside forms).
     char_form: Vec<Option<u32>>,
@@ -246,6 +248,11 @@ impl PageSignals {
         for e in tree {
             collect_struct_note(e, false, &mut struct_note, 0);
         }
+        let mut struct_cell = BTreeMap::new();
+        let mut tables = 0;
+        for e in tree {
+            collect_struct_cells(e, &mut tables, &mut struct_cell, 0);
+        }
         PageSignals {
             char_obj,
             objects,
@@ -253,6 +260,7 @@ impl PageSignals {
             struct_heading,
             struct_quote,
             struct_note,
+            struct_cell,
             char_form,
         }
     }
@@ -296,6 +304,7 @@ impl PageSignals {
                 .and_then(|m| self.struct_quote.get(&m).copied())
                 .unwrap_or(0),
             struct_note: obj.mcid.is_some_and(|m| self.struct_note.contains(&m)),
+            struct_cell: obj.mcid.and_then(|m| self.struct_cell.get(&m).copied()),
             artifact: obj.artifact.clone(),
             hidden_text_before,
             figure: None,
@@ -427,6 +436,91 @@ fn collect_struct_quote(e: &Elem, inherited: u8, out: &mut BTreeMap<i32, u8>, de
     if depth < MAX_DEPTH {
         for c in &e.children {
             collect_struct_quote(c, own, out, depth + 1);
+        }
+    }
+}
+
+/// MCID -> table cell, for every `Table` element at or below `e` (achado 029). Rows are
+/// the `TR` children of the table, directly or through `THead`/`TBody`/`TFoot` (Typst);
+/// cells are the `TH`/`TD` children of a row. Everything below a cell belongs to it,
+/// except a nested table, whose cells win for their own MCIDs (it is collected first).
+/// Standard names only (no RoleMap), like the headings.
+fn collect_struct_cells(
+    e: &Elem,
+    tables: &mut u32,
+    out: &mut BTreeMap<i32, TagCell>,
+    depth: usize,
+) {
+    if depth >= MAX_DEPTH {
+        return;
+    }
+    if e.kind != "Table" {
+        for c in &e.children {
+            collect_struct_cells(c, tables, out, depth + 1);
+        }
+        return;
+    }
+    let table = *tables;
+    *tables = tables.saturating_add(1);
+    let mut rows: Vec<(&Elem, bool)> = Vec::new();
+    for c in &e.children {
+        match c.kind.as_str() {
+            "TR" => rows.push((c, false)),
+            "THead" | "TBody" | "TFoot" => rows.extend(
+                c.children
+                    .iter()
+                    .filter(|r| r.kind == "TR")
+                    .map(|r| (r, c.kind == "THead")),
+            ),
+            // Caption and anything else: may hold a nested table, never a cell.
+            _ => collect_struct_cells(c, tables, out, depth + 1),
+        }
+    }
+    for (ri, (row, head)) in rows.iter().enumerate() {
+        let cells = row
+            .children
+            .iter()
+            .filter(|c| matches!(c.kind.as_str(), "TH" | "TD"));
+        for (ci, cell) in cells.enumerate() {
+            // Nested tables first, so their cells keep their MCIDs.
+            for c in &cell.children {
+                collect_struct_cells(c, tables, out, depth + 3);
+            }
+            let tc = TagCell {
+                table,
+                row: u32::try_from(ri).unwrap_or(u32::MAX),
+                cell: u32::try_from(ci).unwrap_or(u32::MAX),
+                col_span: span(cell.num_attr("Table", "ColSpan")),
+                row_span: span(cell.num_attr("Table", "RowSpan")),
+                header: *head || cell.kind == "TH",
+            };
+            let mut mcids = Vec::new();
+            subtree_mcids(cell, &mut mcids, 0);
+            for m in mcids {
+                out.entry(m).or_insert(tc);
+            }
+        }
+    }
+}
+
+/// A `/ColSpan` or `/RowSpan` value: a positive integer, 1 otherwise. Capped, since a
+/// huge span from a broken file would only make empty columns.
+fn span(v: Option<f32>) -> u32 {
+    const MAX_SPAN: f32 = 1000.0;
+    match v {
+        Some(f) if (1.0..=MAX_SPAN).contains(&f) && f.fract() == 0.0 => f as u32,
+        _ => 1,
+    }
+}
+
+/// Every MCID at or below `e` (negative entries are kids that are elements, not content).
+fn subtree_mcids(e: &Elem, out: &mut Vec<i32>, depth: usize) {
+    out.extend(e.mcids.iter().copied().filter(|m| *m >= 0));
+    if depth < MAX_DEPTH {
+        for c in &e.children {
+            if c.kind != "Table" {
+                subtree_mcids(c, out, depth + 1);
+            }
         }
     }
 }
@@ -907,6 +1001,7 @@ mod tests {
             expansion: None,
             mcids,
             children,
+            attrs: Vec::new(),
         }
     }
 
@@ -983,5 +1078,68 @@ mod tests {
 
         assert_eq!(s.source(8), CharSource::default());
         assert_eq!(s.source(99), CharSource::default());
+    }
+
+    #[test]
+    fn table_cells_follow_the_tree() {
+        use crate::tags::Attr;
+        let span = |k: &str, v: f32| Attr {
+            owner: Some("Table".into()),
+            key: k.into(),
+            value: MarkValue::Num(v),
+        };
+        let cell = |kind: &str, m: i32, attrs: Vec<Attr>| {
+            let mut e = elem(kind, None, vec![], vec![elem("P", None, vec![m], vec![])]);
+            e.attrs = attrs;
+            e
+        };
+        // Typst-like: THead/TBody; a row-spanning TH and a column-spanning TD; a caption
+        // child that is no cell; a broken span value.
+        let tree = vec![elem(
+            "Table",
+            None,
+            vec![],
+            vec![
+                elem("Caption", None, vec![1], vec![]),
+                elem(
+                    "THead",
+                    None,
+                    vec![],
+                    vec![elem(
+                        "TR",
+                        None,
+                        vec![],
+                        vec![
+                            cell("TH", 2, vec![span("RowSpan", 2.0)]),
+                            cell("TH", 3, vec![span("ColSpan", 2.5)]),
+                        ],
+                    )],
+                ),
+                elem(
+                    "TBody",
+                    None,
+                    vec![],
+                    vec![elem(
+                        "TR",
+                        None,
+                        vec![],
+                        vec![cell("TD", 4, vec![span("ColSpan", 2.0)])],
+                    )],
+                ),
+            ],
+        )];
+        let s = PageSignals::new(&[], &[], &tree);
+        assert!(!s.struct_cell.contains_key(&1));
+        let c = |m: i32| s.struct_cell[&m];
+        assert_eq!(
+            (c(2).row, c(2).cell, c(2).row_span, c(2).header),
+            (0, 0, 2, true)
+        );
+        assert_eq!((c(3).row, c(3).cell, c(3).col_span), (0, 1, 1));
+        assert_eq!(
+            (c(4).row, c(4).cell, c(4).col_span, c(4).header),
+            (1, 0, 2, false)
+        );
+        assert_eq!(c(4).table, 0);
     }
 }
