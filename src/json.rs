@@ -352,8 +352,8 @@ fn resolve_calls(node: &mut Node) {
 fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> Node {
     let page = t.page();
     match &t.body {
-        Body::Grid { align, rows } => {
-            let mut rows: Vec<Vec<String>> = rows
+        Body::Grid { align, rows, head } => {
+            let rows: Vec<Vec<String>> = rows
                 .iter()
                 .map(|row| {
                     row.iter()
@@ -364,10 +364,11 @@ fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> No
                         .collect()
                 })
                 .collect();
-            let header = if rows.is_empty() {
-                Vec::new()
+            let (header, rows) = if rows.is_empty() {
+                (Vec::new(), Vec::new())
             } else {
-                rows.remove(0)
+                let (h, b) = markdown::header_and_body(&rows, *head, align.len());
+                (h, b.to_vec())
             };
             Node::Table {
                 page: page.number,

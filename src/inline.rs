@@ -233,7 +233,9 @@ pub(crate) fn render<'a>(text: &[RichChar<'a>], ctx: Context) -> String {
 
     // 4. Emphasis over every letter of the item is the item's style, not emphasis.
     let letters: Vec<usize> = (0..n).filter(|&k| chars[k].is_alphabetic()).collect();
-    if !letters.is_empty() {
+    // In a cell the row decides, also for a cell without letters (`2023` under a bold
+    // multi-level header, achado 029).
+    if !letters.is_empty() || matches!(ctx, Context::Cell { .. }) {
         for d in [Dim::Bold, Dim::Italic] {
             let whole = match (ctx, d) {
                 (Context::Cell { bold, .. }, Dim::Bold) => bold,

@@ -820,6 +820,7 @@ mod tests {
             expansion: None,
             mcids,
             children,
+            attrs: Vec::new(),
         }
     }
 
