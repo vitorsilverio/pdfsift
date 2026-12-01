@@ -125,7 +125,7 @@ Adiados para depois da 0.4.0: campo `links` no JSON; experimento com agentes rea
 ### 0.5.0: tabelas II
 - [ ] Células mescladas conforme a [decisão 0006](decisoes/0006-celulas-mescladas.md), com spans das tags (`/ColSpan`, `/RowSpan`, `/Scope`) por caractere
 - [x] Tabela que continua na página seguinte (cabeçalho repetido) — feito na 0.4.0-f (achado 027)
-- [ ] Legenda ligada à tabela
+- [x] Legenda ligada à tabela (0.5.0-c, achado 031)
 - [ ] Fios vetoriais (Chrome, booktabs) como confirmação de fronteiras
 - [ ] Intrusão pela coluna da direita (colunas, achado 012)
 
@@ -134,7 +134,7 @@ Decisões: [0006](decisoes/0006-celulas-mescladas.md) aceita (achatar e repetir,
 Microtarefas, 1ª leva (agentes em paralelo):
 - [ ] **0.5.0-a** (`agent/tabela-tags`, achado 029): tags `Table/TR/TH/TD` com `/ColSpan`, `/RowSpan`, `/Scope` levadas por char (como `struct_heading`); grade com spans a partir das tags; emissão achatada (0006); tags mandam quando consistentes com a geometria
 - [ ] **0.5.0-b** (`agent/tabela-fios`, achado 030): fios vetoriais (booktabs, segmentos por coluna do Chrome, réguas do Typst/Word) como confirmação de fronteiras e de spans no corpo; colspan geométrico só no cabeçalho (0009; Table 1 do ICASSP)
-- [ ] **0.5.0-c** (`agent/legenda-tabela`, achado 031): legenda ligada à tabela (`Table N`, `Tabela N`, sem número com estilo/vão), parágrafo logo antes, `caption` no JSON
+- [x] **0.5.0-c** (`agent/legenda-tabela`, achado 031): legenda ligada à tabela (`Table N`, `Tabela N`, sem número com estilo/vão), parágrafo logo antes, `caption` no JSON
 - [ ] **0.5.0-d** (`agent/intrusao-direita`, achado 032): tabela larga que entra na medianiz pela coluna da direita (achado 012, limitação "intrusão só pela esquerda")
 - [ ] **0.5.0-e** (`agent/corpus-tabelas`, achado 033): documento `tables-ii` no corpus: cabeçalho em 2 níveis, rowspan/colspan no corpo, legendas acima/abaixo com e sem número, tabela larga em página de 2 colunas, com produtores com tags
 
