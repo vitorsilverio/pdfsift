@@ -1,0 +1,7 @@
+# Two columns on A4 with a 20 pt gutter, so a full-width table (raw LaTeX table* in
+# source.md) can start its right-hand cells 8 pt inside the gutter (achado 032).
+variables:
+  classoption:
+    - twocolumn
+  header-includes:
+    - \setlength{\columnsep}{20pt}

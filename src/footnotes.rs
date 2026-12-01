@@ -675,6 +675,7 @@ mod tests {
             blocks,
             furniture: Vec::new(),
             chars: Vec::new(),
+            rules: Vec::new(),
         }
     }
 
