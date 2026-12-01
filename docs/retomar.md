@@ -13,7 +13,7 @@ Cinco agentes em worktrees manuais (`.worktrees/<nome>`, branch `agent/<nome>`):
 | `agent/tabela-tags` | 0.5.0-a: spans pelas tags `TD`/`/ColSpan`/`/RowSpan`, emissão achatada | 029 |
 | `agent/tabela-fios` | 0.5.0-b: fios vetoriais; colspan geométrico só no cabeçalho | 030 |
 | ~~`agent/legenda-tabela`~~ | Feito: merge em main. 0.5.0-c: legenda ligada à tabela, `caption` no JSON | 031 |
-| `agent/intrusao-direita` | 0.5.0-d: tabela que entra na medianiz pela coluna da direita | 032 |
+| ~~`agent/intrusao-direita`~~ | Feito: merge em main. 0.5.0-d: tabela que entra na medianiz pela coluna da direita | 032 |
 | `agent/corpus-tabelas` | 0.5.0-e: documento `tables-ii` no corpus e linha de base | 033 |
 
 No merge, a e b têm cada uma uma função pura de achatamento em `table.rs`: unir as duas numa só. Depois: 0.5.0-f (validar no `tables-ii`) e 0.5.0-z (release). Decisões da rodada: 0006 e 0007 aceitas, 0009 nova.
