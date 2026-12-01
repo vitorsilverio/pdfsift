@@ -1034,7 +1034,7 @@ unsafe fn read_attrs(b: &dyn PdfiumLibraryBindings, e: FPDF_STRUCTELEMENT) -> Ve
                     continue;
                 };
                 // The crate turns `key` into a CString with unwrap(): a NUL would panic.
-                if key.is_empty() || key.contains(' ') {
+                if key.is_empty() || key.contains('\0') {
                     continue;
                 }
                 let v = b.FPDF_StructElement_Attr_GetValue(a, &key);
