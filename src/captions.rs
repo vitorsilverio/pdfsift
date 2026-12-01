@@ -804,4 +804,129 @@ mod tests {
         ));
         assert!(redundant("", "x"));
     }
+
+    /// Table label strength (achado 031).
+    #[test]
+    fn table_labels() {
+        let l = |t: &str| label(&block(&[(t, 0.0)], 100.0, 10.0, R), TABLE_LABELS);
+        assert_eq!(l("Tabela 1: Siglas"), Label::Strong);
+        assert_eq!(l("Table 2. Results"), Label::Strong);
+        assert_eq!(l("TABLE IV"), Label::Strong);
+        assert_eq!(l("Tab. 3: x"), Label::Strong);
+        assert_eq!(l("Tableau 2 : x"), Label::Strong);
+        assert_eq!(l("Tabelle 3 (Fortsetzung)"), Label::Strong);
+        assert_eq!(l("Table 3 (continued)"), Label::Strong);
+        assert_eq!(l("Table I Class-Wise Accuracies"), Label::Weak);
+        assert_eq!(l("Table 2 shows the results"), Label::Weak);
+        assert_eq!(l("Tables 1 and 2"), Label::None);
+        assert_eq!(l("Table in the appendix"), Label::None);
+        assert_eq!(l("A Tabela 1: mostra"), Label::None);
+        // Figure labels are unchanged.
+        assert!(is_labelled(&block(
+            &[("Figure IV. Map", 0.0)],
+            100.0,
+            10.0,
+            R
+        )));
+    }
+
+    /// A table: one block of `rows` lines from x 100 to ~300, starting at `base`.
+    fn table_block(base: f32, rows: usize) -> Block {
+        let lines: Vec<(&str, f32)> = (0..rows).map(|_| ("aaaa bbbb cccc dddd", 100.0)).collect();
+        block(&lines, base, 10.0, R)
+    }
+
+    fn table_caps(p: &Page, tables: &[&[usize]]) -> Vec<Option<(Vec<usize>, bool, bool)>> {
+        find_tables(p, tables, &|_| true)
+            .into_iter()
+            .map(|c| c.map(|c| (c.blocks, c.below, c.continued)))
+            .collect()
+    }
+
+    #[test]
+    fn table_caption_above_labelled_and_paragraph_rejected() {
+        // `Tabela 1:` 0.74 em above the table (LaTeX): taken.
+        let cap = block(&[("Tabela 1: Siglas", 100.0)], 200.0, 10.0, R);
+        let t = table_block(216.4, 3);
+        let p = page(vec![cap, t]);
+        assert_eq!(table_caps(&p, &[&[1]]), vec![Some((vec![0], false, false))]);
+        // A paragraph "Table 2 shows…" right above a table: weak label, left-aligned,
+        // not centred, not italic: not a caption.
+        let para = block(
+            &[("Table 2 shows the results of the two runs", 0.0)],
+            200.0,
+            10.0,
+            R,
+        );
+        let p = page(vec![para, table_block(216.4, 3)]);
+        assert_eq!(table_caps(&p, &[&[1]]), vec![None]);
+        // Same with no label at all, ending in a colon (rich-text, 0.40 em).
+        let intro = block(&[("E dentro das células:", 100.0)], 200.0, 10.0, I);
+        let p = page(vec![intro, table_block(213.0, 3)]);
+        assert_eq!(table_caps(&p, &[&[1]]), vec![None]);
+    }
+
+    #[test]
+    fn table_caption_unlabelled_needs_style() {
+        // LibreOffice: italic, 0.54 em above, left-aligned.
+        let it = block(&[("Siglas citadas", 90.0)], 200.0, 12.0, I);
+        let t = table_block(219.0, 3);
+        assert_eq!(
+            table_caps(&page(vec![it, t.clone()]), &[&[1]]),
+            vec![Some((vec![0], false, false))]
+        );
+        // Chrome: regular, 1.08 em above, centred on the table (x 100..~395, centre
+        // ~247.5); the text is 14 chars × 5 = 70 pt wide.
+        let t = table_block(226.0, 3);
+        let centre = (t.bbox.left + t.bbox.right) / 2.0;
+        let c = block(&[("Siglas citadas", centre - 37.0)], 200.0, 10.0, R);
+        assert_eq!(
+            table_caps(&page(vec![c, t.clone()]), &[&[1]]),
+            vec![Some((vec![0], false, false))]
+        );
+        // The same text left-aligned: a paragraph.
+        let l = block(&[("Siglas citadas", 100.0)], 200.0, 10.0, R);
+        assert_eq!(table_caps(&page(vec![l, t.clone()]), &[&[1]]), vec![None]);
+        // Centred but too far (2 em).
+        let far = block(&[("Siglas citadas", centre - 37.0)], 189.0, 10.0, R);
+        assert_eq!(table_caps(&page(vec![far, t]), &[&[1]]), vec![None]);
+    }
+
+    #[test]
+    fn table_caption_between_two_tables_goes_below_it() {
+        // Word 2509.09931: `Table I` (weak, centred, 8 pt) above table 1; `Table II`
+        // 2.7 em under table 1 and 0.56 em above table 2.
+        let t1 = table_block(130.0, 2);
+        let t2 = table_block(200.0, 2);
+        let centre = (t1.bbox.left + t1.bbox.right) / 2.0;
+        let c1 = block(&[("Table I Class-Wise", centre - 36.0)], 120.0, 8.0, R);
+        let c2 = block(&[("Table II Device-Wise", centre - 40.0)], 188.0, 8.0, R);
+        let p = page(vec![c1, t1, c2, t2]);
+        assert_eq!(
+            table_caps(&p, &[&[1], &[3]]),
+            vec![Some((vec![0], false, false)), Some((vec![2], false, false))]
+        );
+    }
+
+    #[test]
+    fn table_caption_below_only_when_labelled() {
+        let t = table_block(100.0, 3);
+        // Table bottom: 100 + 2.4 * 10 + 2.5 = 126.5.
+        let cap = block(&[("Table 3: Results.", 100.0)], 140.0, 10.0, R);
+        let next = block(&[("Unrelated text after it.", 100.0)], 170.0, 10.0, R);
+        let p = page(vec![t.clone(), cap, next.clone()]);
+        assert_eq!(table_caps(&p, &[&[0]]), vec![Some((vec![1], true, false))]);
+        // Unlabelled text below is never taken, even italic.
+        let it = block(&[("Resultados.", 100.0)], 140.0, 10.0, I);
+        let p = page(vec![t, it, next]);
+        assert_eq!(table_caps(&p, &[&[0]]), vec![None]);
+    }
+
+    #[test]
+    fn table_caption_continued() {
+        let cap = block(&[("Tabela 3 (continuação)", 100.0)], 30.0, 10.0, R);
+        let t = table_block(46.4, 3);
+        let p = page(vec![cap, t]);
+        assert_eq!(table_caps(&p, &[&[1]]), vec![Some((vec![0], false, true))]);
+    }
 }
