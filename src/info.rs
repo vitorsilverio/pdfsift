@@ -34,6 +34,11 @@ const FIRST_READ_TOKENS: usize = 10_000;
 /// write 595.28 × 841.89; 2 pt absorbs both and stays far from the next size.
 const PAPER_TOLERANCE: f32 = 2.0;
 
+/// Version of the `info --json` format (decision 0010; `docs/schema/info-1.schema.json`),
+/// written as its first key `schema`. Its own counter, separate from the conversion's
+/// ([`crate::json::SCHEMA`]): it goes up only on an incompatible change to this output.
+pub const SCHEMA: u32 = 1;
+
 /// What `pdfsift info` reports. Field names are the JSON keys.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Info {
@@ -699,5 +704,9 @@ mod tests {
         assert_eq!(v["page_sizes"][0]["name"], "Letter");
         let empty = serde_json::to_value(Info::default()).unwrap();
         assert!(empty.get("metadata").is_none() && empty.get("version").is_none());
+        // The format version comes first (decision 0010).
+        let line = crate::json::to_line(SCHEMA, &sample());
+        assert!(line.starts_with("{\"schema\":1,\"file\":"), "{line}");
+        assert!(line.ends_with("}\n") && !line[..line.len() - 1].contains('\n'));
     }
 }

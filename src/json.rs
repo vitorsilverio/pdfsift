@@ -14,9 +14,19 @@ use crate::layout::Page;
 use crate::layout::table::{Align, Body};
 use crate::markdown::{self, Item, Nesting, OutlineEntry, Seg};
 
+/// Version of the conversion's JSON format (decision 0010; `docs/schema/convert-1.schema.json`).
+/// It goes up only on an incompatible change (a field removed, renamed or retyped); new
+/// fields and new item types are additive and keep it. `info --json` and `toc --json`
+/// have their own counters ([`crate::info::SCHEMA`], [`crate::toc::SCHEMA`]): the three
+/// outputs are separate contracts, and a break in one must not make the consumers of
+/// the others look for a change that is not there.
+pub const SCHEMA: u32 = 1;
+
 /// The whole output. Field order is the key order (serde keeps declaration order).
 #[derive(Debug, Serialize)]
 pub struct Document {
+    /// Always [`SCHEMA`]; the first key, so a consumer can check it before the rest.
+    pub schema: u32,
     /// File name of the PDF (never an absolute path: determinism).
     pub source: String,
     pub pages: Pages,
@@ -164,6 +174,7 @@ pub fn document(pages: &[Page], outline: &[OutlineEntry], opts: &markdown::Optio
     let mut items = nodes(&built);
     items.iter_mut().for_each(resolve_calls);
     Document {
+        schema: SCHEMA,
         source: opts.source_name.clone(),
         pages: Pages {
             selected: built.shown,
@@ -180,6 +191,24 @@ pub fn to_string(doc: &Document) -> String {
     // Serializing these types cannot fail: no maps with non-string keys, no custom
     // `Serialize` impls.
     let mut s = serde_json::to_string_pretty(doc).unwrap_or_default();
+    s.push('\n');
+    s
+}
+
+/// `{"schema": n, …the fields of `body`…}`: puts the format version in front of an
+/// output that is also used as a plain struct (`info`, `toc`), without a field that its
+/// text form and its tests would have to carry.
+#[derive(Debug, Serialize)]
+pub struct Versioned<'a, T> {
+    pub schema: u32,
+    #[serde(flatten)]
+    pub body: &'a T,
+}
+
+/// One line of JSON with a final newline (`info --json`, `toc --json`).
+pub fn to_line<T: Serialize>(schema: u32, body: &T) -> String {
+    // Same as `to_string`: plain structs with string keys cannot fail to serialize.
+    let mut s = serde_json::to_string(&Versioned { schema, body }).unwrap_or_default();
     s.push('\n');
     s
 }
