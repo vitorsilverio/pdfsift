@@ -142,24 +142,44 @@ Microtarefas, 2ª leva:
 - [x] **0.5.0-f** (coordenador): validação no `tables-ii` (coluna "depois de 0.5.0-a+b+c+d" do achado 033) e nos terceiros; igual ou melhor que o `pdftotext -layout` em todas as tabelas
 - [x] **0.5.0-z** (coordenador): README, CHANGELOG, release
 
-Melhorias adiadas para a 0.5.1 (decisão do usuário: publicar a 0.5.0 como estava), medidas no `tables-ii` (achado 033):
+Melhorias adiadas (decisão do usuário: publicar a 0.5.0 como estava; vão para depois da 1.0, por não mudarem o formato), medidas no `tables-ii` (achado 033):
 - [ ] Typst T9: cabeçalho quebrado (`Popula-⏎ção`) sem mescla fica em layout; deixar as tags substituírem também um bloco de layout que não veio de mescla
 - [ ] LibreOffice com tags T6/T7: palavra da prosa em duas colunas entra no candidato e as tags desistem (faixa de duas colunas, achado 033 §6)
 - [ ] LaTeX e LibreOffice sem tags T2: rótulo de grupo `Matrículas` sobre a coluna do meio, não sobre as três
 - [ ] Legenda abaixo e "(continued)" só com teste unitário; legenda em vários blocos; tags `Caption` não usadas (achado 031)
 
-### 0.6.0: robustez
-- [ ] Fuzzing da extração e das heurísticas
+### 0.6.0: robustez e contrato
+Caminho para a 1.0 (combinado com o usuário em 2026-12-01): a 1.0 congela o **formato** ([decisão 0010](decisoes/0010-contrato-de-saida.md)), não a qualidade das heurísticas; melhorias que não mudam o formato entram depois da 1.0. A 0.6.0 traz só o que a estabilidade exige.
+
+- [ ] Testes de snapshot (Markdown e JSON) em todo o corpus: toda mudança de saída aparece no diff
+- [ ] Fuzzing da extração e das heurísticas (sem pânico nem travamento com PDF não confiável)
 - [ ] PDFs criptografados (com senha vazia, e aviso claro nos outros)
 - [ ] Páginas giradas, CropBox deslocado, texto girado nas margens (questão 16)
-- [ ] Texto Type3 dentro de forms com coordenadas erradas (questão 15)
-- [ ] Mobília: cabeçalho de duas linhas, título corrente sem número, `twoside`, numeração romana → arábica
-- [ ] Colunas: grade de autores (ACM), barra lateral, colunas de larguras diferentes; réguas/marcadores dentro de forms; ordem das tags × geométrica (questão 9h)
-- [ ] Corpus de terceiros maior com comparação automática contra o `pdftotext`; testes de snapshot
-- [ ] `cargo binstall` com PDFium; Scoop, winget, AUR, Docker; npm com pacotes por plataforma
+- [ ] `"schema": 1` no JSON e JSON Schema publicado (decisão 0010)
+
+Microtarefas, 1ª leva (agentes em paralelo):
+- [ ] **0.6.0-a** (`agent/snapshots`, achado 034): snapshots de Markdown e `--json` de todo o corpus em arquivos versionados, com modo de atualização explícito
+- [ ] **0.6.0-b** (`agent/fuzz`, achado 035): fuzzing das etapas puras (layout, tabelas, listas) e da extração com PDFs mutados; corrigir pânicos e laços
+- [ ] **0.6.0-c** (`agent/criptografados`, achado 036): senha vazia (usuário) abre sem `--password`; corpus com RC4/AES-128/AES-256, só senha de dono, permissões; mensagens
+- [ ] **0.6.0-d** (`agent/rotacao`, achado 037): `/Rotate` 90/180/270, CropBox/MediaBox deslocados, texto girado nas margens (carimbo do arXiv), no corpus e na extração
+- [ ] **0.6.0-e** (`agent/schema-json`, achado 038): `schema: 1`, `docs/schema/pdfsift.schema.json`, teste que valida a saída de todo o corpus contra o schema; conferir `--no-images` e os comentários contra a decisão 0010
+
+2ª leva: **0.6.0-z** (coordenador): README, CHANGELOG, release.
+
+### 0.7.0: 1.0 candidata (contrato escrito e benchmarks)
+- [ ] Contrato de saída completo em [uso.md](uso.md) (cada construção de Markdown e cada campo do JSON), revisado contra os snapshots
+- [ ] Corpus de terceiros maior com comparação automática contra o `pdftotext`; benchmarks (qualidade e velocidade) no README
+- [ ] Revisar mensagens de erro/aviso e `--help` como parte do contrato
 
 ### 1.0.0: estável
-- [ ] Congelar o formato de saída ([uso.md](uso.md))
+- [ ] Congelar o formato de saída ([uso.md](uso.md), decisão 0010)
 - [ ] Benchmarks no README
 - [ ] Registro MCP, listas awesome
 - [ ] Experimento com agentes reais (adocao.md, passos 2–3)
+
+### Depois da 1.0 (melhorias compatíveis, sem mudar o formato)
+- [ ] Tabelas: itens adiados da 0.5.0 (seção 0.5.0 acima)
+- [ ] Texto Type3 dentro de forms com coordenadas erradas (questão 15)
+- [ ] Mobília: cabeçalho de duas linhas, título corrente sem número, `twoside`, numeração romana → arábica
+- [ ] Colunas: grade de autores (ACM), barra lateral, colunas de larguras diferentes; réguas/marcadores dentro de forms; ordem das tags × geométrica (questão 9h)
+- [ ] `cargo binstall` com PDFium; Scoop, winget, AUR, Docker; npm com pacotes por plataforma

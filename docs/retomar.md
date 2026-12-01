@@ -5,22 +5,22 @@ Estado atual para retomar uma sessão interrompida. Atualize ao fim de cada roda
 ## Prioridade (definida pelo usuário em 2026-11-29)
 Não precisamos ser perfeitos: **bom o bastante para ser a melhor opção**. Primeiro, ser claramente melhor que `pdftotext` e publicar rápido (alfa 0.1.0); depois, subir versões com melhorias.
 
-## Rodada atual (2026-11-30, em andamento): 0.5.0 tabelas II
+## Rodada atual (2026-12-01, em andamento): 0.6.0 robustez e contrato
 Cinco agentes em worktrees manuais (`.worktrees/<nome>`, branch `agent/<nome>`):
 
 | Branch | Microtarefa | Achado |
 |---|---|---|
-| ~~`agent/tabela-tags`~~ | Feito: merge em main. 0.5.0-a: spans pelas tags `TD`/`/ColSpan`/`/RowSpan`, emissão achatada | 029 |
-| ~~`agent/tabela-fios`~~ | Feito: merge em main. 0.5.0-b: fios vetoriais; colspan geométrico só no cabeçalho | 030 |
-| ~~`agent/legenda-tabela`~~ | Feito: merge em main. 0.5.0-c: legenda ligada à tabela, `caption` no JSON | 031 |
-| ~~`agent/intrusao-direita`~~ | Feito: merge em main. 0.5.0-d: tabela que entra na medianiz pela coluna da direita | 032 |
-| ~~`agent/corpus-tabelas`~~ | Feito: merge em main. 0.5.0-e: documento `tables-ii` no corpus e linha de base | 033 |
+| `agent/snapshots` | 0.6.0-a: snapshots de Markdown e JSON do corpus | 034 |
+| `agent/fuzz` | 0.6.0-b: fuzzing, sem pânico nem laço | 035 |
+| `agent/criptografados` | 0.6.0-c: PDFs criptografados | 036 |
+| `agent/rotacao` | 0.6.0-d: páginas giradas, CropBox, texto girado | 037 |
+| `agent/schema-json` | 0.6.0-e: `schema: 1` e JSON Schema | 038 |
 
-Todas as microtarefas da 1ª leva estão no main. Próximo: 0.5.0-f (validação no `tables-ii`, achado 033 já tem a coluna "depois de a+b+c+d"; restam Typst T9, LibreOffice T6/T7 pela faixa de duas colunas, LaTeX T3/T4/T5/T6/T9 sem tags) e 0.5.0-z (release).
+Caminho combinado: 0.6.0 (robustez e contrato) → 0.7.0 (contrato escrito em uso.md, benchmarks) → 1.0.0 (formato congelado, divulgação). Decisão 0010 fecha as questões de formato 2, 4, 5 e 9l. Os snapshots (a) vão mudar quando c, d e e entrarem: no merge, regravar e revisar o diff.
 
 ## Estado (2026-11-29)
 
-Alfa 0.1.0 publicada em todos os canais ([release-0.1.0.md](release-0.1.0.md)); trusted publishing configurado no npm e no crates.io; `CHANGELOG.md` criado. O roadmap agora é por versão (0.1.1 → 1.0.0), com milestones de mesmo nome no GitHub (sem issues: a fonte da verdade é `docs/roadmap.md`). 0.2.0 (imagens) publicada em 2026-11-30. 0.3.0 (interface para agentes), 0.4.0 (texto rico) e 0.5.0 (tabelas II) publicadas em 2026-11-30. Próxima: ver "Depois da 0.5.0". Documentação para usuários: só README e `llms.txt` (decisão do usuário).
+Alfa 0.1.0 publicada em todos os canais ([release-0.1.0.md](release-0.1.0.md)); trusted publishing configurado no npm e no crates.io; `CHANGELOG.md` criado. O roadmap agora é por versão (0.1.1 → 1.0.0), com milestones de mesmo nome no GitHub (sem issues: a fonte da verdade é `docs/roadmap.md`). 0.2.0 (imagens) publicada em 2026-11-30. 0.3.0 (interface para agentes), 0.4.0 (texto rico) e 0.5.0 (tabelas II) publicadas em 2026-11-30. Próxima: 0.6.0 (rodada atual). Documentação para usuários: só README e `llms.txt` (decisão do usuário).
 
 ## Como retomar
 1. `git worktree list` e `git log --oneline main..agent/<nome>` para ver o que cada branch já tem.

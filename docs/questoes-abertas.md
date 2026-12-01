@@ -4,10 +4,10 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 
 ## Formato de saída
 1. ~~Imagens em modo stdout~~: [decisão 0004](decisoes/0004-imagens-caminhos.md).
-2. **Marcadores de página por padrão?** Custam poucos tokens e ajudam a citar. A proposta é deixá-los ligados.
+2. ~~Marcadores de página por padrão~~: [decisão 0010](decisoes/0010-contrato-de-saida.md) (ligados).
 3. ~~Tabelas com células mescladas~~: [decisão 0006](decisoes/0006-celulas-mescladas.md) (aceita).
-4. **Metadados no topo:** comentário HTML (proposta atual) ou frontmatter YAML? O YAML é mais padrão, mas alguns consumidores o exibem como texto.
-5. **Figuras vetoriais:** renderizar a região como PNG ou só emitir um marcador?
+4. ~~Metadados no topo~~: [decisão 0010](decisoes/0010-contrato-de-saida.md) (comentário HTML).
+5. ~~Figuras vetoriais~~: renderizadas como PNG (0.2.0-h, achado 020; decisão 0010).
 6. ~~Notas de rodapé~~: [decisão 0005](decisoes/0005-notas-de-rodape.md) (aceita; implementada na 0.4.0-c, achado 024).
 
 6b. ~~Texto de figura~~: resolvida na 0.2.0-h (achado 020): a figura vira um PNG e os rótulos saem do texto; sem imagem (`--no-images`), um comentário `<!-- figure text -->`.
@@ -37,7 +37,7 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 
 9k. ~~**Alfa nas imagens**~~ resolvida na 0.2.0-i (achado 016, "Máscara e alfa"): PNG RGBA quando algum pixel é translúcido. Texto original: imagem RGBA com cor preta sob a transparência deve ser exportada com alfa (hoje o `GetBitmap` ignora a SMask)? A moldura de alfa das fotos JPX do USGS é reamostragem ou opacidade real? (Achado 015.)
 
-9l. **`--no-images`:** hoje emite `\[image: alt\]` (escolha da 0.2.0-c). Manter, ou só o alt como texto, ou nada quando não houver alt? (Achado 016.)
+9l. ~~`--no-images`~~: [decisão 0010](decisoes/0010-contrato-de-saida.md) (`\[image: alt\]`, nada sem alt).
 
 9m. **Documentos com mais de um idioma:** ler o `Lang` de spans e elementos de estrutura (hoje só o `/Lang` do catálogo). (Achado 026.)
 
