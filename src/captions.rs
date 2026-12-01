@@ -255,26 +255,41 @@ fn blocks_text(page: &Page, blocks: &[usize]) -> String {
         .join(" ")
 }
 
-/// The block starts with a caption label and a number: `Figura 1:`, `Fig. 1.`,
+/// The block starts with a figure caption label and a number: `Figura 1:`, `Fig. 1.`,
 /// `Figure 2.`, `Figure 3 –`. The number must be followed by punctuation, or the label
 /// must be bold and the text after it not (ACM, USGS), so that a paragraph opening with
 /// "Figure 1 shows…" is not taken for a caption.
 pub fn is_labelled(b: &Block) -> bool {
-    let Some(line) = b.lines.first() else {
-        return false;
-    };
-    let text = line.text().to_lowercase();
-    let Some(rest) = LABELS.iter().find_map(|l| text.strip_prefix(l)) else {
-        return false;
-    };
-    // `figure` must not be the start of a longer word (`figures`, `figurative`).
-    if rest.starts_with(char::is_alphabetic) {
-        return false;
-    }
-    let rest = rest.trim_start();
+    label(b, LABELS) == Label::Strong
+}
+
+/// How sure a caption label is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Label {
+    /// No `Label N` at the start.
+    None,
+    /// `Label N` followed by text, no punctuation: `Table I Class-Wise…` (Word, IEEE
+    /// style without the period), but also "Table 2 shows…" in a paragraph.
+    Weak,
+    /// `Label N` followed by punctuation (`:` `.` `–`…), alone on its line, a bold label
+    /// before regular text, or a continuation mark (`Table 3 (continued)`).
+    Strong,
+}
+
+/// The number after a label: arabic digits with sub-numbers (`2.1`, `3-2`), or a roman
+/// numeral (`TABLE IV` of the IEEE templates). Returns the rest of the text.
+fn number(rest: &str) -> Option<&str> {
     let digits = rest.chars().take_while(char::is_ascii_digit).count();
     if digits == 0 {
-        return false;
+        // Roman numeral (lowercased): must end the word, so `Table in` or `Tabela
+        // mostra` are not numbers.
+        let n: usize = rest
+            .chars()
+            .take_while(|c| matches!(c, 'i' | 'v' | 'x' | 'l' | 'c'))
+            .map(char::len_utf8)
+            .sum();
+        let tail = &rest[n..];
+        return (n > 0 && !tail.starts_with(char::is_alphanumeric)).then_some(tail);
     }
     let mut tail = &rest[digits..];
     // Sub-numbers: `2.1`, `3-2` are part of the number.
@@ -284,13 +299,246 @@ pub fn is_labelled(b: &Block) -> bool {
         tail = t.trim_start_matches(|c: char| c.is_ascii_digit());
     }
     // A sub-figure letter: `1a`, `1(b)` are rare; not accepted (conservative).
-    let punct = tail.is_empty()
-        || tail
-            .trim_start()
-            .starts_with(['.', ':', '–', '—', '-', '|']);
+    (!tail.starts_with(char::is_alphanumeric)).then_some(tail)
+}
+
+/// The block's caption label among `labels` (lowercase).
+pub fn label(b: &Block, labels: &[&str]) -> Label {
+    let Some(line) = b.lines.first() else {
+        return Label::None;
+    };
+    let text = line.text().to_lowercase();
+    // `figure` must not be the start of a longer word (`figures`, `figurative`,
+    // `tableau` read as `table`).
+    let Some(rest) = labels.iter().find_map(|l| {
+        text.strip_prefix(l)
+            .filter(|r| l.ends_with('.') || !r.starts_with(char::is_alphabetic))
+    }) else {
+        return Label::None;
+    };
+    let Some(tail) = number(rest.trim_start()) else {
+        return Label::None;
+    };
+    let t = tail.trim_start();
+    let punct = t.is_empty() || t.starts_with(['.', ':', '–', '—', '-', '|']);
     let bold_label = line.words.first().is_some_and(|w| w.style.bold)
         && line.words.iter().any(|w| !w.style.bold);
-    punct || bold_label && tail.starts_with(char::is_whitespace)
+    if punct || bold_label && tail.starts_with(char::is_whitespace) || is_continued(&text) {
+        Label::Strong
+    } else {
+        Label::Weak
+    }
+}
+
+/// Marks of a table caption repeated on the next page (achado 027 left them unseen).
+const CONTINUED: &[&str] = &[
+    "(continued",
+    "(cont.",
+    "(continuação",
+    "(continuacao",
+    "(continuación",
+    "(suite",
+    "(fortsetzung",
+    "continued from",
+];
+
+/// The line (lowercase) says the table continues an earlier part.
+fn is_continued(lower: &str) -> bool {
+    CONTINUED.iter().any(|c| lower.contains(c))
+}
+
+// ---------------------------------------------------------------- tables (achado 031)
+
+/// Table caption labels, lowercase (decision 0009): English, Portuguese, French,
+/// German. `tab.` is the abbreviation some journals use.
+pub const TABLE_LABELS: &[&str] = &["tableau", "tabelle", "tabela", "table", "tab."];
+
+/// Largest gap between an unlabelled (or weakly labelled) caption and its table, em.
+/// Corpus (achado 031): Chrome 1.08 (centred), LibreOffice 0.54 (italic), Word
+/// `Table I` 0.41–0.56 (centred). Unlabelled text above a table that is not a caption
+/// sits 0.40–1.44 em above it, so the gap alone decides nothing: a style signal is
+/// also required.
+pub const TABLE_MAX_GAP_UNLABELLED: f32 = 1.5;
+/// A centred caption: its centre within this many em of the table's or the region's
+/// centre (corpus: 0.00–0.11 em off the table's; Chrome's left-aligned tables have the
+/// caption centred on the page, 0.0 em off the region's centre).
+pub const CENTRE_TOL: f32 = 0.5;
+/// A centred caption is narrower than its region: it starts at least this far right of
+/// the region's left edge and ends this far left of its right edge. A justified
+/// paragraph over a centred table is also "centred" (LaTeX hard-tables: 0.08 em), but
+/// it spans the region.
+pub const NARROW_MARGIN: f32 = 1.0;
+
+/// The caption of a table: block indices in reading order.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TableCaption {
+    pub blocks: Vec<usize>,
+    /// The caption was below the table (it is moved above it in the output).
+    pub below: bool,
+    /// A repeated caption marking a continuation (`Table 3 (continued)`).
+    pub continued: bool,
+}
+
+/// The caption of each table of a page (`tables`: each table's block indices). A
+/// caption above is looked for first for every table, so the caption between two
+/// tables goes to the one under it (Word 2509.09931: `Table II` is 0.56 em above its
+/// table and 2.73 em under Table I). Below, only a strongly labelled block is taken.
+/// `eligible` says which blocks may be captions (paragraphs not in a table).
+pub fn find_tables(
+    page: &Page,
+    tables: &[&[usize]],
+    eligible: &dyn Fn(usize) -> bool,
+) -> Vec<Option<TableCaption>> {
+    let mut taken = vec![false; page.blocks.len()];
+    for t in tables {
+        for &bi in t.iter() {
+            if let Some(x) = taken.get_mut(bi) {
+                *x = true;
+            }
+        }
+    }
+    let rects: Vec<Option<Rect>> = tables.iter().map(|t| union(page, t)).collect();
+    let mut out: Vec<Option<TableCaption>> = vec![None; tables.len()];
+    for below_pass in [false, true] {
+        for (k, rect) in rects.iter().enumerate() {
+            let Some(rect) = rect else { continue };
+            if out[k].is_some() {
+                continue;
+            }
+            let ok = |bi: usize| eligible(bi) && !taken.get(bi).copied().unwrap_or(true);
+            let found = if below_pass {
+                table_below(page, rect, &ok)
+            } else {
+                table_above(page, rect, &ok)
+            };
+            if let Some(c) = &found {
+                for &bi in &c.blocks {
+                    if let Some(t) = taken.get_mut(bi) {
+                        *t = true;
+                    }
+                }
+            }
+            out[k] = found;
+        }
+    }
+    out
+}
+
+/// The caption block's label as a table caption; a figure label never captions a
+/// table.
+fn table_label(b: &Block) -> Option<Label> {
+    (label(b, LABELS) == Label::None).then(|| label(b, TABLE_LABELS))
+}
+
+fn caption_of(page: &Page, start: usize, below: bool, ok: &dyn Fn(usize) -> bool) -> TableCaption {
+    let blocks = extend(page, start, ok);
+    let continued = page
+        .blocks
+        .get(start)
+        .and_then(|b| b.lines.first())
+        .is_some_and(|l| is_continued(&l.text().to_lowercase()));
+    TableCaption {
+        blocks,
+        below,
+        continued,
+    }
+}
+
+/// The block right above the table (nearest bottom edge; leftmost on that row), if it
+/// is its caption.
+fn table_above(page: &Page, t: &Rect, ok: &dyn Fn(usize) -> bool) -> Option<TableCaption> {
+    let over = |b: &Block| {
+        !is_figure_text(b)
+            && b.bbox.h_overlap(t) > 0.0
+            && b.bbox.bottom <= t.top + OVERLAP_TOL * b.size
+    };
+    let nearest = page
+        .blocks
+        .iter()
+        .filter(|b| over(b))
+        .map(|b| b.bbox.bottom)
+        .max_by(f32::total_cmp)?;
+    let (start, b) = page
+        .blocks
+        .iter()
+        .enumerate()
+        .filter(|(_, b)| over(b) && b.bbox.bottom >= nearest - BASELINE_TOL * b.size)
+        .min_by(|a, b| a.1.bbox.left.total_cmp(&b.1.bbox.left))?;
+    if !ok(start) {
+        return None;
+    }
+    let gap = (t.top - b.bbox.bottom) / b.size.max(f32::EPSILON);
+    let accepted = match table_label(b)? {
+        Label::Strong => gap <= MAX_GAP_LABELLED,
+        Label::Weak | Label::None => gap <= TABLE_MAX_GAP_UNLABELLED && styled_apart(page, b, t),
+    };
+    accepted.then(|| caption_of(page, start, false, ok))
+}
+
+/// A strongly labelled caption right under the table (none in the corpus: every table
+/// caption measured is above; IEEE and ACM put them above too).
+fn table_below(page: &Page, t: &Rect, ok: &dyn Fn(usize) -> bool) -> Option<TableCaption> {
+    let under = |b: &Block| {
+        !is_figure_text(b)
+            && b.bbox.h_overlap(t) > 0.0
+            && b.bbox.top >= t.bottom - OVERLAP_TOL * b.size
+    };
+    let nearest = page
+        .blocks
+        .iter()
+        .filter(|b| under(b))
+        .map(|b| b.bbox.top)
+        .min_by(f32::total_cmp)?;
+    let (start, b) = page
+        .blocks
+        .iter()
+        .enumerate()
+        .filter(|(_, b)| under(b) && b.bbox.top <= nearest + BASELINE_TOL * b.size)
+        .min_by(|a, b| a.1.bbox.left.total_cmp(&b.1.bbox.left))?;
+    let gap = (b.bbox.top - t.bottom) / b.size.max(f32::EPSILON);
+    (ok(start) && table_label(b)? == Label::Strong && gap <= MAX_GAP_LABELLED)
+        .then(|| caption_of(page, start, true, ok))
+}
+
+/// An unlabelled caption looks unlike the text around it: italic (LibreOffice), or
+/// short, centred over the table or the region and not spanning the region (Chrome,
+/// Word). At most [`MAX_UNLABELLED_LINES`] lines, and not an introduction ending in a
+/// colon ("E dentro das células de uma tabela:", rich-text, 0.40 em above its table).
+fn styled_apart(page: &Page, b: &Block, t: &Rect) -> bool {
+    if b.lines.len() > MAX_UNLABELLED_LINES {
+        return false;
+    }
+    let ends_colon = b
+        .lines
+        .last()
+        .and_then(|l| l.words.last())
+        .is_some_and(|w| w.text.ends_with(':'));
+    if ends_colon {
+        return false;
+    }
+    if b.style.italic {
+        return true;
+    }
+    let s = b.size;
+    let region = page.regions.get(b.region).map(|r| r.rect);
+    // Every line centred on one axis: the table's or the region's.
+    let on = |axis: f32| {
+        b.lines
+            .iter()
+            .all(|l| ((l.bbox.left + l.bbox.right) / 2.0 - axis).abs() <= CENTRE_TOL * s)
+    };
+    let centred =
+        on((t.left + t.right) / 2.0) || region.is_some_and(|r| on((r.left + r.right) / 2.0));
+    // Not a line spanning the region: margins on both sides, or centred lines of
+    // different lengths (Chrome hard-tables T3: two lines, the first 0.93 em from the
+    // region's left edge).
+    let narrow = region.is_none_or(|r| {
+        b.bbox.left >= r.left + NARROW_MARGIN * s && b.bbox.right <= r.right - NARROW_MARGIN * s
+    });
+    let lefts = b.lines.iter().map(|l| l.bbox.left);
+    let ragged =
+        lefts.clone().fold(f32::MIN, f32::max) - lefts.fold(f32::MAX, f32::min) > NARROW_MARGIN * s;
+    centred && (narrow || ragged)
 }
 
 /// Lowercase alphanumeric words.
