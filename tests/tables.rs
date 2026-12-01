@@ -466,3 +466,44 @@ fn json_header_is_joined() {
     assert!(json.contains("\"With Reverb / SIG ↑\""), "{json}");
     assert_eq!(json.matches("\"With Reverb\"").count(), 0, "{json}");
 }
+
+/// The `esperado` tables of tables-ii's `source.md` (achado 033), in order.
+fn expected_tables_ii() -> Vec<Table> {
+    let src = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/generated/tables-ii/source.md"),
+    )
+    .expect("source.md");
+    src.split("<!-- esperado:")
+        .skip(1)
+        .filter_map(|b| b.split("-->").next())
+        .filter_map(|b| pipe_tables(b).into_iter().next())
+        .collect()
+}
+
+/// With tags, tables-ii's merged cells (body rowspans and colspans, two-level headers)
+/// come out as the flattened tables of the source (ADR 0006, achado 029), exactly. The
+/// tables each producer still misses are listed in achado 029: Typst T9 (a wrapped
+/// header, layout) and LibreOffice tagged T6 and T7 (the two-column band, achado 033).
+#[test]
+fn tagged_tables_ii_come_out_flattened() {
+    let want = expected_tables_ii();
+    assert_eq!(want.len(), 9);
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/generated/tables-ii/out");
+    for (producer, tables) in [
+        ("chrome", &[1, 2, 3, 4, 5, 6, 7, 8, 9][..]),
+        ("pandoc-typst", &[1, 2, 3, 4, 5, 6, 7, 8][..]),
+        ("libreoffice-tagged", &[1, 2, 3, 4, 5, 8, 9][..]),
+    ] {
+        let Some(md) = convert(&dir.join(format!("{producer}.pdf"))) else {
+            return;
+        };
+        let got = pipe_tables(&md);
+        for &t in tables {
+            assert!(
+                got.contains(&want[t - 1]),
+                "{producer}: T{t} not flattened as expected: {:?}\n{md}",
+                want[t - 1][0]
+            );
+        }
+    }
+}

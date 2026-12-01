@@ -5,8 +5,8 @@
 //! when every word of it belongs to a cell of one `Table` element and the tag grid agrees
 //! with the geometry:
 //!
-//! - the geometry made a grid: the tags must give the same number of rows and columns
-//!   (they then only confirm it, and fix the cell boundaries);
+//! - the geometry made a grid: the tags must give the same number of columns (rows are
+//!   what tags know exactly and geometry guesses: a wrapped header line is a row to it);
 //! - the geometry fell back to a layout block: the tags must hold a merged cell
 //!   (`/ColSpan` or `/RowSpan` > 1), the reason geometry gives up (achado 006, finding 4).
 //!
@@ -154,7 +154,11 @@ pub(super) fn rebuild(
         .flat_map(|(r, row)| row.iter().map(move |f| (r, f)))
         .any(|(r, f)| spans(f, r) != (1, 1));
     let consistent = match geo {
-        Body::Grid { align, rows: g, .. } => align.len() == ncols && g.len() == nrows,
+        // Same columns. Rows may differ: geometry counts the physical lines of a wrapped
+        // or two-level header as rows of their own (tables-ii: Chrome T1 8 rows against
+        // 7 `TR`, LibreOffice tagged T9 7 against 6), and puts two cells of a rowspan
+        // in one (LibreOffice tagged T3: 6 against 7), achado 029.
+        Body::Grid { align, .. } => align.len() == ncols,
         Body::Layout { .. } => merged,
     };
     if !consistent || !reads_in_order(&rows, &placed.cols) {
