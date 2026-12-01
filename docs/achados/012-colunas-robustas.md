@@ -54,7 +54,7 @@ Medido no 2509.23299 p. 4 (`blocks --words`, `dump --paths`): só a linha de cab
 ## Falhas conhecidas e limites
 
 - **Grade de autores (ACM p. 1):** a medianiz começa logo abaixo do título e engole a grade 2 × 2; sai Singh, Guan, Taneja, Ghosh. Corrigir exigiria reconhecer a grade (blocos curtos centrados, sem prosa) antes da medianiz. Não tentado.
-- **Intrusão só pela esquerda:** uma tabela larga cujas células entram na medianiz pela coluna da direita não é detectada pela intrusão (só pelas réguas, se houver). Tabelas sem réguas e com linhas de dados terminando na borda (como a Tabela 1 sem booktabs) continuariam cortadas.
+- **Intrusão só pela esquerda** (resolvida pela direita no [achado 032](032-intrusao-pela-direita.md)): uma tabela larga cujas células entram na medianiz pela coluna da direita não é detectada pela intrusão (só pelas réguas, se houver). Tabelas sem réguas e com linhas de dados terminando na borda (como a Tabela 1 sem booktabs) continuariam cortadas.
 - **Réguas:** só caminhos de topo (não os de dentro de forms); qualquer caminho fino ≥ 20 pt que cruze a medianiz corta, inclusive sublinhados longos (não observado).
 - **Figuras:** só forms de topo < 50 % da página; figuras desenhadas direto no conteúdo da página (sem form) ainda podem abrir faixas internas. Imagens não são usadas.
 - **Recuo de lista:** só à direita da medianiz (escrita da esquerda para a direita).

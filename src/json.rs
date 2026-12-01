@@ -66,6 +66,10 @@ pub enum Node {
     /// A table with a certain grid (achado 013): header = first logical row.
     Table {
         page: usize,
+        /// The table's caption (achado 031), absent when none was found. It is not
+        /// repeated as a paragraph.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        caption: Option<String>,
         header: Vec<String>,
         rows: Vec<Vec<String>>,
         /// One of `left`, `right`, `center` per column.
@@ -75,6 +79,8 @@ pub enum Node {
     /// fenced block.
     TableLayout {
         page: usize,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        caption: Option<String>,
         text: String,
     },
     Image {
@@ -325,13 +331,22 @@ fn resolve_calls(node: &mut Node) {
         Node::Heading { text, .. }
         | Node::Paragraph { text, .. }
         | Node::Code { text, .. }
-        | Node::TableLayout { text, .. }
         | Node::Footnote { text, .. } => r(text),
+        Node::TableLayout { text, caption, .. } => {
+            r(text);
+            caption.iter_mut().for_each(r);
+        }
         Node::List { items, .. } => items.iter_mut().for_each(|e| r(&mut e.text)),
         Node::Quote { paragraphs, .. } => paragraphs.iter_mut().for_each(|p| r(&mut p.text)),
-        Node::Table { header, rows, .. } => header
+        Node::Table {
+            header,
+            rows,
+            caption,
+            ..
+        } => header
             .iter_mut()
             .chain(rows.iter_mut().flatten())
+            .chain(caption.iter_mut())
             .for_each(r),
         Node::FigureText { texts, .. } => texts.iter_mut().for_each(r),
         Node::Image { alt, title, .. } => {
@@ -351,6 +366,7 @@ fn resolve_calls(node: &mut Node) {
 /// pages (achado 027).
 fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> Node {
     let page = t.page();
+    let caption = (!t.caption.is_empty()).then(|| markdown::join_lines(&t.caption, ev));
     match &t.body {
         Body::Grid {
             align,
@@ -377,6 +393,7 @@ fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> No
             };
             Node::Table {
                 page: page.number,
+                caption,
                 header,
                 rows,
                 align: align
@@ -391,6 +408,7 @@ fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> No
         }
         Body::Layout { rows } => Node::TableLayout {
             page: page.number,
+            caption,
             text: markdown::layout_text(rows),
         },
     }
