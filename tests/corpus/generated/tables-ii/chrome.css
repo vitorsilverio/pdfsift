@@ -3,6 +3,8 @@ p { text-align: justify; }
 /* pandoc's default CSS makes tables display: block with overflow-x: auto, which clips
    wide tables (achado 006). */
 table { display: table; counter-increment: tabela; }
+/* Without a reset on a common ancestor, each div would start its own counter. */
+body { counter-reset: tabela; }
 /* fios: full grid. */
 .fios table, .fios th, .fios td { border: 1px solid #000; border-collapse: collapse; }
 /* sem-fios: no rules at all (pandoc's CSS draws them on thead, tbody and th). */
