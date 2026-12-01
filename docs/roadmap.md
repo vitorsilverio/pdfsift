@@ -98,7 +98,7 @@ Microtarefas, 1ª leva (agentes em paralelo):
 
 2ª leva: **0.3.0-f** `--help` para LLMs, Agent Skill, trecho para AGENTS.md, experimento com agentes; **0.3.0-z** README, CHANGELOG, release.
 
-### 0.4.0: texto rico (publicada em 2026-12-01)
+### 0.4.0: texto rico (publicada em 2026-11-30)
 - [x] Defeitos expostos pela avaliação (achado 021; resolvidos no achado 026, avaliação 95% → 97%; resta a tabela de layout cortada pela página no LaTeX): URL quebrada na linha com espaço (`usgs. gov`), item de lista que engole o parágrafo seguinte (arXiv 2509.09931), tabela de layout cortada por quebra de página, hífen não desfeito (`classifi-cation`, `submis-sions`)
 - [x] Nota de rodapé do Chrome sai como lista ordenada (`1. Notas…↩︎`)
 - [x] Ênfase inline (negrito, itálico) só no trecho; negrito por sufixos (`Medi`, `TB`, `TBO`) e peso relativo (achado 010)
@@ -122,7 +122,7 @@ Microtarefas, 2ª leva:
 
 Adiados para depois da 0.4.0: campo `links` no JSON; experimento com agentes reais (adocao.md, vai para a fase de adoção da 1.0).
 
-### 0.5.0: tabelas II
+### 0.5.0: tabelas II (publicada em 2026-11-30)
 - [x] Células mescladas conforme a [decisão 0006](decisoes/0006-celulas-mescladas.md), com spans das tags (`/ColSpan`, `/RowSpan`, `/Scope`) por caractere
 - [x] Tabela que continua na página seguinte (cabeçalho repetido) — feito na 0.4.0-f (achado 027)
 - [x] Legenda ligada à tabela (0.5.0-c, achado 031)
@@ -139,8 +139,14 @@ Microtarefas, 1ª leva (agentes em paralelo):
 - [x] **0.5.0-e** (`agent/corpus-tabelas`, achado 033): documento `tables-ii` no corpus: cabeçalho em 2 níveis, rowspan/colspan no corpo, legendas acima/abaixo com e sem número, tabela larga em página de 2 colunas, com produtores com tags
 
 Microtarefas, 2ª leva:
-- [ ] **0.5.0-f** (coordenador): validar a/b/c/d no `tables-ii` e nos terceiros; comparação com `pdftotext`
-- [ ] **0.5.0-z** (coordenador): README, CHANGELOG, release
+- [x] **0.5.0-f** (coordenador): validação no `tables-ii` (coluna "depois de 0.5.0-a+b+c+d" do achado 033) e nos terceiros; igual ou melhor que o `pdftotext -layout` em todas as tabelas
+- [x] **0.5.0-z** (coordenador): README, CHANGELOG, release
+
+Melhorias adiadas para a 0.5.1 (decisão do usuário: publicar a 0.5.0 como estava), medidas no `tables-ii` (achado 033):
+- [ ] Typst T9: cabeçalho quebrado (`Popula-⏎ção`) sem mescla fica em layout; deixar as tags substituírem também um bloco de layout que não veio de mescla
+- [ ] LibreOffice com tags T6/T7: palavra da prosa em duas colunas entra no candidato e as tags desistem (faixa de duas colunas, achado 033 §6)
+- [ ] LaTeX e LibreOffice sem tags T2: rótulo de grupo `Matrículas` sobre a coluna do meio, não sobre as três
+- [ ] Legenda abaixo e "(continued)" só com teste unitário; legenda em vários blocos; tags `Caption` não usadas (achado 031)
 
 ### 0.6.0: robustez
 - [ ] Fuzzing da extração e das heurísticas

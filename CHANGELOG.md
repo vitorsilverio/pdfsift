@@ -4,7 +4,20 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-01
+## [0.5.0] - 2026-11-30
+
+### Added
+- Merged cells: tagged tables (`TR`/`TD` with `/ColSpan`, `/RowSpan`) are rebuilt from the tag tree and come out as a flattened GFM table, the merged value repeated in every cell it covers (ADR 0006).
+- Multi-level headers are joined top to bottom with ` / ` (`With Reverb / SIG ↑`); without tags, a group label centred over its columns (or underlined by a `\cmidrule`) is detected from the geometry.
+- Table captions (`Table 1:`, `TABLE II`, `Tabela 2 –`, or an unnumbered italic/centred line) come out as a paragraph right before their table, also when printed below it; JSON tables carry `caption`.
+- Vector rules split per grid column (Chrome, Word) confirm table columns.
+
+### Fixed
+- A wide table that enters the column gutter from the right column gets its own full-width band instead of being split between the columns.
+- A paragraph interrupted by a captioned table is joined again.
+- Number-only header cells no longer get stray bold.
+
+## [0.4.0] - 2026-11-30
 
 ### Added
 - Inline emphasis (`**bold**`, `*italic*`, `***both***`) and inline code on the exact span; bold and italic also from font-name codes (`Medi`, `TB`, `It`, `Obl`…). Emphasis covering a whole heading, paragraph or quote is dropped.
