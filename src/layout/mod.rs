@@ -337,4 +337,8 @@ pub struct Page {
     pub furniture: Vec<furniture::Furniture>,
     /// The page's chars in extraction order; [`Word::chars`] indexes this.
     pub chars: Vec<Char>,
+    /// Thin horizontal vector lines ([`extract::page_rules`]): column detection cuts
+    /// gutters with them (achado 012) and table detection reads them as confirmation
+    /// of column boundaries and header spans (achado 030).
+    pub rules: Vec<Rect>,
 }

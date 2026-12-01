@@ -436,12 +436,12 @@ pub fn gutters(rows: &[Row], rules: &[Rect], body: f32) -> Vec<Gutter> {
         .collect();
     let mut out = Vec::new();
     for c in &cands {
-        let Some((lbound, _)) = columns_of(c, &all, rows, body) else {
+        let Some((lbound, rbound)) = columns_of(c, &all, rows, body) else {
             continue;
         };
         // Rows that intrude into the gutter (a `table*` whose cells pass the column
         // edge) cut it; each remaining piece must stand as a gutter on its own.
-        let pieces = cut_intrusions(c, rows, lbound, rules, body);
+        let pieces = cut_intrusions(c, rows, (lbound, rbound), rules, body);
         let whole = pieces.len() == 1 && pieces[0] == *c;
         for p in pieces {
             let p = if whole {
@@ -522,6 +522,9 @@ pub const EDGE_TOL: f32 = 0.05;
 /// A row intrudes into a gutter when its text passes the column's justified edge by
 /// more than this many em. arXiv 2509.23299 p. 4: the `table*` cells pass the edge of
 /// column 1 by 0.58 em (298.2 -> 304.0), where justified rows end within 0.01 em.
+/// The same tolerance applies before the right column's margin ([`right_margin`]):
+/// right-intrusion p. 2 cells start 0.76 em before it, and no corpus row starts before
+/// it at all (achado 032).
 /// Small enough to keep microtype's margin kerning (hanging punctuation, about 0.1–0.2
 /// em) inside the column.
 pub const INTRUSION: f32 = 0.3;
@@ -554,29 +557,65 @@ fn justified_edge(mut xs: Vec<f32>, body: f32) -> Option<f32> {
 /// edge, so only the rules (and the header row's intrusion) show the table.
 pub const RULE_REACH: f32 = 2.0;
 
+/// The left margin of a right column, from the extents of its rows: the leftmost start
+/// among the rows that end at the column's justified right edge ([`justified_edge`]).
+/// Those rows are justified prose, and prose never starts before its column's margin;
+/// hanging labels, list markers and headings start exactly at it, and the lines they
+/// open reach the edge as well. Measured (achado 032): on every two-column page of the
+/// generated corpus and of the four real PDFs, no row of a right column starts before
+/// this margin, not even by 0.05 em, while the most populated start cluster sat
+/// 1.0–2.7 em inside it on reference and list pages. None for a ragged column.
+fn right_margin(rights: &[Option<(f32, f32)>], body: f32) -> Option<f32> {
+    let edge = justified_edge(rights.iter().flatten().map(|e| e.1).collect(), body)?;
+    // Same window as `justified_edge`: the cluster spans at most 2 tol, ending at edge.
+    let tol = 2.0 * EDGE_TOL * body;
+    rights
+        .iter()
+        .flatten()
+        .filter(|e| (e.1 - edge).abs() <= tol)
+        .map(|e| e.0)
+        .min_by(|a, b| cmp(*a, *b))
+}
+
 /// Splits candidate `c` at the rows whose text crosses the justified right edge of its
 /// left column (bounded by `lbound`) by more than [`INTRUSION`]. Prose never passes its
 /// own justified edge; a full-width table whose inner column gap happens to sit on the
 /// page gutter does (arXiv `table*`, achado 010, finding 1). A ragged column (no
 /// justified edge) cuts nothing.
 ///
-/// The right column's left edge is not used: hanging reference labels (`[12]`, ACM
-/// p. 5–6), list markers and outdented headings legitimately start before the edge of
-/// most rows, and cutting there removed the columns of whole reference pages.
+/// Rows of the right column (bounded by `rbound`) that start more than [`INTRUSION`]
+/// before its margin cut it too ([`right_margin`]). The margin is not the most
+/// populated cluster of line starts: in a reference list with hanging labels (`[12]`,
+/// ACM p. 5–6, ICASSP references) that cluster is the hanging indent, and the labels,
+/// list markers and headings that start at the real margin crossed it (the first,
+/// symmetric version of this rule removed the columns of whole reference pages,
+/// achado 012).
 ///
 /// It is also split (without losing rows) between two rows separated by a horizontal
 /// `rules` line that crosses it ([`RULE_REACH`]).
-fn cut_intrusions(c: &Stripe, rows: &[Row], lbound: f32, rules: &[Rect], body: f32) -> Vec<Stripe> {
+fn cut_intrusions(
+    c: &Stripe,
+    rows: &[Row],
+    (lbound, rbound): (f32, f32),
+    rules: &[Rect],
+    body: f32,
+) -> Vec<Stripe> {
     let span = &rows[c.first..=c.last];
     // Figure rows carry the figure's extent, not a text edge (Word 2509.09931 p. 2: a
     // diagram filling most of column 1 made its own right side the "edge").
-    let lefts: Vec<Option<(f32, f32)>> = span
-        .iter()
-        .map(|r| (!r.figure).then(|| r.extent_in(lbound, c.lo)).flatten())
-        .collect();
+    let side = |lo: f32, hi: f32| -> Vec<Option<(f32, f32)>> {
+        span.iter()
+            .map(|r| (!r.figure).then(|| r.extent_in(lo, hi)).flatten())
+            .collect()
+    };
+    let lefts = side(lbound, c.lo);
+    let rights = side(c.hi, rbound);
     let edge = justified_edge(lefts.iter().flatten().map(|e| e.1).collect(), body);
-    let intrudes =
-        |k: usize| edge.is_some_and(|e| lefts[k].is_some_and(|x| x.1 > e + INTRUSION * body));
+    let margin = right_margin(&rights, body);
+    let intrudes = |k: usize| {
+        edge.is_some_and(|e| lefts[k].is_some_and(|x| x.1 > e + INTRUSION * body))
+            || margin.is_some_and(|m| rights[k].is_some_and(|x| x.0 < m - INTRUSION * body))
+    };
     let reach = RULE_REACH * body;
     let crossing: Vec<f32> = rules
         .iter()
@@ -1169,6 +1208,53 @@ mod tests {
         // A justified two-column page is not cut.
         let plain = two_columns(42.0, 160.0, 14.0, 100.0, 40);
         assert_eq!(bands(&split(plain, &[])), [(0, 0, 2), (0, 1, 2)]);
+    }
+
+    /// A `table*` above two justified columns `[42, 202]` and `[222, 382]` (gutter 2
+    /// em): its left cells end well before the left edge, and its right cells start at
+    /// `right_start`, inside the gutter when < 222 (achado 032, right-intrusion p. 2:
+    /// 0.76 em).
+    fn table_star_right(right_start: f32) -> Vec<Word> {
+        let mut ws = Vec::new();
+        for r in 0..7 {
+            let base = 100.0 + r as f32 * 12.0;
+            ws.push(word("Método", 42.0, 120.0, base));
+            ws.push(word("0,712", right_start, right_start + 22.0, base));
+            ws.push(word("0,654", 280.0, 302.0, base));
+        }
+        ws.extend(two_columns(42.0, 160.0, 20.0, 200.0, 30));
+        ws
+    }
+
+    #[test]
+    fn text_starting_before_the_right_margin_cuts_the_gutter() {
+        // Cells 0.8 em inside the gutter: the stripe survives (1.2 em left) but every
+        // table row cuts it, so the table goes to a full-width band.
+        let parts = split(table_star_right(214.0), &[]);
+        assert_eq!(bands(&parts), [(0, 0, 1), (1, 0, 2), (1, 1, 2)]);
+        assert_eq!(parts[0].1.len(), 7 * 3);
+        // Cells starting at the margin are in the column: nothing to cut (the table is
+        // split, as before; only rules or the left rule can show it).
+        let parts = split(table_star_right(222.0), &[]);
+        assert_eq!(bands(&parts), [(0, 0, 2), (0, 1, 2)]);
+    }
+
+    #[test]
+    fn hanging_labels_at_the_right_margin_do_not_cut_the_gutter() {
+        // A reference list in the right column: labels at the margin (222), the rest
+        // of every entry at the hanging indent (240), which is the most populated
+        // start. Every line ends at the justified edge, so the margin is 222 and the
+        // labels cross nothing (ACM p. 5–6, achado 012).
+        let mut ws = Vec::new();
+        for r in 0..36 {
+            let base = 100.0 + r as f32 * 12.0;
+            ws.extend(justified(42.0, 202.0, base, 5, r));
+            if r % 3 == 0 {
+                ws.push(word(&format!("[{r}]"), 222.0, 236.0, base));
+            }
+            ws.extend(justified(240.0, 382.0, base, 4, r + 100));
+        }
+        assert_eq!(bands(&split(ws, &[])), [(0, 0, 2), (0, 1, 2)]);
     }
 
     #[test]

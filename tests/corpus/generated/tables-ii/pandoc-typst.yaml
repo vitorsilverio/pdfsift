@@ -1,0 +1,5 @@
+# A4 (gen-corpus.sh default). tabelas.lua applies the div classes: full grid, no rules,
+# caption below (scoped set/show rules in #block), `set page(columns: 2)` and
+# `place(scope: "parent", float: true)` for the wide tables.
+filters:
+  - tabelas.lua

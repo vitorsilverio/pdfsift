@@ -29,7 +29,7 @@
 //!    **layout** (pre-formatted text by x position, like `pdftotext -layout`).
 
 use crate::layout::group::{BASELINE_TOL, LINE_SPLIT_GAP};
-use crate::layout::{Block, Page, Word};
+use crate::layout::{Block, Page, Rect, Word};
 
 mod tagged;
 
@@ -116,13 +116,15 @@ pub type Cell = Vec<Vec<Word>>;
 /// What a detected table becomes.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Body {
-    /// A grid: one alignment per column; rows of cells. The first `head` rows (at least
-    /// one) are the header: a multi-level header (ADR 0006) is emitted as one row, the
-    /// levels of each column joined top to bottom by [`header_text`].
+    /// A grid: one alignment per column; rows of cells. The first `header` rows (at
+    /// least one) are the header: a multi-level header (ADR 0006) is emitted as one
+    /// row, the levels of each column joined top to bottom by [`header_text`].
     Grid {
         align: Vec<Align>,
         rows: Vec<Vec<Cell>>,
-        head: usize,
+        /// Leading rows that form the header: 1, more under column-group labels
+        /// ([`spanned_header`]) or a tagged multi-level header (achado 029).
+        header: usize,
     },
     /// The grid is uncertain: the physical rows, each a run of words left to right.
     Layout { rows: Vec<Vec<Word>> },
@@ -192,14 +194,17 @@ pub fn flatten<T: Clone + Default>(
 }
 
 /// The header cell of one column from its levels, top to bottom (ADR 0006): the
-/// non-empty ones joined with ` / ` (`1º semestre / 2023`).
+/// non-empty ones joined with ` / ` (`1º semestre / 2023`). A label right under the same
+/// label counts once (a header cell repeated down by a source that did not go through
+/// [`flatten`]; achado 030).
 pub fn header_text<S: AsRef<str>>(levels: &[S]) -> String {
-    levels
-        .iter()
-        .map(|s| s.as_ref().trim())
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join(" / ")
+    let mut parts: Vec<&str> = Vec::new();
+    for t in levels.iter().map(|s| s.as_ref().trim()) {
+        if !t.is_empty() && parts.last() != Some(&t) {
+            parts.push(t);
+        }
+    }
+    parts.join(" / ")
 }
 
 /// Finds the tables of a page. `eligible(i)` tells whether block `i` may be part of a
@@ -231,7 +236,7 @@ pub fn detect_with(
                 .iter()
                 .flat_map(|&b| page.blocks[b].lines.iter().map(move |l| (b, l)))
                 .collect();
-            if let Some(body) = analyze(&lines) {
+            if let Some(body) = analyze(&lines, &page.rules) {
                 // The structure tree, when it agrees with the geometry, gives the grid
                 // with its merged cells (decision 0009, achado 029).
                 let joinable = |i: usize| page.blocks[i].region == r && (eligible(i) || inside(i));
@@ -741,41 +746,49 @@ fn has_inner_gap(cell: &Cell) -> bool {
     })
 }
 
-fn analyze(lines: &[(usize, &crate::layout::Line)]) -> Option<Body> {
-    let rows = phys_rows(lines);
-    if rows.iter().filter(|r| !r.splits.is_empty()).count() < MIN_MULTI_ROWS {
-        return None;
+/// The grid of some physical rows, after validation: the surviving gutters, the cells
+/// and whether a boundary was rejected.
+struct Solved {
+    gaps: Vec<(f32, f32)>,
+    grid: Vec<Vec<Cell>>,
+    rejected: bool,
+}
+
+impl Solved {
+    /// A grid can be emitted: no rejected boundary, ≥ 2 columns, ≥ 3 logical rows and no
+    /// cell hiding a cell gap.
+    fn certain(&self) -> bool {
+        !self.rejected
+            && !self.gaps.is_empty()
+            && self.grid.len() >= MIN_MULTI_ROWS
+            && !self.grid.iter().flatten().any(has_inner_gap)
     }
-    let size = dominant_size(&rows);
-    if size <= 0.0 {
-        return None;
+
+    /// Column alignments of a certain grid (its first row is the header).
+    fn align(&self, tol: f32) -> Vec<Align> {
+        column_aligns(&self.grid, self.gaps.len() + 1, 1, tol)
     }
-    let tol = (ALIGN_EM * size).max(ALIGN_MIN_PT);
-    let mut gaps = gutters(&rows, MIN_GUTTER * size);
-    // Grouping split the rows of a table at its cell gaps, so the splits fall in the
-    // empty stripes. Prose with fragments split off justified lines has its splits
-    // anywhere (arXiv 2509.23299 references: `“Tf-gridnet:` 1.4 em after `Watanabe,`,
-    // while the only stripe is the hanging indent of the labels).
-    let in_gutter = |s: &(f32, f32)| gaps.iter().any(|g| s.0 < g.1 && g.0 < s.1);
-    if rows
-        .iter()
-        .filter(|r| r.splits.iter().any(in_gutter))
-        .count()
-        < MIN_MULTI_ROWS
-    {
-        return None;
-    }
-    let mut rejected = false;
+}
+
+/// Columns, logical rows and boundary validation (variant C of achado 006, plus the
+/// partitioned rules of [`RuleRows`]) over `rows`, starting from the empty stripes.
+fn solve(rows: &[Phys], size: f32, tol: f32, rules: &RuleRows) -> Solved {
+    let mut gaps = gutters(rows, MIN_GUTTER * size);
+    // A stripe that every partitioned rule crosses is not a column boundary (achado
+    // 030: Chrome and Word break their rules at every column boundary).
+    let before = gaps.len();
+    gaps.retain(|g| !rules.denies(*g, size));
+    let mut rejected = gaps.len() != before;
     let grid = loop {
         let bounds: Vec<f32> = gaps.iter().map(|(l, r)| (l + r) / 2.0).collect();
-        let cols = split_cols(&rows, &bounds);
-        let logical = logical_rows(&rows, &cols, size);
+        let cols = split_cols(rows, &bounds);
+        let logical = logical_rows(rows, &cols, size);
         let grid = cells(&cols, &logical);
         let ncols = bounds.len() + 1;
         // The weakest unsupported boundary goes first (fewest rows with text on both
-        // sides, then the narrowest).
+        // sides, then the narrowest). A boundary the rules confirm stays.
         let bad = (0..bounds.len())
-            .filter(|&c| !supported(&grid, c, ncols, tol))
+            .filter(|&c| !supported(&grid, c, ncols, tol) && !rules.confirms(gaps[c], size))
             .min_by(|&x, &y| {
                 both(&grid, x)
                     .cmp(&both(&grid, y))
@@ -789,22 +802,347 @@ fn analyze(lines: &[(usize, &crate::layout::Line)]) -> Option<Body> {
             None => break grid,
         }
     };
-    let ncols = gaps.len() + 1;
-    let certain = !rejected
-        && ncols >= 2
-        && grid.len() >= MIN_MULTI_ROWS
-        && !grid.iter().flatten().any(has_inner_gap);
-    if certain {
-        let align = column_aligns(&grid, ncols, 1, tol);
+    Solved {
+        gaps,
+        grid,
+        rejected,
+    }
+}
+
+fn analyze(lines: &[(usize, &crate::layout::Line)], rules: &[Rect]) -> Option<Body> {
+    let rows = phys_rows(lines);
+    if rows.iter().filter(|r| !r.splits.is_empty()).count() < MIN_MULTI_ROWS {
+        return None;
+    }
+    let size = dominant_size(&rows);
+    if size <= 0.0 {
+        return None;
+    }
+    let tol = (ALIGN_EM * size).max(ALIGN_MIN_PT);
+    let gaps = gutters(&rows, MIN_GUTTER * size);
+    // Grouping split the rows of a table at its cell gaps, so the splits fall in the
+    // empty stripes. Prose with fragments split off justified lines has its splits
+    // anywhere (arXiv 2509.23299 references: `“Tf-gridnet:` 1.4 em after `Watanabe,`,
+    // while the only stripe is the hanging indent of the labels).
+    let in_gutter = |s: &(f32, f32)| gaps.iter().any(|g| s.0 < g.1 && g.0 < s.1);
+    if rows
+        .iter()
+        .filter(|r| r.splits.iter().any(in_gutter))
+        .count()
+        < MIN_MULTI_ROWS
+    {
+        return None;
+    }
+    let rules = RuleRows::new(rules, &rows, size);
+    let solved = solve(&rows, size, tol, &rules);
+    if solved.certain() {
         return Some(Body::Grid {
-            align,
-            rows: grid,
-            head: 1,
+            align: solved.align(tol),
+            rows: solved.grid,
+            header: 1,
         });
+    }
+    if let Some(body) = spanned_header(&rows, size, tol, &rules) {
+        return Some(body);
     }
     let mut rows: Vec<Vec<Word>> = rows.into_iter().map(|r| r.words).collect();
     attach_merged_labels(&mut rows, size);
     Some(Body::Layout { rows })
+}
+
+// ---------------------------------------------------------------- rules
+
+/// Two segments of one rule row touch (a joint at a column boundary) when the gap
+/// between them is at most this (pt). Chrome: 0.0–0.1 pt between per-column segments
+/// (hard-tables, kitchen-sink); Word: 0.0 pt between a cell segment and the next one
+/// (arXiv 2509.09931). A booktabs `\cmidrule` row leaves 9.3 pt between groups (arXiv
+/// 2509.23299), which is not a joint.
+pub const JOINT_GAP: f32 = 1.0;
+
+/// Rules within this distance (em) above the first baseline or below the last one
+/// belong to the table: booktabs `\toprule` sits 1.3 em above the header baseline
+/// (arXiv 2509.23299), Chrome's top border 0.5 em above the cap height.
+pub const RULE_REACH: f32 = 2.0;
+
+/// A partitioned rule row confirms a boundary when it has a joint inside the stripe;
+/// this many rows are needed, and as many rows crossing the stripe without a joint
+/// deny it (one row alone could be the border of a column-spanning cell, Word).
+pub const RULE_ROWS: usize = 2;
+
+/// The horizontal rules of one table, by row (same y within [`JOINT_GAP`]), each row
+/// a list of segments left to right.
+struct RuleRows {
+    rows: Vec<(f32, Vec<(f32, f32)>)>,
+}
+
+impl RuleRows {
+    fn new(rules: &[Rect], rows: &[Phys], size: f32) -> Self {
+        let (Some(top), Some(bottom)) = (rows.first(), rows.last()) else {
+            return RuleRows { rows: Vec::new() };
+        };
+        let words = rows.iter().flat_map(|r| &r.words);
+        let left = words
+            .clone()
+            .map(|w| w.bbox.left)
+            .fold(f32::INFINITY, f32::min);
+        let right = words
+            .map(|w| w.bbox.right)
+            .fold(f32::NEG_INFINITY, f32::max);
+        let (y0, y1) = (
+            top.baseline - RULE_REACH * size,
+            bottom.baseline + RULE_REACH * size,
+        );
+        let mut rs: Vec<&Rect> = rules
+            .iter()
+            .filter(|r| {
+                let y = (r.top + r.bottom) / 2.0;
+                y >= y0 && y <= y1 && r.left < right && left < r.right
+            })
+            .collect();
+        rs.sort_by(|a, b| a.top.total_cmp(&b.top).then(a.left.total_cmp(&b.left)));
+        let mut out: Vec<(f32, Vec<(f32, f32)>)> = Vec::new();
+        for r in rs {
+            let y = (r.top + r.bottom) / 2.0;
+            match out.last_mut() {
+                Some((ry, segs)) if (y - *ry).abs() <= JOINT_GAP => segs.push((r.left, r.right)),
+                _ => out.push((y, vec![(r.left, r.right)])),
+            }
+        }
+        for (_, segs) in &mut out {
+            segs.sort_by(|a, b| a.0.total_cmp(&b.0));
+        }
+        RuleRows { rows: out }
+    }
+
+    /// Partitioned rows (segments that touch, [`JOINT_GAP`]), with their joints (x).
+    fn partitioned(&self) -> impl Iterator<Item = (&[(f32, f32)], Vec<f32>)> {
+        self.rows.iter().filter_map(|(_, segs)| {
+            let joints: Vec<f32> = segs
+                .windows(2)
+                .filter(|p| (p[1].0 - p[0].1).abs() <= JOINT_GAP)
+                .map(|p| (p[0].1 + p[1].0) / 2.0)
+                .collect();
+            (!joints.is_empty()).then_some((segs.as_slice(), joints))
+        })
+    }
+
+    /// Partitioned rows with a joint in the stripe `g`.
+    fn breaks(&self, g: (f32, f32), size: f32) -> usize {
+        let tol = ALIGN_EM * size;
+        self.partitioned()
+            .filter(|(_, js)| js.iter().any(|&x| x >= g.0 - tol && x <= g.1 + tol))
+            .count()
+    }
+
+    fn confirms(&self, g: (f32, f32), size: f32) -> bool {
+        self.breaks(g, size) >= RULE_ROWS
+    }
+
+    /// Partitioned rows run one segment across the stripe and none breaks there.
+    fn denies(&self, g: (f32, f32), size: f32) -> bool {
+        let crossing = self
+            .partitioned()
+            .filter(|(segs, _)| segs.iter().any(|s| s.0 < g.0 && s.1 > g.1))
+            .count();
+        crossing >= RULE_ROWS && self.breaks(g, size) == 0
+    }
+
+    /// Rule segments strictly between the baselines `y0` and `y1`.
+    fn segments_between(&self, y0: f32, y1: f32) -> impl Iterator<Item = (f32, f32)> + '_ {
+        self.rows
+            .iter()
+            .filter(move |(y, _)| *y > y0 && *y < y1)
+            .flat_map(|(_, segs)| segs.iter().copied())
+    }
+}
+
+// ---------------------------------------------------------------- spanned header
+
+/// Physical rows above the body that may hold column-group labels (arXiv 2509.23299
+/// Table 1: the group labels and, 0.6 em lower, the vertically centred `System` and
+/// `Type`, over the sub-labels).
+pub const MAX_HEADER_ROWS: usize = 3;
+
+/// A label spans a group of columns when its centre is within this (em) of the centre
+/// of the group's content (decision 0009). Measured 0.00–0.01 em on the three groups
+/// of arXiv 2509.23299 Table 1 (`\multicolumn{3}{c}`).
+pub const CENTER_TOL: f32 = 0.5;
+
+/// A rule segment under a label marks its group when its ends are within this (em) of
+/// the group's content edges: `\cmidrule` sits 0.13 em outside the content in arXiv
+/// 2509.23299 (it can span the column boxes: `\tabcolsep` 6 pt is 0.6 em at 10 pt).
+pub const RULE_ALIGN: f32 = 1.0;
+
+/// Runs of words of a row closer than a cell gap: the labels of a header row.
+fn runs(words: &[Word], size: f32) -> Vec<Vec<Word>> {
+    let mut out: Vec<Vec<Word>> = Vec::new();
+    for w in words {
+        match out.last_mut() {
+            Some(r)
+                if r.last()
+                    .is_some_and(|p| w.bbox.left - p.bbox.right <= LINE_SPLIT_GAP * size) =>
+            {
+                r.push(w.clone())
+            }
+            _ => out.push(vec![w.clone()]),
+        }
+    }
+    out
+}
+
+/// A two-level header whose group labels span columns (decision 0009). When the whole
+/// candidate is not a certain grid, its first `k` physical rows are set aside: the rest
+/// must be a certain grid (its first row holds the sub-labels), and every label of the
+/// `k` rows must fall in one column or span a group of columns it is centred on (or
+/// that a rule underlines), with a sub-label under every spanned column. Spans are
+/// inferred only in the header: a merged body cell still gives a layout.
+fn spanned_header(rows: &[Phys], size: f32, tol: f32, rules: &RuleRows) -> Option<Body> {
+    for k in 1..=MAX_HEADER_ROWS {
+        if rows.len() < k + MIN_MULTI_ROWS {
+            break;
+        }
+        let (head, body) = rows.split_at(k);
+        let solved = solve(body, size, tol, rules);
+        if !solved.certain() {
+            continue;
+        }
+        let Some(cells) = header_cells(head, body, &solved, size, tol, rules) else {
+            continue;
+        };
+        let ncols = solved.gaps.len() + 1;
+        let Some(mut grid) = flatten(k, ncols, k, &cells) else {
+            continue;
+        };
+        let align = solved.align(tol);
+        grid.extend(solved.grid);
+        return Some(Body::Grid {
+            align,
+            rows: grid,
+            header: k + 1,
+        });
+    }
+    None
+}
+
+/// The labels of the header rows `head` placed on the columns of `solved` (the grid of
+/// `body`), or `None` when a label fits no column or group, two labels claim one
+/// column, or no label spans columns.
+fn header_cells(
+    head: &[Phys],
+    body: &[Phys],
+    solved: &Solved,
+    size: f32,
+    tol: f32,
+    rules: &RuleRows,
+) -> Option<Vec<SpanCell<Cell>>> {
+    let ncols = solved.gaps.len() + 1;
+    // Content extent of each column of the grid.
+    let ext: Vec<(f32, f32)> = (0..ncols)
+        .map(|c| {
+            let ws = solved
+                .grid
+                .iter()
+                .filter_map(|r| r.get(c))
+                .flatten()
+                .flatten();
+            let l = ws
+                .clone()
+                .map(|w| w.bbox.left)
+                .fold(f32::INFINITY, f32::min);
+            let r = ws.map(|w| w.bbox.right).fold(f32::NEG_INFINITY, f32::max);
+            (l, r)
+        })
+        .collect();
+    if ext.iter().any(|e| e.0 >= e.1) {
+        return None;
+    }
+    let bounds: Vec<f32> = solved.gaps.iter().map(|(a, b)| (a + b) / 2.0).collect();
+    let sub = solved.grid.first()?;
+    let sub_base = body.first()?.baseline;
+    let mut out = Vec::new();
+    let mut spans = false;
+    for (i, row) in head.iter().enumerate() {
+        let mut taken = vec![false; ncols];
+        for run in runs(&row.words, size) {
+            let l = run
+                .iter()
+                .map(|w| w.bbox.left)
+                .fold(f32::INFINITY, f32::min);
+            let r = run
+                .iter()
+                .map(|w| w.bbox.right)
+                .fold(f32::NEG_INFINITY, f32::max);
+            // Overlaps below the alignment tolerance are not coverage (`Without Reverb`
+            // starts 0.2 pt before the end of `SIG ↑` on its left).
+            let covered: Vec<usize> = (0..ncols)
+                .filter(|&c| l < ext[c].1 - tol && ext[c].0 + tol < r)
+                .collect();
+            let (c, d) = match (covered.first(), covered.last()) {
+                (Some(&lo), Some(&hi)) if lo < hi => {
+                    let ruled = |g: (usize, usize)| {
+                        rules.segments_between(row.baseline, sub_base).any(|s| {
+                            (s.0 - ext[g.0].0).abs() <= RULE_ALIGN * size
+                                && (s.1 - ext[g.1].1).abs() <= RULE_ALIGN * size
+                        })
+                    };
+                    let g = group_of(&ext, (l, r), (lo, hi), size, ruled)?;
+                    // Every spanned column has its own sub-label.
+                    if (g.0..=g.1).any(|c| sub.get(c).is_none_or(Vec::is_empty)) {
+                        return None;
+                    }
+                    spans = true;
+                    g
+                }
+                (Some(&c), _) => (c, c),
+                // In a gutter: the column of its centre.
+                _ => {
+                    let c = bounds.iter().take_while(|&&b| (l + r) / 2.0 > b).count();
+                    (c, c)
+                }
+            };
+            let claim = taken.get_mut(c..=d)?;
+            if claim.iter().any(|&t| t) {
+                return None;
+            }
+            claim.iter_mut().for_each(|t| *t = true);
+            out.push(SpanCell {
+                row: i,
+                col: c,
+                row_span: 1,
+                col_span: d - c + 1,
+                content: vec![run],
+            });
+        }
+    }
+    spans.then_some(out)
+}
+
+/// The group of columns (first, last) of a label over the columns `covered`: among the
+/// groups containing them, the one whose content centre is closest to the label's,
+/// within [`CENTER_TOL`], or underlined by a rule (`ruled`).
+fn group_of(
+    ext: &[(f32, f32)],
+    label: (f32, f32),
+    covered: (usize, usize),
+    size: f32,
+    ruled: impl Fn((usize, usize)) -> bool,
+) -> Option<(usize, usize)> {
+    let centre = (label.0 + label.1) / 2.0;
+    let mut best: Option<((usize, usize), f32)> = None;
+    for c in 0..=covered.0 {
+        for d in covered.1..ext.len() {
+            let off = ((ext[c].0 + ext[d].1) / 2.0 - centre).abs();
+            let ok = off <= CENTER_TOL * size || ruled((c, d));
+            // The narrowest group wins: a symmetric table puts the centre of the whole
+            // table on the centre of its middle group too (arXiv 2509.23299: columns
+            // 2–10 and 5–7 are both centred under `Without Reverb`).
+            let better = best.is_none_or(|((bc, bd), o)| (d - c, off) < (bd - bc, o));
+            if ok && better {
+                best = Some(((c, d), off));
+            }
+        }
+    }
+    best.map(|(g, _)| g)
 }
 
 // ---------------------------------------------------------------- page breaks
@@ -987,7 +1325,8 @@ pub fn join(parts: &[(&Page, &Table)]) -> Option<Joined> {
         acc.extend(lines);
     }
     let refs: Vec<(usize, &crate::layout::Line)> = acc.iter().map(|(b, l)| (*b, l)).collect();
-    let body = analyze(&refs)?;
+    // Rules are per page and the parts were moved: none are used here.
+    let body = analyze(&refs, &[])?;
     let cols = |b: &Body| match b {
         Body::Grid { align, .. } => Some(align.len()),
         Body::Layout { .. } => None,
@@ -1110,6 +1449,7 @@ mod tests {
             blocks,
             furniture: Vec::new(),
             chars: Vec::new(),
+            rules: Vec::new(),
         }
     }
 
@@ -1644,10 +1984,15 @@ mod tests {
         tag(&mut p, |w| cell_from(&tags, w));
         let ts = detect(&p, |_| true);
         assert_eq!(ts.len(), 1);
-        let Body::Grid { align, rows, head } = &ts[0].body else {
+        let Body::Grid {
+            align,
+            rows,
+            header,
+        } = &ts[0].body
+        else {
             panic!("expected a grid");
         };
-        assert_eq!(*head, 1);
+        assert_eq!(*header, 1);
         assert_eq!(align, &[Align::Left, Align::Right, Align::Right]);
         let text: Vec<Vec<String>> = rows.iter().map(|r| r.iter().map(texts).collect()).collect();
         assert_eq!(
@@ -1762,5 +2107,201 @@ mod tests {
         let after = detect(&q, |_| true);
         assert_eq!(grid(&before[0]).1, grid(&after[0]).1);
         assert_eq!(grid(&after[0]).1[3], ["MS", "", "7"]);
+    }
+
+    // ------------------------------------------------------------ achado 030
+
+    #[test]
+    fn flatten_repeats_spanning_values() {
+        let c = |row, col, row_span, col_span, t: &str| SpanCell {
+            row,
+            col,
+            row_span,
+            col_span,
+            content: vec![words(t, 0.0, 0.0)],
+        };
+        let cells = [
+            c(0, 0, 2, 1, "Indicador"),
+            c(0, 1, 1, 2, "1o"),
+            c(1, 1, 1, 1, "2023"),
+            c(1, 2, 1, 1, "2024"),
+        ];
+        // No header rows: the row span is repeated down.
+        let g = flatten(2, 3, 0, &cells).expect("a grid");
+        let t: Vec<Vec<String>> = g.iter().map(|r| r.iter().map(texts).collect()).collect();
+        assert_eq!(
+            t,
+            [["Indicador", "1o", "1o"], ["Indicador", "2023", "2024"]]
+        );
+        let empty: [SpanCell<Cell>; 0] = [];
+        assert_eq!(
+            flatten(1, 2, 1, &empty),
+            Some(vec![vec![Cell::new(), Cell::new()]])
+        );
+    }
+
+    /// The header row of a grid's rendered rows, as the emitters build it.
+    fn joined(rows: &[Vec<String>]) -> Vec<String> {
+        let ncols = rows.iter().map(Vec::len).max().unwrap_or(0);
+        (0..ncols)
+            .map(|c| {
+                let col: Vec<&str> = rows
+                    .iter()
+                    .map(|r| r.get(c).map_or("", String::as_str))
+                    .collect();
+                header_text(&col)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn header_rows_join_with_a_slash() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let rows = [
+            s(&["", "With Reverb", "With Reverb"]),
+            s(&["System", "", ""]),
+            s(&["System", "SIG", "BAK"]),
+        ];
+        assert_eq!(
+            joined(&rows),
+            ["System", "With Reverb / SIG", "With Reverb / BAK"]
+        );
+        assert!(joined(&[]).is_empty());
+    }
+
+    /// Group labels on row 0 (`label_a` over columns 1–2, `Grupo dois` over 3–4),
+    /// sub-labels on row 1, four body rows. Columns are left-aligned at 150, 200, 250
+    /// and 300 (content 15 pt wide), the first one at 50.
+    fn grouped(label_a: (&str, f32)) -> Page {
+        let mut bs = vec![
+            block(&[(label_a.0, label_a.1, y(0))]),
+            block(&[("Grupo dois", 258.75, y(0))]),
+            column(&["Nome", "a", "b", "c", "d"], |_| 50.0),
+        ];
+        // `column` starts at y(0): move the first column one row down.
+        for l in &mut bs[2].lines {
+            shift_y(l, 12.0);
+        }
+        for (i, x) in [150.0, 200.0, 250.0, 300.0].into_iter().enumerate() {
+            let sub = ["SIG", "BAK", "SIG", "BAK"][i];
+            let vals = ["1.0", "2.0", "3.0", "4.0"];
+            let mut ls = vec![(sub, x, y(1))];
+            ls.extend(vals.iter().enumerate().map(|(k, v)| (*v, x, y(k + 2))));
+            bs.push(block(&ls));
+        }
+        page(bs)
+    }
+
+    fn shift_y(l: &mut Line, dy: f32) {
+        l.baseline += dy;
+        l.bbox.top += dy;
+        l.bbox.bottom += dy;
+        for w in &mut l.words {
+            w.baseline += dy;
+            w.bbox.top += dy;
+            w.bbox.bottom += dy;
+        }
+    }
+
+    #[test]
+    fn centred_group_labels_make_a_joined_header() {
+        // `Grupo um` (37.5 pt) centred on 150–215.
+        let p = grouped(("Grupo um", 163.75));
+        let ts = detect(&p, |_| true);
+        assert_eq!(ts.len(), 1);
+        let Body::Grid { header, .. } = &ts[0].body else {
+            panic!("expected a grid: {:?}", ts[0].body);
+        };
+        assert_eq!(*header, 2);
+        let (_, rows) = grid(&ts[0]);
+        assert_eq!(rows.len(), 6);
+        assert_eq!(
+            joined(&rows[..2]),
+            [
+                "Nome",
+                "Grupo um / SIG",
+                "Grupo um / BAK",
+                "Grupo dois / SIG",
+                "Grupo dois / BAK"
+            ]
+        );
+        assert_eq!(rows[2], ["a", "1.0", "1.0", "1.0", "1.0"]);
+    }
+
+    #[test]
+    fn an_off_centre_group_label_needs_a_rule() {
+        // `Grupo xxxxx` (52.5 pt) ends with column 2: 0.63 em off the group's centre.
+        let mut p = grouped(("Grupo xxxxx", 162.5));
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
+        // A `\cmidrule` under it, over columns 1–2, between the label and sub-label rows.
+        p.rules = vec![Rect::new(149.0, 105.5, 216.0, 106.0)];
+        let ts = detect(&p, |_| true);
+        let (_, rows) = grid(&ts[0]);
+        assert_eq!(
+            joined(&rows[..2])[1..3],
+            ["Grupo xxxxx / SIG", "Grupo xxxxx / BAK"]
+        );
+        // A rule elsewhere (under columns 3–4 only) does not help.
+        p.rules = vec![Rect::new(249.0, 105.5, 316.0, 106.0)];
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
+    }
+
+    /// Three columns; the third holds only its header (Chrome `images`: the cells are
+    /// icons). Variant C rejects that boundary (one row with text on both sides).
+    fn icon_table() -> Page {
+        page(vec![
+            column(&["Produtor", "LaTeX", "Typst", "Chrome"], |_| 50.0),
+            column(&["Tags", "nao", "sim", "sim"], |_| 150.0),
+            column(&["Resultado"], |_| 250.0),
+        ])
+    }
+
+    /// Two rule rows split at `joints` (Chrome draws one segment per column).
+    fn partitioned(joints: &[f32]) -> Vec<Rect> {
+        let mut xs = vec![45.0];
+        xs.extend_from_slice(joints);
+        xs.push(320.0);
+        [93.0, 103.0]
+            .iter()
+            .flat_map(|&yy| {
+                xs.windows(2)
+                    .map(move |w| Rect::new(w[0], yy, w[1], yy + 0.8))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn partitioned_rules_confirm_a_boundary() {
+        let mut p = icon_table();
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
+        p.rules = partitioned(&[145.0, 245.0]);
+        let ts = detect(&p, |_| true);
+        let (_, rows) = grid(&ts[0]);
+        assert_eq!(rows[0], ["Produtor", "Tags", "Resultado"]);
+        assert_eq!(rows[1], ["LaTeX", "nao", ""]);
+        // One rule row is not enough.
+        p.rules.truncate(3);
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
+    }
+
+    #[test]
+    fn partitioned_rules_deny_a_stripe_they_cross() {
+        let mut p = page(vec![
+            column(&["Item", "Cimento", "Areia", "Brita"], |_| 50.0),
+            column(&["Qtd", "120", "18", "22"], |t| r(t, 200.0)),
+            column(&["Unidade", "sacos", "m3", "m3"], |_| 220.0),
+        ]);
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Grid { .. }));
+        // The rules break only between the first two columns: the stripe at 200–220
+        // is crossed by both rows.
+        p.rules = partitioned(&[120.0]);
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
+        // Rules without joints (booktabs) say nothing about columns.
+        p.rules = vec![
+            Rect::new(45.0, 93.0, 320.0, 93.8),
+            Rect::new(45.0, 103.0, 320.0, 103.8),
+        ];
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Grid { .. }));
     }
 }

@@ -17,6 +17,9 @@
 #                          contains this file. LibreOffice 7.2 ignores JSON filter options
 #                          on --convert-to (they arrived in 7.4), so the profile is the
 #                          only way to turn on UseTaggedPDF from the command line there.
+#   libreoffice-odt.py     Python script run on the .odt (path as its only argument, edited
+#                          in place) between pandoc and LibreOffice, for what pandoc's ODT
+#                          writer cannot express (e.g. cell borders; see tables-ii).
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -67,6 +70,15 @@ gen() {
         echo "   pandoc -> odt -> libreoffice"
         tmp=$(mktemp -d)
         "$PANDOC" source.md -o "$tmp/libreoffice.odt" $(defaults_for libreoffice)
+        if [ -f libreoffice-odt.py ]; then
+            # The first Python that runs (on Windows, python3 may be the Store stub).
+            PYTHON=""
+            for p in python3 python; do
+                if "$p" -c "" >/dev/null 2>&1; then PYTHON=$p; break; fi
+            done
+            [ -n "$PYTHON" ] || { echo "error: libreoffice-odt.py needs Python" >&2; exit 1; }
+            "$PYTHON" libreoffice-odt.py "$(native "$tmp/libreoffice.odt")"
+        fi
         "$SOFFICE" --headless --convert-to pdf --outdir "$(native "$out")" "$(native "$tmp/libreoffice.odt")" >/dev/null
         if [ -f libreoffice-tagged.xcu ]; then
             echo "   pandoc -> odt -> libreoffice (tagged, own profile)"

@@ -803,6 +803,7 @@ pub fn layout_document(pages: Vec<PagePrimitives>) -> Vec<Page> {
                 blocks: blocks_,
                 furniture,
                 chars: p.chars,
+                rules: p.rules,
             }
         })
         .collect()

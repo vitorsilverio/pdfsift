@@ -1,0 +1,6 @@
+# Same div classes as the other producers, styled by chrome.css (no filter needed).
+css:
+  - chrome.css
+variables:
+  # Keep pandoc's default CSS (it is dropped when --css is given).
+  document-css: true

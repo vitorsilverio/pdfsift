@@ -378,9 +378,11 @@ fn prose_never_becomes_a_table() {
     }
 }
 
-/// Third-party papers: the Word tables of arXiv 2509.09931 and Table 2 of the ICASSP
-/// paper are grids; Table 1 of the ICASSP paper (`table*`, a two-level header) is a
-/// layout block; the reference list next to it is not a table (achado 013).
+/// Third-party papers: the Word tables of arXiv 2509.09931 and both tables of the
+/// ICASSP paper are grids. Table 1 of the ICASSP paper (`table*`, group labels centred
+/// over three columns each, `\cmidrule` under them) gets its header joined with ` / `
+/// (decision 0009, achado 030); the reference list next to it is not a table (achado
+/// 013).
 #[test]
 fn third_party_tables() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/third-party/arxiv");
@@ -397,12 +399,70 @@ fn third_party_tables() {
         return;
     };
     let t = pipe_tables(&icassp);
-    assert_eq!(t.len(), 1, "{t:?}");
-    assert_eq!(t[0][0][0], "System");
-    assert_eq!(t[0].len(), 12);
+    assert_eq!(t.len(), 2, "{t:?}");
+    let t1 = &t[0];
+    assert_eq!(t1.len(), 12);
+    assert_eq!(
+        t1[0],
+        [
+            "System",
+            "Type",
+            "With Reverb / SIG ↑",
+            "With Reverb / BAK ↑",
+            "With Reverb / OVRL ↑",
+            "Without Reverb / SIG ↑",
+            "Without Reverb / BAK ↑",
+            "Without Reverb / OVRL ↑",
+            "Real Recording / SIG ↑",
+            "Real Recording / BAK ↑",
+            "Real Recording / OVRL ↑",
+        ]
+    );
+    assert_eq!(
+        t1[1],
+        [
+            "Noisy", "—", "1.760", "1.497", "1.392", "3.392", "2.618", "2.483", "3.053", "2.509",
+            "2.255"
+        ]
+    );
+    assert_eq!(t1[11][0], "MeanFlowSE FM(100)");
+    assert_eq!(t1[11][10], "**3.337**");
+    let t2 = &t[1];
+    assert_eq!(t2[0][0], "System");
+    assert_eq!(t2.len(), 12);
     // The best value of each column is bold (`NimbusRomNo9L-Medi`, achado 022).
-    assert_eq!(t[0][8], ["MeanFlowSE", "G", "8.5", "**0.013**", "40.7"]);
-    let blocks = fenced(&icassp);
-    assert_eq!(blocks.len(), 1, "{blocks:?}");
-    assert!(blocks[0].contains("With Reverb") && blocks[0].contains("3.681"));
+    assert_eq!(t2[8], ["MeanFlowSE", "G", "8.5", "**0.013**", "40.7"]);
+    assert!(fenced(&icassp).is_empty(), "{:?}", fenced(&icassp));
+}
+
+/// Chrome breaks its table rules at every column boundary (achado 030): in `images`,
+/// the `Resultado` column holds only icons, so variant C alone rejects its boundary
+/// (one row with text on both sides) and the table used to be a layout block; the rules
+/// confirm it. The other producers draw no partitioned rules and keep their output.
+#[test]
+fn partitioned_rules_confirm_a_column() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/generated/images/out");
+    let Some(md) = convert(&dir.join("chrome.pdf")) else {
+        return;
+    };
+    let t = pipe_tables(&md);
+    assert!(
+        t.iter()
+            .any(|t| t[0] == ["Produtor", "Gera tags", "Resultado"]
+                && t[1] == ["LaTeX", "não", ""]
+                && t.len() == 5),
+        "{t:?}"
+    );
+}
+
+/// The joined header of a two-level table is the same in `--json` (decision 0006).
+#[test]
+fn json_header_is_joined() {
+    let pdf = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/corpus/third-party/arxiv/2509.23299v2.pdf");
+    let Some(json) = convert_with(&pdf, &["--json", "--pages", "4"]) else {
+        return;
+    };
+    assert!(json.contains("\"With Reverb / SIG ↑\""), "{json}");
+    assert_eq!(json.matches("\"With Reverb\"").count(), 0, "{json}");
 }

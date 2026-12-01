@@ -195,7 +195,7 @@ pub(super) fn rebuild(
         Body::Grid {
             align,
             rows: flat,
-            head,
+            header: head,
         },
     ))
 }

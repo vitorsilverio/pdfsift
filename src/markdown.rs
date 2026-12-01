@@ -503,7 +503,7 @@ fn headings(
 // ---------------------------------------------------------------- text
 
 /// Words of one line as emitted (a list item's first line drops its marker).
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Seg<'a> {
     pub(crate) page: &'a Page,
     pub(crate) words: &'a [Word],
@@ -1318,7 +1318,30 @@ pub(crate) fn build<'a>(
             )
         })
         .collect();
-    let chains = table_chains(pages, &page_tables, notes, opts);
+    // Table captions (achado 031, decision 0009), before the chains: a caption that
+    // only says the table continues may sit above the next page's part.
+    let page_caps: Vec<Vec<Option<captions::TableCaption>>> = pages
+        .iter()
+        .enumerate()
+        .map(|(pi, p)| {
+            let labels = figure_labels(opts, p.number);
+            let parts: Vec<&[usize]> = page_tables[pi]
+                .iter()
+                .map(|t| t.blocks.as_slice())
+                .collect();
+            let eligible = |bi: usize| {
+                let b = &p.blocks[bi];
+                !notes.is_def(pi, bi)
+                    && figure_of(b).is_none()
+                    && !labels.contains(&bi)
+                    && level_of((pi, bi)).is_none()
+                    && !b.style.mono
+                    && !starts_with_list_marker(b)
+            };
+            captions::find_tables(p, &parts, &eligible)
+        })
+        .collect();
+    let chains = table_chains(pages, &page_tables, &page_caps, notes, opts);
 
     let mut items: Vec<Item> = Vec::new();
     // A quote the previous page ended in (achado 025).
@@ -1357,12 +1380,22 @@ pub(crate) fn build<'a>(
         // Captions (achado 018): the caption becomes the image's alt text and is not
         // emitted again; the `/Alt` stays only when it says more than the caption.
         let mut is_caption = vec![false; p.blocks.len()];
+        // Table captions leave the text flow: each comes back once, right before its
+        // table (decision 0009), or not at all on a continuation part (achado 027).
+        for c in page_caps[pi].iter().flatten() {
+            for &bi in &c.blocks {
+                if let Some(x) = is_caption.get_mut(bi) {
+                    *x = true;
+                }
+            }
+        }
         let alts: Vec<(String, Option<String>)> = {
             let rects: Vec<Rect> = order.iter().map(|(_, i)| i.rect).collect();
             let tag_alts: Vec<&str> = order.iter().map(|(_, i)| i.alt.as_str()).collect();
             let eligible = |bi: usize| {
                 let b = &p.blocks[bi];
                 in_table[bi].is_none()
+                    && !is_caption[bi]
                     && !notes.is_def(pi, bi)
                     && figure_of(b).is_none()
                     && !labels.contains(&bi)
@@ -1532,7 +1565,14 @@ pub(crate) fn build<'a>(
             if let Some(ti) = in_table[bi] {
                 if !emitted[ti] {
                     emitted[ti] = true;
-                    if let Some(t) = table_item(pages, &page_tables, &chains, (pi, ti), &selected) {
+                    if let Some(t) = table_item(
+                        pages,
+                        &page_tables,
+                        &page_caps,
+                        &chains,
+                        (pi, ti),
+                        &selected,
+                    ) {
                         items.push(Item::Table(t));
                     }
                 }
@@ -1866,7 +1906,23 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
                 let t = comment_safe(&texts.join(" | "));
                 out.push_str(&format!("<!-- figure text: {t} -->\n"));
             }
-            Item::Table(t) => out.push_str(&table_text(t, ev, &opts.links)),
+            Item::Table(t) => {
+                // The caption as its own paragraph right before the table (decision 0009).
+                if !t.caption.is_empty() {
+                    out.push_str(&block_start(rich_text(
+                        &t.caption,
+                        ev,
+                        &opts.links,
+                        Context::Body,
+                    )));
+                    out.push_str(
+                        "
+
+",
+                    );
+                }
+                out.push_str(&table_text(t, ev, &opts.links));
+            }
             Item::Footnote { label, segs, .. } => {
                 out.push_str(&format!(
                     "[^{label}]: {}\n",
@@ -1992,6 +2048,7 @@ fn part_refs<'p>(
 fn table_chains(
     pages: &[Page],
     tables: &[Vec<table::Table>],
+    caps: &[Vec<Option<captions::TableCaption>>],
     notes: &Notes,
     opts: &Options,
 ) -> Vec<Chain> {
@@ -2023,8 +2080,14 @@ fn table_chains(
             .enumerate()
             .min_by_key(|(_, t)| t.blocks.first().copied())?;
         let first = *t.blocks.first()?;
-        let before_ok =
-            (0..first).all(|bi| notes.is_def(pi, bi)) && slots(p).iter().all(|&s| s > first);
+        // A repeated caption (`Tabela 3 (continuação)`) may open the page (achado 031).
+        let continued = caps[pi]
+            .get(ti)
+            .and_then(Option::as_ref)
+            .filter(|c| c.continued && !c.below)
+            .map_or(&[][..], |c| c.blocks.as_slice());
+        let before_ok = (0..first).all(|bi| notes.is_def(pi, bi) || continued.contains(&bi))
+            && slots(p).iter().all(|&s| s > first);
         before_ok.then_some(ti)
     };
     let mut out: Vec<Chain> = Vec::new();
@@ -2066,15 +2129,34 @@ fn table_chains(
 fn table_item<'a>(
     pages: &'a [Page],
     tables: &[Vec<table::Table>],
+    caps: &[Vec<Option<captions::TableCaption>>],
     chains: &[Chain],
     at: (usize, usize),
     selected: &dyn Fn(usize) -> bool,
 ) -> Option<TableItem<'a>> {
+    // The caption of the first part shown: one caption for a joined table.
+    let caption: Vec<Seg<'a>> = {
+        let p = &pages[at.0];
+        caps.get(at.0)
+            .and_then(|c| c.get(at.1))
+            .and_then(Option::as_ref)
+            .map(|c| {
+                c.blocks
+                    .iter()
+                    .filter_map(|&bi| p.blocks.get(bi))
+                    .flat_map(|b| &b.lines)
+                    .map(|l| Seg {
+                        page: p,
+                        words: &l.words,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
     let single = || {
-        Some(TableItem::single(
-            &pages[at.0],
-            tables[at.0][at.1].body.clone(),
-        ))
+        let mut t = TableItem::single(&pages[at.0], tables[at.0][at.1].body.clone());
+        t.caption = caption.clone();
+        Some(t)
     };
     let Some((chain, j)) = chains
         .iter()
@@ -2099,6 +2181,7 @@ fn table_item<'a>(
             pages: rest.iter().map(|&(p, _)| &pages[p]).collect(),
             shifts: jn.shifts,
             body: jn.body,
+            caption,
         }),
         None => single(),
     }
@@ -2111,6 +2194,8 @@ pub(crate) struct TableItem<'a> {
     pub(crate) pages: Vec<&'a Page>,
     pub(crate) shifts: Vec<table::Shift>,
     pub(crate) body: Body,
+    /// The table's caption (achado 031), emitted right before it; empty when none.
+    pub(crate) caption: Vec<Seg<'a>>,
 }
 
 impl<'a> TableItem<'a> {
@@ -2119,6 +2204,7 @@ impl<'a> TableItem<'a> {
             pages: vec![page],
             shifts: Vec::new(),
             body,
+            caption: Vec::new(),
         }
     }
 
@@ -2162,7 +2248,11 @@ impl<'a> TableItem<'a> {
 /// fenced block with the words at their x position for an uncertain grid.
 fn table_text(t: &TableItem, ev: &DocEvidence, links: &[Link]) -> String {
     match &t.body {
-        Body::Grid { align, rows, head } => {
+        Body::Grid {
+            align,
+            rows,
+            header,
+        } => {
             let rich: Vec<Vec<Vec<RichChar>>> = rows
                 .iter()
                 .map(|row| {
@@ -2174,18 +2264,21 @@ fn table_text(t: &TableItem, ev: &DocEvidence, links: &[Link]) -> String {
                         .collect()
                 })
                 .collect();
-            // Whole-row emphasis (a bold header) is the row's style (achado 022). The
-            // levels of a multi-level header are one emitted row, so they share it: a
-            // level of numbers alone (`2023`) has no letters to tell (achado 029).
-            let levels = (*head).clamp(1, rich.len().max(1));
+            // Whole-row emphasis (a bold header) is the row's style (achado 022). A header
+            // level of numbers alone (`2023` under `1º semestre`) has no letters to tell:
+            // it takes the style of the whole header, which is one emitted row (achado
+            // 029).
+            let levels = (*header).clamp(1, rich.len().max(1));
             let head_cells: Vec<Vec<RichChar>> =
                 rich.iter().take(levels).flatten().cloned().collect();
             let head_style = inline::row_style(&head_cells);
+            let has_letters =
+                |cells: &[Vec<RichChar>]| cells.iter().flatten().any(|(c, _)| c.is_alphabetic());
             let rendered: Vec<Vec<String>> = rich
                 .iter()
                 .enumerate()
                 .map(|(ri, cells)| {
-                    let (bold, italic) = if ri < levels {
+                    let (bold, italic) = if ri < levels && !has_letters(cells) {
                         head_style
                     } else {
                         inline::row_style(cells)
@@ -2199,7 +2292,7 @@ fn table_text(t: &TableItem, ev: &DocEvidence, links: &[Link]) -> String {
                         .collect()
                 })
                 .collect();
-            let (header, body) = header_and_body(&rendered, *head, align.len());
+            let (head, body) = header_and_body(&rendered, *header, align.len());
             let line = |out: &mut String, cells: &[String]| {
                 out.push('|');
                 for c in cells {
@@ -2210,7 +2303,7 @@ fn table_text(t: &TableItem, ev: &DocEvidence, links: &[Link]) -> String {
                 out.push('\n');
             };
             let mut out = String::new();
-            line(&mut out, &header);
+            line(&mut out, &head);
             out.push('|');
             for a in align {
                 out.push_str(match a {
@@ -2334,6 +2427,10 @@ fn continue_paragraph(items: &[Item], b: &Block, new_region: bool, quote: u8) ->
             | Item::Image(..)
             | Item::FigureText((_, u32::MAX), _)
             | Item::Footnote { .. } => {}
+            // A captioned table is a float too (ICASSP 2509.23299 p. 4: two tables at the
+            // top of the page, then `vantage…` continues the paragraph cut at `ad-` on
+            // p. 3); only a lowercase start is trusted across it (achado 031).
+            Item::Table(t) if !t.caption.is_empty() && starts_lowercase(b) => {}
             Item::Paragraph {
                 segs,
                 size,
@@ -2758,6 +2855,7 @@ mod tests {
                 .collect(),
             furniture: Vec::new(),
             chars: Vec::new(),
+            rules: Vec::new(),
         }
     }
 
@@ -3100,8 +3198,8 @@ mod tests {
         let ev = DocEvidence::from_pages(&[], true);
         let cell = |t: &str| vec![vec![word(t, 0.0, 0.0)]];
         let grid = Body::Grid {
-            head: 1,
             align: vec![Align::Left, Align::Right],
+            header: 1,
             rows: vec![
                 vec![cell("Nome"), cell("Valor")],
                 vec![cell("a|b"), Vec::new()],

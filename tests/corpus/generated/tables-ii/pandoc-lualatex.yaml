@@ -1,0 +1,9 @@
+# A4 (gen-corpus.sh defaults). tabelas.lua applies the div classes: booktabs or no
+# rules, captions moved below with \captionof, and \twocolumn with table / table*
+# floats (built as tabular, since longtable does not work in two-column mode).
+filters:
+  - tabelas.lua
+variables:
+  header-includes:
+    - \usepackage{caption}
+    - \usepackage{multirow}

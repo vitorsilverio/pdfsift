@@ -97,5 +97,5 @@ O texto da legenda é montado como um parágrafo (`join_lines`: hifenização de
 ## Próximos passos
 
 1. 0.2.0-h: passar o retângulo da figura vetorial renderizada para `captions::find` (já funciona com qualquer retângulo); conferir ICASSP Fig. 1 (`Fig. 1`, 1,24 em) e Word Fig. 2 (0,40 em).
-2. Tabelas: o mesmo módulo pode procurar a legenda **acima** (`Tabela N`, `Table N`) quando a etapa de tabelas precisar.
+2. ~~Tabelas: procurar a legenda **acima**~~: feito na 0.5.0-c ([achado 031](031-legendas-de-tabela.md)).
 3. Ampliar `LABELS` só quando um PDF real com outro rótulo entrar no corpus.
