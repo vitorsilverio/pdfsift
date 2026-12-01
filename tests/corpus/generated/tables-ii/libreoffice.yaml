@@ -1,0 +1,7 @@
+# A4, 2 cm margins, pt-BR, justified body (the hard-tables reference). tabelas.lua writes
+# markers and 2-column sections as raw OpenDocument; libreoffice-odt.py (run by
+# gen-corpus.sh on the .odt) turns them into borders, captions below and section styles,
+# and adds the covered cells that pandoc's ODT writer omits.
+reference-doc: libreoffice-reference.odt
+filters:
+  - tabelas.lua
