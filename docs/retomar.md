@@ -12,7 +12,7 @@ Cinco agentes em worktrees manuais (`.worktrees/<nome>`, branch `agent/<nome>`):
 |---|---|---|
 | `agent/tabela-tags` | 0.5.0-a: spans pelas tags `TD`/`/ColSpan`/`/RowSpan`, emissão achatada | 029 |
 | `agent/tabela-fios` | 0.5.0-b: fios vetoriais; colspan geométrico só no cabeçalho | 030 |
-| `agent/legenda-tabela` | 0.5.0-c: legenda ligada à tabela, `caption` no JSON | 031 |
+| ~~`agent/legenda-tabela`~~ | Feito: merge em main. 0.5.0-c: legenda ligada à tabela, `caption` no JSON | 031 |
 | `agent/intrusao-direita` | 0.5.0-d: tabela que entra na medianiz pela coluna da direita | 032 |
 | `agent/corpus-tabelas` | 0.5.0-e: documento `tables-ii` no corpus e linha de base | 033 |
 
