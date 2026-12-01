@@ -352,7 +352,11 @@ fn resolve_calls(node: &mut Node) {
 fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> Node {
     let page = t.page();
     match &t.body {
-        Body::Grid { align, rows } => {
+        Body::Grid {
+            align,
+            rows,
+            header: header_rows,
+        } => {
             let mut rows: Vec<Vec<String>> = rows
                 .iter()
                 .map(|row| {
@@ -364,10 +368,12 @@ fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> No
                         .collect()
                 })
                 .collect();
+            // Header rows joined with ` / ` (decision 0006).
+            let h = (*header_rows).max(1).min(rows.len());
             let header = if rows.is_empty() {
                 Vec::new()
             } else {
-                rows.remove(0)
+                crate::layout::table::join_header(&rows.drain(..h).collect::<Vec<_>>())
             };
             Node::Table {
                 page: page.number,

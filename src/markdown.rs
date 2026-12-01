@@ -2162,24 +2162,42 @@ impl<'a> TableItem<'a> {
 /// fenced block with the words at their x position for an uncertain grid.
 fn table_text(t: &TableItem, ev: &DocEvidence, links: &[Link]) -> String {
     match &t.body {
-        Body::Grid { align, rows } => {
+        Body::Grid {
+            align,
+            rows,
+            header,
+        } => {
+            // Every row rendered first: the header rows (more than one under column-group
+            // labels) are joined into one with ` / ` (decision 0006).
+            let rendered: Vec<Vec<String>> = rows
+                .iter()
+                .map(|row| {
+                    let cells: Vec<Vec<RichChar>> = row
+                        .iter()
+                        .map(|cell| {
+                            let lines = t.cell_lines(cell);
+                            join_rich(&TableItem::segs(&lines), ev, links)
+                        })
+                        .collect();
+                    // Whole-row emphasis (a bold header) is the row's style (achado 022).
+                    let (bold, italic) = inline::row_style(&cells);
+                    cells
+                        .iter()
+                        .map(|cell| {
+                            let ctx = Context::Cell { bold, italic };
+                            inline::render(cell, ctx).replace('|', "\\|")
+                        })
+                        .collect()
+                })
+                .collect();
+            let h = (*header).max(1).min(rendered.len());
+            let head = table::join_header(&rendered[..h]);
             let mut out = String::new();
-            for (ri, row) in rows.iter().enumerate() {
+            for (ri, row) in std::iter::once(&head).chain(&rendered[h..]).enumerate() {
                 out.push('|');
-                let cells: Vec<Vec<RichChar>> = row
-                    .iter()
-                    .map(|cell| {
-                        let lines = t.cell_lines(cell);
-                        join_rich(&TableItem::segs(&lines), ev, links)
-                    })
-                    .collect();
-                // Whole-row emphasis (a bold header) is the row's style (achado 022).
-                let (bold, italic) = inline::row_style(&cells);
-                for cell in &cells {
-                    let ctx = Context::Cell { bold, italic };
-                    let t = inline::render(cell, ctx).replace('|', "\\|");
+                for t in row {
                     out.push(' ');
-                    out.push_str(&t);
+                    out.push_str(t);
                     out.push_str(if t.is_empty() { "|" } else { " |" });
                 }
                 out.push('\n');
@@ -2708,6 +2726,7 @@ mod tests {
                 .collect(),
             furniture: Vec::new(),
             chars: Vec::new(),
+            rules: Vec::new(),
         }
     }
 
@@ -3051,6 +3070,7 @@ mod tests {
         let cell = |t: &str| vec![vec![word(t, 0.0, 0.0)]];
         let grid = Body::Grid {
             align: vec![Align::Left, Align::Right],
+            header: 1,
             rows: vec![
                 vec![cell("Nome"), cell("Valor")],
                 vec![cell("a|b"), Vec::new()],

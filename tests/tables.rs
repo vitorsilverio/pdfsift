@@ -306,9 +306,11 @@ fn prose_never_becomes_a_table() {
     }
 }
 
-/// Third-party papers: the Word tables of arXiv 2509.09931 and Table 2 of the ICASSP
-/// paper are grids; Table 1 of the ICASSP paper (`table*`, a two-level header) is a
-/// layout block; the reference list next to it is not a table (achado 013).
+/// Third-party papers: the Word tables of arXiv 2509.09931 and both tables of the
+/// ICASSP paper are grids. Table 1 of the ICASSP paper (`table*`, group labels centred
+/// over three columns each, `\cmidrule` under them) gets its header joined with ` / `
+/// (decision 0009, achado 030); the reference list next to it is not a table (achado
+/// 013).
 #[test]
 fn third_party_tables() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/third-party/arxiv");
@@ -325,12 +327,38 @@ fn third_party_tables() {
         return;
     };
     let t = pipe_tables(&icassp);
-    assert_eq!(t.len(), 1, "{t:?}");
-    assert_eq!(t[0][0][0], "System");
-    assert_eq!(t[0].len(), 12);
+    assert_eq!(t.len(), 2, "{t:?}");
+    let t1 = &t[0];
+    assert_eq!(t1.len(), 12);
+    assert_eq!(
+        t1[0],
+        [
+            "System",
+            "Type",
+            "With Reverb / SIG ↑",
+            "With Reverb / BAK ↑",
+            "With Reverb / OVRL ↑",
+            "Without Reverb / SIG ↑",
+            "Without Reverb / BAK ↑",
+            "Without Reverb / OVRL ↑",
+            "Real Recording / SIG ↑",
+            "Real Recording / BAK ↑",
+            "Real Recording / OVRL ↑",
+        ]
+    );
+    assert_eq!(
+        t1[1],
+        [
+            "Noisy", "—", "1.760", "1.497", "1.392", "3.392", "2.618", "2.483", "3.053", "2.509",
+            "2.255"
+        ]
+    );
+    assert_eq!(t1[11][0], "MeanFlowSE FM(100)");
+    assert_eq!(t1[11][10], "**3.337**");
+    let t2 = &t[1];
+    assert_eq!(t2[0][0], "System");
+    assert_eq!(t2.len(), 12);
     // The best value of each column is bold (`NimbusRomNo9L-Medi`, achado 022).
-    assert_eq!(t[0][8], ["MeanFlowSE", "G", "8.5", "**0.013**", "40.7"]);
-    let blocks = fenced(&icassp);
-    assert_eq!(blocks.len(), 1, "{blocks:?}");
-    assert!(blocks[0].contains("With Reverb") && blocks[0].contains("3.681"));
+    assert_eq!(t2[8], ["MeanFlowSE", "G", "8.5", "**0.013**", "40.7"]);
+    assert!(fenced(&icassp).is_empty(), "{:?}", fenced(&icassp));
 }
