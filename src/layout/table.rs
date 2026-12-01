@@ -1810,4 +1810,200 @@ mod tests {
         ]);
         assert!(detect_with(&q, |_| false, |_| true).is_empty());
     }
+
+    // ------------------------------------------------------------ achado 030
+
+    #[test]
+    fn flatten_repeats_spanning_values() {
+        let c = |t: &str| vec![words(t, 0.0, 0.0)];
+        let cells = [
+            Spanned {
+                row: 0,
+                col: 0,
+                rows: 2,
+                cols: 1,
+                cell: c("Indicador"),
+            },
+            Spanned {
+                row: 0,
+                col: 1,
+                rows: 1,
+                cols: 2,
+                cell: c("1o"),
+            },
+            Spanned {
+                row: 1,
+                col: 1,
+                rows: 1,
+                cols: 1,
+                cell: c("2023"),
+            },
+            // Clipped: beyond the grid.
+            Spanned {
+                row: 1,
+                col: 2,
+                rows: 5,
+                cols: 5,
+                cell: c("2024"),
+            },
+        ];
+        let g = flatten(2, 3, &cells);
+        let t: Vec<Vec<String>> = g.iter().map(|r| r.iter().map(texts).collect()).collect();
+        assert_eq!(
+            t,
+            [["Indicador", "1o", "1o"], ["Indicador", "2023", "2024"]]
+        );
+        assert_eq!(flatten(1, 2, &[]), vec![vec![Cell::new(), Cell::new()]]);
+    }
+
+    #[test]
+    fn header_rows_join_with_a_slash() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let rows = [
+            s(&["", "With Reverb", "With Reverb"]),
+            s(&["System", "", ""]),
+            s(&["System", "SIG", "BAK"]),
+        ];
+        assert_eq!(
+            join_header(&rows),
+            ["System", "With Reverb / SIG", "With Reverb / BAK"]
+        );
+        assert!(join_header(&[]).is_empty());
+    }
+
+    /// Group labels on row 0 (`label_a` over columns 1–2, `Grupo dois` over 3–4),
+    /// sub-labels on row 1, four body rows. Columns are left-aligned at 150, 200, 250
+    /// and 300 (content 15 pt wide), the first one at 50.
+    fn grouped(label_a: (&str, f32)) -> Page {
+        let mut bs = vec![
+            block(&[(label_a.0, label_a.1, y(0))]),
+            block(&[("Grupo dois", 258.75, y(0))]),
+            column(&["Nome", "a", "b", "c", "d"], |_| 50.0),
+        ];
+        // `column` starts at y(0): move the first column one row down.
+        for l in &mut bs[2].lines {
+            shift_y(l, 12.0);
+        }
+        for (i, x) in [150.0, 200.0, 250.0, 300.0].into_iter().enumerate() {
+            let sub = ["SIG", "BAK", "SIG", "BAK"][i];
+            let vals = ["1.0", "2.0", "3.0", "4.0"];
+            let mut ls = vec![(sub, x, y(1))];
+            ls.extend(vals.iter().enumerate().map(|(k, v)| (*v, x, y(k + 2))));
+            bs.push(block(&ls));
+        }
+        page(bs)
+    }
+
+    fn shift_y(l: &mut Line, dy: f32) {
+        l.baseline += dy;
+        l.bbox.top += dy;
+        l.bbox.bottom += dy;
+        for w in &mut l.words {
+            w.baseline += dy;
+            w.bbox.top += dy;
+            w.bbox.bottom += dy;
+        }
+    }
+
+    #[test]
+    fn centred_group_labels_make_a_joined_header() {
+        // `Grupo um` (37.5 pt) centred on 150–215.
+        let p = grouped(("Grupo um", 163.75));
+        let ts = detect(&p, |_| true);
+        assert_eq!(ts.len(), 1);
+        let Body::Grid { header, .. } = &ts[0].body else {
+            panic!("expected a grid: {:?}", ts[0].body);
+        };
+        assert_eq!(*header, 2);
+        let (_, rows) = grid(&ts[0]);
+        assert_eq!(rows.len(), 6);
+        assert_eq!(
+            join_header(&rows[..2]),
+            [
+                "Nome",
+                "Grupo um / SIG",
+                "Grupo um / BAK",
+                "Grupo dois / SIG",
+                "Grupo dois / BAK"
+            ]
+        );
+        assert_eq!(rows[2], ["a", "1.0", "1.0", "1.0", "1.0"]);
+    }
+
+    #[test]
+    fn an_off_centre_group_label_needs_a_rule() {
+        // `Grupo xxxxx` (52.5 pt) ends with column 2: 0.63 em off the group's centre.
+        let mut p = grouped(("Grupo xxxxx", 162.5));
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
+        // A `\cmidrule` under it, over columns 1–2, between the label and sub-label rows.
+        p.rules = vec![Rect::new(149.0, 105.5, 216.0, 106.0)];
+        let ts = detect(&p, |_| true);
+        let (_, rows) = grid(&ts[0]);
+        assert_eq!(
+            join_header(&rows[..2])[1..3],
+            ["Grupo xxxxx / SIG", "Grupo xxxxx / BAK"]
+        );
+        // A rule elsewhere (under columns 3–4 only) does not help.
+        p.rules = vec![Rect::new(249.0, 105.5, 316.0, 106.0)];
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
+    }
+
+    /// Three columns; the third holds only its header (Chrome `images`: the cells are
+    /// icons). Variant C rejects that boundary (one row with text on both sides).
+    fn icon_table() -> Page {
+        page(vec![
+            column(&["Produtor", "LaTeX", "Typst", "Chrome"], |_| 50.0),
+            column(&["Tags", "nao", "sim", "sim"], |_| 150.0),
+            column(&["Resultado"], |_| 250.0),
+        ])
+    }
+
+    /// Two rule rows split at `joints` (Chrome draws one segment per column).
+    fn partitioned(joints: &[f32]) -> Vec<Rect> {
+        let mut xs = vec![45.0];
+        xs.extend_from_slice(joints);
+        xs.push(320.0);
+        [93.0, 103.0]
+            .iter()
+            .flat_map(|&yy| {
+                xs.windows(2)
+                    .map(move |w| Rect::new(w[0], yy, w[1], yy + 0.8))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn partitioned_rules_confirm_a_boundary() {
+        let mut p = icon_table();
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
+        p.rules = partitioned(&[145.0, 245.0]);
+        let ts = detect(&p, |_| true);
+        let (_, rows) = grid(&ts[0]);
+        assert_eq!(rows[0], ["Produtor", "Tags", "Resultado"]);
+        assert_eq!(rows[1], ["LaTeX", "nao", ""]);
+        // One rule row is not enough.
+        p.rules.truncate(3);
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
+    }
+
+    #[test]
+    fn partitioned_rules_deny_a_stripe_they_cross() {
+        let mut p = page(vec![
+            column(&["Item", "Cimento", "Areia", "Brita"], |_| 50.0),
+            column(&["Qtd", "120", "18", "22"], |t| r(t, 200.0)),
+            column(&["Unidade", "sacos", "m3", "m3"], |_| 220.0),
+        ]);
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Grid { .. }));
+        // The rules break only between the first two columns: the stripe at 200–220
+        // is crossed by both rows.
+        p.rules = partitioned(&[120.0]);
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
+        // Rules without joints (booktabs) say nothing about columns.
+        p.rules = vec![
+            Rect::new(45.0, 93.0, 320.0, 93.8),
+            Rect::new(45.0, 103.0, 320.0, 103.8),
+        ];
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Grid { .. }));
+    }
 }

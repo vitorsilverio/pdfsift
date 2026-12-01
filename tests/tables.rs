@@ -362,3 +362,35 @@ fn third_party_tables() {
     assert_eq!(t2[8], ["MeanFlowSE", "G", "8.5", "**0.013**", "40.7"]);
     assert!(fenced(&icassp).is_empty(), "{:?}", fenced(&icassp));
 }
+
+/// Chrome breaks its table rules at every column boundary (achado 030): in `images`,
+/// the `Resultado` column holds only icons, so variant C alone rejects its boundary
+/// (one row with text on both sides) and the table used to be a layout block; the rules
+/// confirm it. The other producers draw no partitioned rules and keep their output.
+#[test]
+fn partitioned_rules_confirm_a_column() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/generated/images/out");
+    let Some(md) = convert(&dir.join("chrome.pdf")) else {
+        return;
+    };
+    let t = pipe_tables(&md);
+    assert!(
+        t.iter()
+            .any(|t| t[0] == ["Produtor", "Gera tags", "Resultado"]
+                && t[1] == ["LaTeX", "não", ""]
+                && t.len() == 5),
+        "{t:?}"
+    );
+}
+
+/// The joined header of a two-level table is the same in `--json` (decision 0006).
+#[test]
+fn json_header_is_joined() {
+    let pdf = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/corpus/third-party/arxiv/2509.23299v2.pdf");
+    let Some(json) = convert_with(&pdf, &["--json", "--pages", "4"]) else {
+        return;
+    };
+    assert!(json.contains("\"With Reverb / SIG ↑\""), "{json}");
+    assert_eq!(json.matches("\"With Reverb\"").count(), 0, "{json}");
+}
