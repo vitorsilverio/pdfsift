@@ -20,6 +20,10 @@
 #   libreoffice-odt.py     Python script run on the .odt (path as its only argument, edited
 #                          in place) between pandoc and LibreOffice, for what pandoc's ODT
 #                          writer cannot express (e.g. cell borders; see tables-ii).
+#   make-handmade.py       The document is written by hand (no producer emits what it tests,
+#                          e.g. /Rotate 180 or an offset CropBox; see rotation): this script
+#                          writes out/handmade.pdf, source.md is only the ground truth, and
+#                          the producers are skipped.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -52,6 +56,19 @@ gen() {
     mkdir -p "$out"
     echo "== $name"
     cd "$dir"
+
+    if [ -f make-handmade.py ]; then
+        echo "   handmade (make-handmade.py)"
+        # The first Python that runs (on Windows, python3 may be the Store stub).
+        PYTHON=""
+        for p in python3 python; do
+            if "$p" -c "" >/dev/null 2>&1; then PYTHON=$p; break; fi
+        done
+        [ -n "$PYTHON" ] || { echo "error: make-handmade.py needs Python" >&2; exit 1; }
+        "$PYTHON" make-handmade.py
+        cd "$root"
+        return
+    fi
 
     if command -v lualatex >/dev/null 2>&1; then
         echo "   pandoc + lualatex"
