@@ -53,16 +53,21 @@ pub const ROW_OVERLAP: f32 = 0.1;
 /// tables of a page 4.79 em or more.
 pub const MERGE_GAP: f32 = 1.5;
 
-/// Groups farther apart than [`MERGE_GAP`] are still one table when a horizontal rule
-/// covers their common width in the gap, no other line lies in the gap, and either every
-/// word of both is in one tagged `Table`, or both are boxed by rules (one above the upper
-/// group and one below the lower group too, each within this distance): a ruled grid
-/// with generous cell padding. A rule in the gap alone is not enough: the bottom rule of
-/// a booktabs table is the only rule between it and the unruled table below it
-/// (tables-ii LaTeX, tables 8 and 9), and the top rule of a table lies right under prose
-/// split by an inline image (images Chrome p. 3). Boxed rows need a rule below the lower
-/// group, which a tall row with wrapped cells lacks (its other lines are not side by
-/// side), hence the tags. Google Docs (achado 039) pads cells so that
+/// Groups farther apart than [`MERGE_GAP`] are still one table when
+/// - every word of both, and of any line between them, is in one tagged `Table` (at any
+///   distance: the tags say so); or
+/// - without tags, a horizontal rule covers their common width in the gap, nothing else
+///   lies in the gap, and both are boxed by rules (one above the upper group and one
+///   below the lower group, each within this distance): a ruled grid with generous cell
+///   padding.
+///
+/// Google Docs (achado 039) pads cells so that one-line rows at 10 pt step 2.85 em,
+/// 1.95 em between cores, with a 2 pt rule in every gap; a row with a wrapped cell
+/// leaves 3.8 em with the wrapped line in the gap, which only the tags bridge. Separate
+/// tables of a page are 4.79 em or more apart (achado 013). A rule in the gap alone is
+/// not enough: the bottom rule of a booktabs table is the only rule between it and the
+/// unruled table below it (tables-ii LaTeX, tables 8 and 9), and the top rule of a
+/// table lies right under prose split by an inline image (images Chrome p. 3). Google Docs (achado 039) pads cells so that
 /// one-line rows at 10 pt step 2.85 em, 1.95 em between cores, with a 2 pt rule in
 /// every gap; separate tables of a page are 4.79 em or more apart (achado 013).
 pub const RULED_MERGE_GAP: f32 = 3.0;
@@ -402,23 +407,24 @@ fn candidates(
             && {
                 let size = m.size.max(g.size);
                 let gap = g.top - m.bottom;
+                let xs = (m.left.max(g.left), m.right.min(g.right));
+                // Lines of other blocks in the gap (a wrapped cell's last line).
+                let mut between = boxes.iter().filter(|b| {
+                    !m.blocks.contains(&b.block)
+                        && !g.blocks.contains(&b.block)
+                        && b.bottom > m.bottom
+                        && b.top < g.top
+                        && b.left < xs.1
+                        && b.right > xs.0
+                });
+                let tagged = one_tag_table(&m.blocks, &g.blocks, &tag_table)
+                    .is_some_and(|t| between.clone().all(|b| tag_table(b.block) == Some(t)));
                 gap <= MERGE_GAP * size
+                    || tagged
                     || gap <= RULED_MERGE_GAP * size
-                        && ruled_gap(
-                            (m.bottom, g.top),
-                            (m.left.max(g.left), m.right.min(g.right)),
-                            rules,
-                        )
-                        && (one_tag_table(&m.blocks, &g.blocks, &tag_table)
-                            || boxed_rows(m, &g, size, rules))
-                        && !boxes.iter().any(|b| {
-                            !m.blocks.contains(&b.block)
-                                && !g.blocks.contains(&b.block)
-                                && b.bottom > m.bottom
-                                && b.top < g.top
-                                && b.left < g.right.min(m.right)
-                                && b.right > g.left.max(m.left)
-                        })
+                        && ruled_gap((m.bottom, g.top), xs, rules)
+                        && boxed_rows(m, &g, size, rules)
+                        && between.next().is_none()
             }
         {
             m.blocks.extend(g.blocks);
@@ -494,14 +500,16 @@ fn boxed_rows(upper: &Group, lower: &Group, size: f32, rules: &[Rect]) -> bool {
         && ruled_gap((lower.bottom, lower.bottom + reach), xs, rules)
 }
 
-/// Whether every block of `a` and `b` lies in one tagged table (`tag_table`: the table of
-/// a block whose words are all cells of one `Table` element).
-fn one_tag_table(a: &[usize], b: &[usize], tag_table: impl Fn(usize) -> Option<u32>) -> bool {
+/// The tagged table holding every block of `a` and `b` (`tag_table`: the table of a
+/// block whose words are all cells of one `Table` element).
+fn one_tag_table(
+    a: &[usize],
+    b: &[usize],
+    tag_table: impl Fn(usize) -> Option<u32>,
+) -> Option<u32> {
     let mut it = a.iter().chain(b).map(|&i| tag_table(i));
-    let Some(Some(first)) = it.next() else {
-        return false;
-    };
-    it.all(|t| t == Some(first))
+    let first = it.next()??;
+    it.all(|t| t == Some(first)).then_some(first)
 }
 
 /// Whether horizontal rules lying between `ys.0` and `ys.1` (top-origin) cover

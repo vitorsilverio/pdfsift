@@ -8,7 +8,8 @@
 //! - the geometry made a grid: the tags must give the same number of columns (rows are
 //!   what tags know exactly and geometry guesses: a wrapped header line is a row to it);
 //! - the geometry fell back to a layout block: the tags must hold a merged cell
-//!   (`/ColSpan` or `/RowSpan` > 1), the reason geometry gives up (achado 006, finding 4).
+//!   (`/ColSpan` or `/RowSpan` > 1), the reason geometry gives up (achado 006, finding 4),
+//!   or every row must have a cell in every column (achado 039).
 //!
 //! Otherwise the geometric result stays. Placement follows the HTML table model (each
 //! cell takes the next free slot of its row, after the slots taken by row spans from
@@ -177,7 +178,11 @@ pub(super) fn rebuild(
         // 7 `TR`, LibreOffice tagged T9 7 against 6), and puts two cells of a rowspan
         // in one (LibreOffice tagged T3: 6 against 7), achado 029.
         Body::Grid { align, .. } => align.len() == ncols,
-        Body::Layout { .. } => merged,
+        // A layout block, or a grid the tags fill completely: every row has a cell in
+        // every column. Google Docs (achado 039) wraps cells at a pitch (1.72 em) close to
+        // the padded row pitch, so the geometry cannot tell wrapped lines from rows; its
+        // tags hold every cell, empty ones included.
+        Body::Layout { .. } => merged || rows.iter().all(|row| row.len() == ncols),
     };
     if !consistent || !reads_in_order(&rows, &placed.cols) {
         return None;
