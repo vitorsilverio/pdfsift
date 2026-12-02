@@ -53,7 +53,7 @@ pdfsift file.pdf --pages 10-12    # a slice ("3", "2-4", "1,5-7"), to fit a cont
 pdfsift file.pdf --no-page-markers
 pdfsift file.pdf --assets figs/   # where images go
 pdfsift file.pdf --no-images      # text only, images as [image: caption]
-pdfsift file.pdf --json           # the same content as JSON items, each with its page
+pdfsift file.pdf --json           # the same content as JSON items, each with its page (schema: docs/schema/pdfsift.schema.json)
 pdfsift mcp                       # MCP server on stdio (pdf_info, pdf_toc, pdf_to_markdown)
 ```
 
