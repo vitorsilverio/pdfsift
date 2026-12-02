@@ -262,3 +262,68 @@ fn whole_corpus_validates_against_the_schema() {
     }
     eprintln!("item types seen: {seen_types:?}");
 }
+
+/// Decision 0010 on the Markdown side, over the whole corpus with `--no-images`: the
+/// metadata comment is the first line, one `<!-- page: N -->` per page in order (none
+/// with `--no-page-markers`, the rest unchanged), no image link and no empty image mark,
+/// and every comment is one of the documented forms.
+#[test]
+fn markdown_comments_follow_decision_0010() {
+    for pdf in corpus() {
+        let p = pdf.to_str().expect("UTF-8 path");
+        let name = pdf.file_name().and_then(|n| n.to_str()).expect("file name");
+        let Some(md) = run(&[p, "--no-images"]) else {
+            return;
+        };
+        let Some(bare) = run(&[p, "--no-images", "--no-page-markers"]) else {
+            return;
+        };
+        let first = md.lines().next().unwrap_or("");
+        let head = format!("<!-- pdfsift: source={name} pages=");
+        assert!(
+            first.starts_with(&head) && first.ends_with(" -->"),
+            "{p}: first line {first:?}"
+        );
+        assert!(!first.contains(" images="), "{p}: --no-images wrote images");
+        let total: usize = first
+            .trim_end_matches(" -->")
+            .rsplit('/')
+            .next()
+            .and_then(|n| n.parse().ok())
+            .unwrap_or_else(|| panic!("{p}: no page total in {first:?}"));
+        let markers: Vec<usize> = md
+            .lines()
+            .filter_map(|l| l.strip_prefix("<!-- page: ")?.strip_suffix(" -->"))
+            .map(|n| n.parse().expect("page number"))
+            .collect();
+        assert_eq!(
+            markers,
+            (1..=total).collect::<Vec<_>>(),
+            "{p}: page markers"
+        );
+        assert_eq!(bare.lines().next(), Some(first), "{p}");
+        let content = |s: &str| -> Vec<String> {
+            s.lines()
+                .filter(|l| !l.is_empty() && !l.starts_with("<!-- page: "))
+                .map(str::to_string)
+                .collect()
+        };
+        assert!(!bare.contains("<!-- page: "), "{p}: --no-page-markers");
+        assert_eq!(content(&bare), content(&md), "{p}: --no-page-markers");
+        for l in md.lines() {
+            assert!(
+                !l.starts_with("!["),
+                "{p}: image link with --no-images: {l}"
+            );
+            assert!(!l.starts_with(r"\[image: \]"), "{p}: empty image mark");
+            if l.starts_with("<!--") {
+                assert!(
+                    ["<!-- pdfsift: ", "<!-- page: ", "<!-- figure text: "]
+                        .iter()
+                        .any(|f| l.starts_with(f)),
+                    "{p}: undocumented comment {l}"
+                );
+            }
+        }
+    }
+}
