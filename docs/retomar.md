@@ -10,7 +10,7 @@ Cinco agentes em worktrees manuais (`.worktrees/<nome>`, branch `agent/<nome>`):
 
 | Branch | Microtarefa | Achado |
 |---|---|---|
-| `agent/snapshots` | 0.6.0-a: snapshots de Markdown e JSON do corpus | 034 |
+| ~~`agent/snapshots`~~ | 0.6.0-a: snapshots (merge 2026-12-02) | 034 |
 | `agent/fuzz` | 0.6.0-b: fuzzing, sem pânico nem laço | 035 |
 | `agent/criptografados` | 0.6.0-c: PDFs criptografados | 036 |
 | `agent/rotacao` | 0.6.0-d: páginas giradas, CropBox, texto girado | 037 |
