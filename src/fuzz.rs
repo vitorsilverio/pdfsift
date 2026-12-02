@@ -840,3 +840,48 @@ fn fuzz_pure_stages() {
         slowest.0, slowest.1
     );
 }
+
+#[test]
+#[ignore]
+fn probe_file() {
+    use crate::layout::{columns, extract, group};
+    use pdfium_render::prelude::PdfiumLibraryBindingsAccessor;
+    let Ok(path) = std::env::var("PDFSIFT_PROBE") else {
+        return;
+    };
+    let pdfium = crate::engine::load().unwrap();
+    let doc = crate::engine::open(pdfium, std::path::Path::new(&path), None).unwrap();
+    let raw = crate::tags::RawDoc::open(doc.bindings(), &path);
+    for (i, page) in doc.pages().iter().enumerate() {
+        let s = Instant::now();
+        let rp = raw.as_ref().and_then(|r| r.page(i as _));
+        let chars = extract::page_chars(&page, rp.as_ref());
+        let rules = extract::page_rules(&page);
+        eprintln!(
+            "p{i} extract {:?} chars={} rules={}",
+            s.elapsed(),
+            chars.len(),
+            rules.len()
+        );
+        let s = Instant::now();
+        let (ws, _) = group::words_with_hints(&chars);
+        eprintln!("p{i} words {:?} n={}", s.elapsed(), ws.len());
+        let s = Instant::now();
+        let split = columns::split(ws, &rules);
+        eprintln!("p{i} columns {:?} regions={}", s.elapsed(), split.len());
+        for (region, ws) in split {
+            let s = Instant::now();
+            let ls = group::lines_in(ws, Some((region.rect.left, region.rect.right)));
+            eprintln!("p{i} lines {:?} n={}", s.elapsed(), ls.len());
+            let s = Instant::now();
+            let bs = group::blocks(ls);
+            eprintln!("p{i} blocks {:?} n={}", s.elapsed(), bs.len());
+        }
+    }
+    let s = Instant::now();
+    let pages = crate::layout::analyze_document(&doc, raw.as_ref());
+    eprintln!("analyze {:?}", s.elapsed());
+    let s = Instant::now();
+    let md = markdown::render(&pages, &[], &Options::default());
+    eprintln!("render {:?} {}", s.elapsed(), md.markdown.len());
+}
