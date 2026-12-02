@@ -222,8 +222,119 @@ impl std::error::Error for PdfError {}
 /// something else (an HTML error page saved as `.pdf`, a ZIP, a text file).
 const HEADER_WINDOW: u64 = 1024;
 
+/// Permission bit 5 of `/P` (ISO 32000-1, table 22; value 0x10): "copy or otherwise
+/// extract text and graphics". Bit 10 (0x200, extraction for accessibility) is
+/// deprecated by ISO 32000-2 and not consulted.
+const PERM_EXTRACT: u32 = 1 << 4;
+
+/// What the standard security handler says about an open document (finding 036).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Security {
+    /// Security handler revision: 2 (RC4 40-bit), 3 (RC4 up to 128-bit), 4 (RC4 or
+    /// AES-128), 5 and 6 (AES-256); `None` when not encrypted.
+    pub revision: Option<u8>,
+    /// Permission flags in effect: every bit when the owner password opened the file.
+    /// Read for `dump`; only bit 5 drives behavior.
+    pub permissions: u32,
+    /// Permission flags as written in the file (`/P`).
+    pub user_permissions: u32,
+}
+
+impl Security {
+    pub fn encrypted(&self) -> bool {
+        self.revision.is_some()
+    }
+
+    /// The owner forbids copying text, and the file was not opened with the owner
+    /// password (which grants every permission).
+    pub fn copy_restricted(&self) -> bool {
+        self.encrypted() && self.permissions & PERM_EXTRACT == 0
+    }
+}
+
+/// The warning for a file whose permissions forbid copying text. pdfsift converts it
+/// anyway: whoever runs it has the file and its key (an empty user password is no
+/// secret), so refusing would protect nothing and just send the user to a tool that
+/// ignores the flag; the warning keeps the restriction visible (decided in finding 036).
+pub fn permission_warning(path: &Path, security: &Security) -> Option<String> {
+    security.copy_restricted().then(|| {
+        format!(
+            "{}: its permissions forbid copying text; converted anyway, so make sure you may use its content",
+            path.display()
+        )
+    })
+}
+
+/// A document opened by [`open`], with the raw handle the extraction needs.
+pub struct Opened<'a> {
+    pub doc: PdfDocument<'a>,
+    /// Second handle on the same file for what the high-level API lacks (tags.rs);
+    /// `None` only if PDFium fails to open the file twice.
+    pub raw: Option<crate::tags::RawDoc<'a>>,
+    /// Encryption and permissions; unencrypted when `raw` is `None`.
+    pub security: Security,
+    /// The file does not open without the password given (a user password).
+    pub needs_password: bool,
+    /// One line per thing the caller should know: a `--password` that was wrong but
+    /// not needed, a copy restriction.
+    pub warnings: Vec<String>,
+}
+
 /// Opens `path` and turns PDFium's load failures into [`PdfError`]s.
+///
+/// A wrong `password` on a file that opens without one is dropped with a warning
+/// instead of failing: PDFium tries a given password as the user and the owner
+/// password but never falls back to the empty one (finding 036), and an agent that
+/// passes a password just in case should not be stopped by a file that needs none.
 pub fn open<'a>(
+    pdfium: &'a Pdfium,
+    path: &Path,
+    password: Option<&str>,
+) -> Result<Opened<'a>, PdfError> {
+    let (doc, password, mut warnings) = match load_file(pdfium, path, password) {
+        Ok(doc) => (doc, password, Vec::new()),
+        Err(
+            e @ PdfError::Encrypted {
+                password_given: true,
+                ..
+            },
+        ) => match load_file(pdfium, path, None) {
+            Ok(doc) => {
+                let warning = format!(
+                    "the --password given is wrong, but {} opens without one; omit --password",
+                    path.display()
+                );
+                (doc, None, vec![warning])
+            }
+            Err(_) => return Err(e),
+        },
+        Err(e) => return Err(e),
+    };
+    // An owner password also opens a file whose user password is empty: only a
+    // failed load without it tells that the password is needed.
+    let needs_password =
+        password.is_some_and(|p| !p.is_empty()) && load_file(pdfium, path, None).is_err();
+    let raw =
+        crate::tags::RawDoc::open_with_password(doc.bindings(), &path.to_string_lossy(), password);
+    let security = raw.as_ref().map_or(
+        Security {
+            revision: None,
+            permissions: u32::MAX,
+            user_permissions: u32::MAX,
+        },
+        crate::tags::RawDoc::security,
+    );
+    warnings.extend(permission_warning(path, &security));
+    Ok(Opened {
+        doc,
+        raw,
+        security,
+        needs_password,
+        warnings,
+    })
+}
+
+fn load_file<'a>(
     pdfium: &'a Pdfium,
     path: &Path,
     password: Option<&str>,
@@ -321,6 +432,32 @@ mod tests {
         assert_eq!(preview(b"PK\x03\x04\x14\x00"), "PK....");
         assert_eq!(preview(b"0123456789abcdefghij"), "0123456789abcdef");
         assert_eq!(preview(b""), "");
+    }
+
+    #[test]
+    fn copy_restriction_reads_bit_5_only() {
+        let sec = |revision, permissions| Security {
+            revision,
+            permissions,
+            user_permissions: permissions,
+        };
+        // Values measured on tests/corpus/encrypted (finding 036).
+        assert!(sec(Some(2), 0xFFFF_FFC0).copy_restricted());
+        assert!(sec(Some(6), 0xFFFF_F2C0).copy_restricted());
+        assert!(!sec(Some(4), 0xFFFF_FFFC).copy_restricted());
+        // Bit 10 (accessibility) alone does not lift it, nor matter when bit 5 is set.
+        assert!(sec(Some(3), 0xFFFF_FFFC & !0x10).copy_restricted());
+        assert!(!sec(Some(3), 0xFFFF_FFFC & !0x200).copy_restricted());
+        // Not encrypted: whatever PDFium reports, nothing is restricted.
+        assert!(!sec(None, 0).copy_restricted());
+        let p = Path::new("x.pdf");
+        assert_eq!(permission_warning(p, &sec(None, 0)), None);
+        let w = permission_warning(p, &sec(Some(2), 0xFFFF_FFC0)).expect("warning");
+        assert!(
+            w.starts_with("x.pdf: its permissions forbid copying text;"),
+            "{w}"
+        );
+        assert!(!w.contains('\n'));
     }
 
     #[test]

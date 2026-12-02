@@ -15,7 +15,7 @@ use anyhow::Result;
 use pdfium_render::prelude::*;
 use serde::Serialize;
 
-use crate::{convert, engine, layout, markdown, tags};
+use crate::{convert, engine, layout, markdown};
 
 /// Where the entries come from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -142,9 +142,10 @@ pub fn text(toc: &Toc) -> String {
 /// destination, else the headings of the conversion pipeline.
 pub fn toc(path: &Path, password: Option<&str>) -> Result<Toc> {
     let pdfium = engine::load()?;
-    let doc = engine::open(pdfium, path, password)?;
+    let opened = engine::open(pdfium, path, password)?;
+    let doc = &opened.doc;
     let pages = usize::try_from(doc.pages().len()).unwrap_or(0);
-    let outline = convert::outline(&doc);
+    let outline = convert::outline(doc);
     if !outline.is_empty() {
         let raw: Vec<(u8, String, usize)> = outline
             .into_iter()
@@ -152,9 +153,7 @@ pub fn toc(path: &Path, password: Option<&str>) -> Result<Toc> {
             .collect();
         return Ok(build(Source::Outline, pages, &raw));
     }
-    let raw_doc =
-        tags::RawDoc::open_with_password(doc.bindings(), &path.to_string_lossy(), password);
-    let analyzed = layout::analyze_document(&doc, raw_doc.as_ref());
+    let analyzed = layout::analyze_document(doc, opened.raw.as_ref());
     let out = markdown::render(&analyzed, &[], &markdown::Options::default());
     Ok(build(Source::Headings, pages, &out.headings))
 }

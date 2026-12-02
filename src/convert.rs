@@ -176,19 +176,19 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
 pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
     let pdfium = engine::load()?;
     let password = opts.password.as_deref();
-    let doc = engine::open(pdfium, file, password)?;
+    let opened = engine::open(pdfium, file, password)?;
+    let doc = &opened.doc;
+    let raw_doc = &opened.raw;
     let count = usize::try_from(doc.pages().len()).unwrap_or(0);
     check_selection(file, count, opts.pages.as_deref())?;
-    let raw_doc =
-        tags::RawDoc::open_with_password(doc.bindings(), &file.to_string_lossy(), password);
-    let pages = layout::analyze_document(&doc, raw_doc.as_ref());
+    let pages = layout::analyze_document(doc, raw_doc.as_ref());
     let selected: Option<BTreeSet<usize>> = opts.pages.as_ref().map(|p| {
         p.iter()
             .filter_map(|&i| usize::try_from(i).ok())
             .map(|i| i + 1)
             .collect()
     });
-    let mut warnings = Vec::new();
+    let mut warnings = opened.warnings.clone();
     let mut assets = match &opts.images {
         None => None,
         Some(dir) => {
@@ -200,7 +200,7 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
         }
     };
     let (scans, scan_warnings) = scan_notes(
-        &doc,
+        doc,
         raw_doc.as_ref(),
         &pages,
         selected.as_ref(),
@@ -208,7 +208,7 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
     );
     warnings.extend(scan_warnings);
     let (found, figure_labels, report) = collect_images(
-        &doc,
+        doc,
         raw_doc.as_ref(),
         &pages,
         selected.as_ref(),
@@ -258,16 +258,16 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
         images: found,
         scans,
         figures: figure_labels,
-        links: crate::links::document_links(&doc),
+        links: crate::links::document_links(doc),
         lang: raw_doc.as_ref().and_then(tags::RawDoc::language),
     };
     let text = if opts.json {
-        let mut jdoc = json::document(&pages, &outline(&doc), &mopts);
+        let mut jdoc = json::document(&pages, &outline(doc), &mopts);
         warnings.append(&mut jdoc.warnings);
         jdoc.warnings = warnings.clone();
         json::to_string(&jdoc)
     } else {
-        let out = markdown::render(&pages, &outline(&doc), &mopts);
+        let out = markdown::render(&pages, &outline(doc), &mopts);
         warnings.extend(out.warnings);
         out.markdown
     };

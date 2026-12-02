@@ -45,8 +45,12 @@ pub struct Info {
     pub version: Option<String>,
     #[serde(skip_serializing_if = "Metadata::is_empty")]
     pub metadata: Metadata,
-    /// Has a security handler (opened with an empty user password).
+    /// Has a security handler (standard encryption, any revision).
     pub encrypted: bool,
+    /// It opens only with a user password (`--password`); the next commands need it too.
+    pub password_required: bool,
+    /// Its permissions forbid copying text; pdfsift converts it anyway (finding 036).
+    pub copy_restricted: bool,
     /// Has a structure tree (tagged PDF).
     pub tagged: bool,
     /// Outline (bookmark) entries that point to a page.
@@ -133,21 +137,14 @@ pub struct PageSize {
 /// Analyses `path` and summarises it (needs PDFium).
 pub fn info(path: &Path, password: Option<&str>) -> Result<Info> {
     let pdfium = engine::load()?;
-    let doc = engine::open(pdfium, path, password)?;
-    let raw = tags::RawDoc::open_with_password(doc.bindings(), &path.to_string_lossy(), password);
-    let pages = layout::analyze_document(&doc, raw.as_ref());
-    let outline = convert::outline(&doc);
-    let (scans, _) = convert::scan_notes(&doc, raw.as_ref(), &pages, None, None);
+    let opened = engine::open(pdfium, path, password)?;
+    let (doc, raw) = (&opened.doc, &opened.raw);
+    let pages = layout::analyze_document(doc, raw.as_ref());
+    let outline = convert::outline(doc);
+    let (scans, _) = convert::scan_notes(doc, raw.as_ref(), &pages, None, None);
     let mut warnings = Vec::new();
-    let (images, figures, report) = convert::collect_images(
-        &doc,
-        raw.as_ref(),
-        &pages,
-        None,
-        &scans,
-        None,
-        &mut warnings,
-    );
+    let (images, figures, report) =
+        convert::collect_images(doc, raw.as_ref(), &pages, None, &scans, None, &mut warnings);
     let md = markdown::render(
         &pages,
         &outline,
@@ -163,7 +160,7 @@ pub fn info(path: &Path, password: Option<&str>) -> Result<Info> {
             images,
             scans: scans.clone(),
             figures,
-            links: crate::links::document_links(&doc),
+            links: crate::links::document_links(doc),
             lang: raw.as_ref().and_then(tags::RawDoc::language),
         },
     );
@@ -184,12 +181,6 @@ pub fn info(path: &Path, password: Option<&str>) -> Result<Info> {
         created: get(PdfDocumentMetadataTagType::CreationDate).map(|d| pdf_date(&d)),
         modified: get(PdfDocumentMetadataTagType::ModificationDate).map(|d| pdf_date(&d)),
     };
-    // An unknown revision (5 and 6, AES-256) is still a security handler.
-    let encrypted = !matches!(
-        doc.permissions().security_handler_revision(),
-        Ok(PdfSecurityHandlerRevision::Unprotected)
-    );
-
     let page_kinds: Vec<Kind> = pages
         .iter()
         .map(|p| match scans.get(&p.number) {
@@ -205,7 +196,9 @@ pub fn info(path: &Path, password: Option<&str>) -> Result<Info> {
         pages: pages.len(),
         version: version(doc.version()),
         metadata,
-        encrypted,
+        encrypted: opened.security.encrypted(),
+        password_required: opened.needs_password,
+        copy_restricted: opened.security.copy_restricted(),
         tagged: raw.as_ref().is_some_and(tags::RawDoc::is_tagged),
         outline_entries: outline.len(),
         page_sizes: page_sizes(pages.iter().map(|p| (p.width, p.height))),
@@ -263,7 +256,14 @@ impl Info {
                 line(k, v);
             }
         }
-        line("encrypted", yes_no(self.encrypted));
+        let mut encrypted = yes_no(self.encrypted).to_string();
+        if self.password_required {
+            encrypted.push_str("; needs a password");
+        }
+        if self.copy_restricted {
+            encrypted.push_str("; its permissions forbid copying text (pdfsift converts anyway)");
+        }
+        line("encrypted", &encrypted);
         line("tagged", yes_no(self.tagged));
         line(
             "outline",
@@ -475,7 +475,11 @@ fn shell_quote(s: &str) -> String {
 }
 
 fn suggestions(info: &Info) -> Vec<String> {
-    let file = shell_quote(&info.file);
+    let mut file = shell_quote(&info.file);
+    // A placeholder, never the password itself: the report may be logged or shared.
+    if info.password_required {
+        file.push_str(" --password <password>");
+    }
     let mut out = Vec::new();
     if info.outline_entries > 0 {
         out.push(format!("pdfsift toc {file}"));
