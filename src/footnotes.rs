@@ -244,30 +244,38 @@ fn note_sized(page: &Page, b: &Block, body: f32) -> bool {
     b.size <= NOTE_RATIO * body || tagged_note(page, b)
 }
 
-/// In the note area: a note-sized block (not figure text or code) with no body-sized
-/// block below it in its x-range. The note area is the bottom of the page or of its
-/// column (ICASSP's notes close column 2).
-fn in_note_area(page: &Page, bi: usize, body: f32) -> bool {
+/// In the note area, per block of the page: a note-sized block (not figure text or code)
+/// with no body-sized block below it in its x-range. The note area is the bottom of the
+/// page or of its column (ICASSP's notes close column 2). Computed once per page: asking
+/// block by block re-measured every other block, which took 9 s on a fuzzed page of
+/// 16 000 blocks (achado 035).
+fn note_area(page: &Page, body: f32) -> Vec<bool> {
     let blocks = &page.blocks;
-    let Some(b) = blocks.get(bi) else {
-        return false;
-    };
-    if has_figure(b) || b.style.mono || !note_sized(page, b, body) {
-        return false;
-    }
-    !blocks.iter().enumerate().any(|(oi, o)| {
-        oi != bi
-            && !has_figure(o)
-            && !note_sized(page, o, body)
-            && o.bbox.top > b.bbox.top
-            && o.bbox.h_overlap(&b.bbox) > 0.0
-    })
+    let figure: Vec<bool> = blocks.iter().map(has_figure).collect();
+    let sized: Vec<bool> = blocks.iter().map(|b| note_sized(page, b, body)).collect();
+    let blockers: Vec<usize> = (0..blocks.len())
+        .filter(|&i| !figure[i] && !sized[i])
+        .collect();
+    blocks
+        .iter()
+        .enumerate()
+        .map(|(bi, b)| {
+            if figure[bi] || b.style.mono || !sized[bi] {
+                return false;
+            }
+            !blockers.iter().any(|&oi| {
+                let o = &blocks[oi];
+                oi != bi && o.bbox.top > b.bbox.top && o.bbox.h_overlap(&b.bbox) > 0.0
+            })
+        })
+        .collect()
 }
 
-/// Footnote candidates of a page: blocks in the note area opening with a mark.
-fn footnote_blocks(page: &Page, body: f32) -> Vec<(usize, BlockNotes)> {
+/// Footnote candidates of a page: blocks in the note area (`area`, from [`note_area`])
+/// opening with a mark.
+fn footnote_blocks(page: &Page, area: &[bool]) -> Vec<(usize, BlockNotes)> {
     (0..page.blocks.len())
-        .filter(|&bi| in_note_area(page, bi, body))
+        .filter(|&bi| area.get(bi).copied().unwrap_or(false))
         .filter_map(|bi| block_notes(&page.blocks[bi]).map(|n| (bi, n)))
         .collect()
 }
@@ -374,8 +382,12 @@ pub(crate) fn apply(pages: &mut [Page], body: f32) -> Notes {
     }
 
     // Candidates.
-    let foot: Vec<Vec<(usize, BlockNotes)>> =
-        pages.iter().map(|p| footnote_blocks(p, body)).collect();
+    let area: Vec<Vec<bool>> = pages.iter().map(|p| note_area(p, body)).collect();
+    let foot: Vec<Vec<(usize, BlockNotes)>> = pages
+        .iter()
+        .zip(&area)
+        .map(|(p, a)| footnote_blocks(p, a))
+        .collect();
     let end: Vec<Vec<(Vec<usize>, u32)>> = pages.iter().map(endnotes).collect();
     let mut calls = Vec::new();
     for (pi, p) in pages.iter().enumerate() {
@@ -457,7 +469,8 @@ pub(crate) fn apply(pages: &mut [Page], body: f32) -> Notes {
                 carry = None;
                 continue;
             }
-            if !(in_note_area(p, bi, body) && block_notes(b).is_none()) {
+            let in_area = area[pi].get(bi).copied().unwrap_or(false);
+            if !(in_area && block_notes(b).is_none()) {
                 current = None;
                 continue;
             }
