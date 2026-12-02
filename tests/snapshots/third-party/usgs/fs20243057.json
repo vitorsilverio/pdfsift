@@ -1,0 +1,322 @@
+{
+  "source": "fs20243057.pdf",
+  "pages": {
+    "selected": [
+      1,
+      2
+    ],
+    "total": 2
+  },
+  "images_dir": "fs20243057_assets/",
+  "warnings": [],
+  "items": [
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Observing Systems Division"
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 1,
+      "text": "U.S. Geological Survey National Groundwater Climate Response Network"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "The U.S. Geological Survey’s National Water Monitoring Network is a set of national water data collection networks that support the U.S. Geological Survey’s mission to protect life, property, the environment, and the economy of the Nation."
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 1,
+      "text": "What is the U.S. Geological Survey National Groundwater Climate Response Network?"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "The U.S. Geological Survey’s (USGS) National Water Monitoring Network is a network of networks that includes the Climate Response Network (CRN). The CRN is a network of wells selected to monitor the effects of climate variability, including droughts, on groundwater systems within the United States, Puerto Rico, and the U.S. Virgin Islands. The primary purpose of the CRN is to monitor these effects on groundwater levels in unconfined or near-surface confined aquifers that are minimally affected by pumping or other human-induced stresses."
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 1,
+      "text": "The Climate Response Network is Designed to Help Answer Two Important Questions"
+    },
+    {
+      "type": "list",
+      "page": 1,
+      "ordered": false,
+      "items": [
+        {
+          "text": "What are the current conditions of our Nation’s groundwater levels?",
+          "depth": 0
+        },
+        {
+          "text": "How are climatic conditions affecting our Nation’s groundwater levels?",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "The CRN provides the water-level data needed to understand how changing climate affects groundwater systems nationwide. Data provided by the CRN form the basis for assessments and models that characterize the connections between climate and groundwater levels (depth to water below land surface)."
+    },
+    {
+      "type": "image",
+      "page": 1,
+      "path": "fs20243057_assets/p001-01.png",
+      "alt": "Figure 1. The 2024 federally funded National Groundwater Climate Response Network sites.",
+      "kind": "figure"
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 1,
+      "text": "Building on Decades of Monitoring"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Water-level measurements from observation wells are the primary source of information about the effects of hydrologic stresses on groundwater systems (Taylor and Alley, 2001). The USGS uses consistent data-collection and quality-control methods to measure real-time water levels nationwide at more than 2,000 sites (United States Geological Survey, 2024b). A subset of these wells is included in the CRN."
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "The CRN network is designed is to have at least 1 monitored site within each of the Nation’s 366 climate divisions in the United States, Puerto Rico, and the Virgin Islands (United States Geological Survey, 2016; Luo and others, 2024; National Oceanic and Atmospheric Administration, 2024). In 2006, the CRN operated approximately 140 federally funded wells (Cunningham and others, 2007). At its peak (2021–23), the CRN included federally funded data collection at 256 sites representing nearly 70 percent of the Nation’s climate divisions."
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 1,
+      "text": "The Climate Response Network in 2024"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "In 2024, the USGS monitors 186 federally funded wells located within about 51 percent of the Nation’s climate divisions across the United States and its territories as part of the CRN (fig. 1). The CRN also includes over 400 supplemental sites located mostly in the eastern United States monitored in cooperation with State, Local, Regional, Tribal, or other Federal partners."
+    },
+    {
+      "type": "list",
+      "page": 1,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Federally-funded sites: These sites are authorized by the SECURE Water Act of 2009 (U.S. Congress, 2009) through the USGS Groundwater and Streamflow Information Program (U.S. Geological Survey, 2024a). Groundwater levels are continuously measured at 15- to 60-minute intervals with water level sensors and regularly transmit data to USGS databases. These data are available for viewing on the Water Data for the Nation website (U.S. Geological Survey, 2024b).",
+          "depth": 0
+        },
+        {
+          "text": "Supplemental sites: The frequency of groundwater-level measurements ranges from periodic (monthly–quarterly) manual measurements to continuously measured. Currently, there are over 300 real-time supplemental sites in the CRN.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Fact Sheet 2024–3057"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "U.S. Department of the Interior U.S. Geological Survey"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "January 2025"
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "Criteria for Climate Response Network Sites"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Generally, observation wells tend to be concentrated in areas where aquifers are heavily developed. In contrast, the CRN sites (fig. 2) are intentionally located away from the influence of water-supply pumping, irrigation, and other human activities to allow for monitoring of the natural effects of climate variability. Additionally, the following are the criteria for inclusion in the CRN:"
+    },
+    {
+      "type": "list",
+      "page": 2,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Open to a single, known hydrogeologic unit;",
+          "depth": 0
+        },
+        {
+          "text": "Located in unconfined aquifers or near-surface confined aquifers;",
+          "depth": 0
+        },
+        {
+          "text": "Known well construction;",
+          "depth": 0
+        },
+        {
+          "text": "Long-term accessibility; and",
+          "depth": 0
+        },
+        {
+          "text": "Unlikely to go dry.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "image",
+      "page": 2,
+      "path": "fs20243057_assets/p002-01.png",
+      "alt": "Figure 2. U.S. Geological Survey (USGS) hydrologic technician measures a groundwater level at a Climate Response Network monitoring well in Worcester County, Massachusetts (USGS station 422058072085101). Photograph by Samuel Banas, USGS, October 2022.",
+      "kind": "image"
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "Data Access"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Data are available through the USGS Groundwater Climate Response Network websites accessible at https://rconnect.usgs.gov/crnmap/CRNmap.html and https://dashboard.waterdata.usgs.gov/."
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "References Cited"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Cunningham, W.L., Geiger, L.H., and"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Karavitis, G.A., 2007, U.S. Geological Survey Ground-Water Climate Response Network: U.S. Geological Survey Fact Sheet 2007–3003, 4 p. [Also available at https://pubs.usgs.gov/fs/2007/3003/.]"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Luo, X., Frazier, A.G., Diaz, H.F.,"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Longman, R., and Giambelluca, T.W., 2024, Routine climate monitoring in the state of Hawai‘i—Establishment of State climate divisions: Bulletin of the American Meteorology Society,"
+    },
+    {
+      "type": "list",
+      "page": 2,
+      "ordered": false,
+      "items": [
+        {
+          "text": "v. 5, no. 6, 17 p., accessed November 25, 2024, at https://doi.org/10.1175/BAMS-D-23-0236.1.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "Tracking the Response of Climate Variability in Our Nation’s Groundwater Systems"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "The collection of water-level data to adequately assess water-level trends, including the effects of climate variability and regional aquifer development, typically requires years or decades (Taylor and Alley, 2001). Currently, the average period of record among the federally funded CRN sites is over 37 years, and 53 of the 186 sites have over 50 years of groundwater level records. The longest running CRN well is a 31-foot-deep, hand-dug well located in Oneida County, New York (USGS station 433112075091501), that has groundwater measurements from 1926 to present (fig. 3)."
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "National Oceanic and Atmospheric"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Administration, 2024, Geographical reference maps: National Oceanic and Atmospheric Administration National Centers for Environmental Information website, accessed August 28, 2024, at https://www.ncei.noaa.gov/access/monitoring/reference-maps/."
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Taylor, C.J., and Alley, W.M, 2001,"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Ground-water-level monitoring and the importance of long-term water-level data: U.S. Geological Survey Circular 1217, 68 p. [Also available at https://pubs.usgs.gov/circ/circ1217/.]"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "U.S. Congress, 2009, Secure Water"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Facilities Act— Public Law 111-11, subtitle F: 111th U.S. Congress, 107 p., accessed November 14, 2024, at https://www.congress.gov/bill/111th-congress/senate-bill/3598/text."
+    },
+    {
+      "type": "image",
+      "page": 2,
+      "path": "fs20243057_assets/p002-02.png",
+      "alt": "Figure 3. Groundwater hydrograph from a Climate Response Network monitoring well (U.S. Geological Survey [USGS] station 433112075091501) located in Oneida County, New York. The graph has a nearly complete record of groundwater levels dating back to 1926, broken only during a period in the late 1940s.",
+      "kind": "image"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "U.S. Geological Survey, 2016, Climate of Puerto Rico: U.S. Geological Survey website, accessed August 28, 2024, at https://www.usgs.gov/centers/cfwsc/science/climate-puerto-rico."
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "U.S. Geological Survey, 2024a,"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Groundwater and Streamflow Information Program: U.S. Geological Survey webpage, accessed November 11, 2024, at https://www.usgs.gov/programs/groundwater-and-streamflow-information-program."
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "U.S. Geological Survey, 2024b, National"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Water Information System: U.S. Geological Survey database, accessed August 28, 2024, at https://waterdata.usgs.gov/nwis/gw."
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "By Rodney R. Caldwell and Jason M. Fine"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "For more information about the Climate Response Network:"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Visit https://www.usgs.gov/mission-areas/water-resources/observing-systems-division Contact https://pubs.usgs.gov/contact"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Layout and design by Yanis X. Castillo Publishing support provided by the Tacoma Publishing Service Center, U.S. Geological Survey Science Publishing Network"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "ISSN 2327-6932 (online) https://doi.org/10.3133/fs20243057"
+    }
+  ]
+}
