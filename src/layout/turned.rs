@@ -14,13 +14,15 @@ use super::{Char, Rect};
 
 /// Largest distance across the reading direction, in em of the run, between the centre of
 /// a glyph and the run's previous glyph for both to be on one turned line. Glyph boxes of
-/// one line share their across-extent exactly (handmade p. 1 and 8: 0.0 pt apart); two
-/// lines of a turned paragraph are at least one leading (1.2 em) apart.
+/// one line share their across-extent exactly (arXiv 2502.12447 stamp: every loose box at
+/// x = 14.18, 22.12 wide); lines of a turned paragraph would be a leading (≥ 1 em) apart,
+/// none in the corpus.
 pub const ACROSS_TOL: f32 = 0.3;
 
 /// Largest gap along the reading direction, in em, inside one run. Word spaces in the
-/// corpus are 0.17–0.6 em (achado 002) and the arXiv stamp's double spaces 0.56 em; the
-/// turned headers of handmade p. 8 are 50 pt (5 em) apart across and never touch along.
+/// corpus are 0.17–0.6 em (achado 002); the arXiv stamp's double spaces leave 0.25 em
+/// between the space glyph and the next one (5.0 pt at 20 pt). The turned headers of
+/// handmade p. 8 are 50 pt (5 em) apart across, so they never join.
 pub const ALONG_GAP: f32 = 1.5;
 
 /// A run of turned glyphs that reads as one line. Indices into the page's chars, in

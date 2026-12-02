@@ -513,7 +513,10 @@ fn dump_chars(page: &PdfPage, fr: &Frame, region: Option<Region>, marks: Option<
         let loose = c.loose_bounds().ok().map(disp);
         let tight = c.tight_bounds().ok().map(disp);
         let origin = c.origin().ok().map(|(x, y)| fr.point(x.value, y.value));
-        let size = c.scaled_font_size().value;
+        // Size across the baseline, as extraction computes it (turned glyphs included).
+        let size = c.matrix().map_or(c.scaled_font_size().value, |m| {
+            c.unscaled_font_size().value * layout::frame::across_scale(m.a(), m.b(), m.c(), m.d())
+        });
         let baseline = origin.map(|(_, y)| y);
 
         // Gap to the previous visible char on the same baseline. Whitespace (generated or

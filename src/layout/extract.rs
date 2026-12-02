@@ -91,14 +91,8 @@ fn chars_in(page: &PdfPage, text: &PdfPageText, raw: Option<&RawPage>, fr: &Fram
         let (size, direction) = match m {
             Some(m) => {
                 let (a, b, cc, d) = (m.a(), m.b(), m.c(), m.d());
-                let base = a.hypot(b);
-                let scale = if base > f32::EPSILON {
-                    (a * d - b * cc).abs() / base
-                } else {
-                    0.0
-                };
                 (
-                    c.unscaled_font_size().value * scale,
+                    c.unscaled_font_size().value * frame::across_scale(a, b, cc, d),
                     frame::direction(&fr, a, b),
                 )
             }
@@ -189,7 +183,7 @@ fn chars_in(page: &PdfPage, text: &PdfPageText, raw: Option<&RawPage>, fr: &Fram
 
 /// How far (points) a glyph's centre may lie outside the visible page box and still be
 /// kept: page boxes and glyph boxes are both rounded by producers. Absolute, not in em:
-/// it compares two page-level boxes. The text this drops in the corpus lies 30 pt or more
+/// it compares two page-level boxes. The text this drops in the corpus lies 42 pt or more
 /// outside (achado 037, page 7).
 pub const OUTSIDE_SLACK: f32 = 1.0;
 

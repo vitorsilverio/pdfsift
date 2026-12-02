@@ -119,6 +119,19 @@ impl Frame {
     }
 }
 
+/// Scale of a text matrix `[a b c d]` across the baseline: the parallelogram's area over
+/// its baseline length. The glyph size is the font size times this. It equals `d` for
+/// upright text, shear (synthetic italics) included; PDFium's own scaled size uses `d`
+/// alone, which is 0 for quarter-turned text and negative upside down (achado 037).
+pub fn across_scale(a: f32, b: f32, c: f32, d: f32) -> f32 {
+    let base = a.hypot(b);
+    if base > f32::EPSILON && base.is_finite() {
+        (a * d - b * c).abs() / base
+    } else {
+        0.0
+    }
+}
+
 /// Direction a glyph reads in, on the displayed page.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Direction {
@@ -273,6 +286,20 @@ mod tests {
         let f = Frame::new(0.0, 0.0, 595.0, 842.0, 90).turned(270);
         assert_eq!(f.rotation, 0);
         assert_eq!(direction(&f, 1.0, 0.0), Direction::Upright);
+    }
+
+    #[test]
+    fn glyph_size_does_not_depend_on_the_turn() {
+        assert_eq!(across_scale(1.0, 0.0, 0.0, 1.0), 1.0);
+        assert_eq!(across_scale(0.0, 1.0, -1.0, 0.0), 1.0);
+        assert_eq!(across_scale(-1.0, 0.0, 0.0, -1.0), 1.0);
+        assert_eq!(
+            across_scale(2.0, 0.0, 0.4, 2.0),
+            2.0,
+            "shear keeps the size"
+        );
+        assert_eq!(across_scale(0.0, 0.0, 0.0, 1.0), 0.0);
+        assert_eq!(across_scale(f32::NAN, 0.0, 0.0, 1.0), 0.0);
     }
 
     #[test]
