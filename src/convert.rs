@@ -109,8 +109,12 @@ pub(crate) fn scan_notes(
         if selected.is_some_and(|s| !s.contains(&p.number)) {
             continue;
         }
-        let mut facts =
-            scanned::PageFacts::new(p.width, p.height, scanned::page_images(&page), &p.chars);
+        let mut facts = scanned::PageFacts::new(
+            p.width,
+            p.height,
+            scanned::page_images(&page, &p.frame),
+            &p.chars,
+        );
         facts.content = scanned::content_area(pages, i);
         let note = match scanned::classify(&facts) {
             PageKind::Scanned => None,
@@ -258,7 +262,7 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
         images: found,
         scans,
         figures: figure_labels,
-        links: crate::links::document_links(&doc),
+        links: crate::links::document_links(&doc, &pages),
         lang: raw_doc.as_ref().and_then(tags::RawDoc::language),
     };
     let text = if opts.json {
@@ -429,7 +433,7 @@ pub(crate) fn collect_images(
                 } else {
                     &mut scratch
                 };
-                images::candidates(raw, &rp, (lp.width, lp.height), stats)
+                images::candidates(raw, &rp, &lp.frame, stats)
             }
             _ => Vec::new(),
         };
@@ -483,7 +487,7 @@ pub(crate) fn collect_images(
         let regions = match &page {
             Some(page) => figures::detect(
                 lp,
-                &layout::extract::page_drawings(page, &rp.object_marks()),
+                &layout::extract::page_drawings(page, &rp.object_marks(), &lp.frame),
                 &figures::figure_tags(&rp.structure()),
             ),
             None => Vec::new(),

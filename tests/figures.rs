@@ -84,6 +84,7 @@ const EXPECTED: &[(&str, usize)] = &[
     ("generated/tables-ii/out/pandoc-lualatex.pdf", 0),
     ("generated/tables-ii/out/pandoc-typst.pdf", 0),
     ("generated/right-intrusion/out/pandoc-lualatex.pdf", 0),
+    ("generated/rotation/out/handmade.pdf", 0),
     // ACM: one raster figure, stays an image object.
     ("third-party/arxiv/2502.12447v3.pdf", 0),
     // Word Fig. 2 (vector form); Fig. 1 is a JPEG.

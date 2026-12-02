@@ -1,3 +1,8 @@
+---
+# Ground truth of out/handmade.pdf, written by make-handmade.py (not a pandoc source).
+lang: pt-BR
+---
+
 # Páginas giradas
 
 Este parágrafo existe para medir o que o PDFium entrega quando a página tem uma rotação. A ordem de leitura esperada é a de quem lê a página em pé, de cima para baixo e da esquerda para a direita, sem letras soltas.

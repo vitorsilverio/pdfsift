@@ -8,7 +8,7 @@ use std::cmp::Ordering;
 
 use super::columns::{self, Region};
 use super::furniture;
-use super::{Block, Char, Line, Page, Rect, Style, Word};
+use super::{Block, Char, Line, Page, Rect, Style, Word, frame, turned};
 
 // ---------------------------------------------------------------- words
 
@@ -78,7 +78,9 @@ pub fn words_with_hints(chars: &[Char]) -> (Vec<Word>, Vec<furniture::Hint>) {
             space_pending = true;
             continue;
         }
-        if c.size <= 0.0 || c.bbox.width() < 0.0 {
+        // Turned glyphs read along another axis: grouping them with upright ones by x
+        // gaps would scatter their letters through the page (achado 037).
+        if c.size <= 0.0 || c.bbox.width() < 0.0 || c.direction != frame::Direction::Upright {
             continue;
         }
         if let Some(mut w) = cur.take() {
@@ -736,6 +738,8 @@ pub fn layout_from_words(
 pub struct PagePrimitives {
     pub width: f32,
     pub height: f32,
+    /// The display frame the positions are in (achado 037); None: upright, at the origin.
+    pub frame: Option<frame::Frame>,
     pub chars: Vec<Char>,
     pub path_marks: Vec<Rect>,
     /// Thin horizontal vector lines ([`super::extract::page_rules`]).
@@ -748,9 +752,38 @@ pub struct PagePrimitives {
 /// shape the columns (finding 005, finding 7; finding 008); the remaining words go
 /// through [`layout_from_words`]. Furniture is kept in [`Page::furniture`] as blocks
 /// for inspection. Page numbers are the 1-based positions in `pages`.
-pub fn layout_document(pages: Vec<PagePrimitives>) -> Vec<Page> {
-    let (page_words, page_hints): (Vec<Vec<Word>>, Vec<Vec<furniture::Hint>>) =
-        pages.iter().map(|p| words_with_hints(&p.chars)).unzip();
+///
+/// Turned text (achado 037) is laid flat first ([`turned::lay_flat`]); runs in a margin or at
+/// an odd angle become furniture ([`furniture::Reason::Turned`]) and never reach furniture
+/// detection or the columns.
+pub fn layout_document(mut pages: Vec<PagePrimitives>) -> Vec<Page> {
+    let mut page_turned: Vec<Vec<Word>> = Vec::with_capacity(pages.len());
+    let (page_words, page_hints): (Vec<Vec<Word>>, Vec<Vec<furniture::Hint>>) = pages
+        .iter_mut()
+        .map(|p| {
+            let mut margin = vec![false; p.chars.len()];
+            for r in turned::lay_flat(&mut p.chars).iter().filter(|r| r.margin) {
+                for &i in &r.chars {
+                    if let Some(m) = margin.get_mut(i) {
+                        *m = true;
+                    }
+                }
+            }
+            let (ws, hs) = words_with_hints(&p.chars);
+            let mut kept = (Vec::new(), Vec::new());
+            let mut aside = Vec::new();
+            for (w, h) in ws.into_iter().zip(hs) {
+                if margin.get(w.chars.start).copied().unwrap_or(false) {
+                    aside.push(w);
+                } else {
+                    kept.0.push(w);
+                    kept.1.push(h);
+                }
+            }
+            page_turned.push(aside);
+            kept
+        })
+        .unzip();
     let inputs: Vec<furniture::PageWords> = pages
         .iter()
         .zip(page_words.iter().zip(&page_hints))
@@ -767,11 +800,15 @@ pub fn layout_document(pages: Vec<PagePrimitives>) -> Vec<Page> {
         .into_iter()
         .zip(page_words)
         .zip(flags)
+        .zip(page_turned)
         .enumerate()
-        .map(|(i, ((p, ws), fl))| {
+        .map(|(i, (((p, ws), fl), aside))| {
             let mut body = Vec::new();
             // Furniture words grouped by reason, so each block carries one reason.
             let mut furn: Vec<(furniture::Reason, Vec<Word>)> = Vec::new();
+            if !aside.is_empty() {
+                furn.push((furniture::Reason::Turned, aside));
+            }
             for (w, r) in ws.into_iter().zip(fl) {
                 match r {
                     None => body.push(w),
@@ -799,6 +836,9 @@ pub fn layout_document(pages: Vec<PagePrimitives>) -> Vec<Page> {
                 number: i + 1,
                 width: p.width,
                 height: p.height,
+                frame: p
+                    .frame
+                    .unwrap_or_else(|| frame::Frame::upright(p.width, p.height)),
                 regions,
                 blocks: blocks_,
                 furniture,
@@ -899,6 +939,7 @@ mod tests {
                     generated: true,
                     kind: CharKind::Text,
                     source: Default::default(),
+                    direction: Default::default(),
                 });
                 x += 0.25 * size;
                 continue;
@@ -915,6 +956,7 @@ mod tests {
                 generated: false,
                 kind: CharKind::Text,
                 source: Default::default(),
+                direction: Default::default(),
             });
             x += w;
         }

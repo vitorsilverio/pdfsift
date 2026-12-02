@@ -201,15 +201,14 @@ pub fn classify(f: &PageFacts) -> PageKind {
 
 /// Bounds of the page's image objects, top-origin: top-level images, and images inside
 /// form XObjects (some scanners wrap the scan in a form), clipped to the form's bounds.
-pub fn page_images(page: &PdfPage) -> Vec<Rect> {
-    let page_h = page.height().value;
+pub fn page_images(page: &PdfPage, fr: &crate::layout::frame::Frame) -> Vec<Rect> {
     let to_rect = |o: &PdfPageObject| -> Option<Rect> {
         let r = o.bounds().ok()?.to_rect();
-        Some(Rect::new(
+        Some(fr.rect(
             r.left().value,
-            page_h - r.top().value,
+            r.bottom().value,
             r.right().value,
-            page_h - r.bottom().value,
+            r.top().value,
         ))
     };
     let mut out = Vec::new();
@@ -344,6 +343,7 @@ mod tests {
                 invisible,
                 ..Default::default()
             },
+            direction: Default::default(),
         }
     }
 
@@ -491,6 +491,7 @@ mod tests {
             furniture: Vec::new(),
             chars: Vec::new(),
             rules: Vec::new(),
+            frame: crate::layout::frame::Frame::upright(A4.0, A4.1),
         };
         let pages = [
             page(vec![
