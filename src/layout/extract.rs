@@ -49,7 +49,9 @@ fn direction_counts(text: &PdfPageText, fr: &Frame) -> [usize; 5] {
         let Ok(c) = chars.get(i as PdfPageTextCharIndex) else {
             continue;
         };
-        if c.is_generated().unwrap_or(true) || c.unicode_char().is_none_or(char::is_whitespace) {
+        if c.is_generated().unwrap_or(true)
+            || unicode_at(&chars, i, &c).is_none_or(char::is_whitespace)
+        {
             continue;
         }
         let Ok(m) = c.matrix() else { continue };
@@ -59,6 +61,39 @@ fn direction_counts(text: &PdfPageText, fr: &Frame) -> [usize; 5] {
         }
     }
     n
+}
+
+/// The char at index `i` of the text page. PDFium reports UTF-16 code units, so a char
+/// above U+FFFF (mathematical italic `𝑇` = U+1D447 from Google Docs equations, emoji)
+/// takes two indices with the same box. pdfium-render's `unicode_char` turns each half
+/// into `None`, which dropped those chars silently (achado 039). Here the high surrogate
+/// carries the whole char and the low one stays `None`, so it is skipped.
+pub(crate) fn unicode_at(
+    chars: &PdfPageTextChars<'_>,
+    i: usize,
+    c: &PdfPageTextChar<'_>,
+) -> Option<char> {
+    let v = c.unicode_value();
+    if is_high_surrogate(v) {
+        let lo = chars
+            .get(i.saturating_add(1) as PdfPageTextCharIndex)
+            .ok()?
+            .unicode_value();
+        return combine_surrogates(v, lo);
+    }
+    char::from_u32(v)
+}
+
+fn is_high_surrogate(v: u32) -> bool {
+    (0xD800..0xDC00).contains(&v)
+}
+
+/// The char a UTF-16 surrogate pair stands for; `None` unless `hi` is high and `lo` low.
+fn combine_surrogates(hi: u32, lo: u32) -> Option<char> {
+    if !is_high_surrogate(hi) || !(0xDC00..0xE000).contains(&lo) {
+        return None;
+    }
+    char::from_u32(0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00))
 }
 
 fn chars_in(page: &PdfPage, text: &PdfPageText, raw: Option<&RawPage>, fr: &Frame) -> Vec<Char> {
@@ -79,7 +114,9 @@ fn chars_in(page: &PdfPage, text: &PdfPageText, raw: Option<&RawPage>, fr: &Fram
         let Ok(c) = chars.get(i as PdfPageTextCharIndex) else {
             continue;
         };
-        let Some(ch) = c.unicode_char() else { continue };
+        let Some(ch) = unicode_at(&chars, i, &c) else {
+            continue;
+        };
         let Ok(r) = c.loose_bounds() else { continue };
         let generated = c.is_generated().unwrap_or(false);
         // Font size × the text matrix's scale across the baseline (area / baseline
@@ -969,6 +1006,17 @@ fn form_content(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn surrogate_pairs_become_one_char() {
+        // Mathematical italic capital T (Google Docs equations) and an emoji.
+        assert_eq!(combine_surrogates(0xD835, 0xDC47), Some('𝑇'));
+        assert_eq!(combine_surrogates(0xD83D, 0xDE00), Some('😀'));
+        // A lone or reversed half is not a char.
+        assert_eq!(combine_surrogates(0xD835, 0x0041), None);
+        assert_eq!(combine_surrogates(0xDC47, 0xD835), None);
+        assert_eq!(combine_surrogates(0x0041, 0xDC47), None);
+    }
 
     #[test]
     fn subset_prefix_is_stripped_only_when_well_formed() {

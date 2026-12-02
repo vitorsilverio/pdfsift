@@ -565,7 +565,8 @@ fn dump_chars(page: &PdfPage, fr: &Frame, region: Option<Region>, marks: Option<
         // or not the producer emitted a space glyph there (LaTeX never does; Typst, LibreOffice
         // and Chrome do inside a cell). Computed before region filtering, so the first char
         // inside the region still gets its gap.
-        let blank = c.unicode_char().is_none_or(char::is_whitespace);
+        let blank =
+            crate::layout::extract::unicode_at(&chars, i, &c).is_none_or(char::is_whitespace);
         let mut gap = None;
         if !generated && !blank {
             if let (Some(l), Some(b)) = (loose, baseline) {
@@ -596,7 +597,7 @@ fn dump_chars(page: &PdfPage, fr: &Frame, region: Option<Region>, marks: Option<
         }
         shown += 1;
 
-        let ch = match c.unicode_char() {
+        let ch = match crate::layout::extract::unicode_at(&chars, i, &c) {
             Some(ch) => format!("{ch:?}"),
             None => format!("U+{:04X}", c.unicode_value()),
         };
