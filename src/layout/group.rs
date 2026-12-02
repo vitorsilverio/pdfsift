@@ -5,6 +5,7 @@
 //! with the observation that motivated it (docs/achados/004-agrupamento-linhas-blocos.md).
 
 use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::columns::{self, Region};
 use super::furniture;
@@ -33,6 +34,12 @@ pub const BACKTRACK: f32 = 0.1;
 /// four producers; a superscript moves it by ~0.4 em (Chrome footnote mark: 5 pt at
 /// 12 pt; LaTeX: 3.5 pt at 10 pt).
 pub const BASELINE_TOL: f32 = 0.15;
+
+/// Above this many baseline clusters in one region, superscripts and subscripts are not
+/// merged into their lines: the pass compares every pair. Real pages have at most a
+/// few hundred lines per region; a page of rotated or scattered glyphs (one baseline
+/// per char, 38 000 in a fuzzed file) made it hang (achado 035).
+const MAX_SCRIPT_CLUSTERS: usize = 4000;
 
 /// Font sizes within this relative difference count as the same size.
 pub const SIZE_TOL: f32 = 0.05;
@@ -231,16 +238,24 @@ pub fn lines_in(words: Vec<Word>, column: Option<(f32, f32)>) -> Vec<Line> {
         clusters.push(vec![it]);
     }
 
-    // 2. Merge script clusters into the line they decorate.
+    // 2. Merge script clusters into the line they decorate. Pairwise, so skipped on a
+    // page region with more than MAX_SCRIPT_CLUSTERS baselines (achado 035). Metrics are
+    // cached and refreshed only for the cluster that grew: recomputing them for every
+    // pair made this O(clusters × words).
     let mut merged = vec![false; clusters.len()];
-    for i in 0..clusters.len() {
-        let (size_i, core_i, extent_i) = cluster_metrics(&clusters[i]);
+    let script_pass = clusters.len() <= MAX_SCRIPT_CLUSTERS;
+    let mut metrics: Vec<_> = if script_pass {
+        clusters.iter().map(|c| cluster_metrics(c)).collect()
+    } else {
+        Vec::new()
+    };
+    for i in 0..metrics.len() {
+        let (size_i, core_i, extent_i) = metrics[i];
         let mut best: Option<(usize, f32)> = None;
-        for (j, other) in clusters.iter().enumerate() {
+        for (j, &(size_j, core_j, extent_j)) in metrics.iter().enumerate() {
             if i == j || merged[j] {
                 continue;
             }
-            let (size_j, core_j, extent_j) = cluster_metrics(other);
             if size_i > SCRIPT_MAX_RATIO * size_j {
                 continue;
             }
@@ -256,20 +271,26 @@ pub fn lines_in(words: Vec<Word>, column: Option<(f32, f32)>) -> Vec<Line> {
         if let Some((j, _)) = best {
             let moved = std::mem::take(&mut clusters[i]);
             clusters[j].extend(moved);
+            metrics[j] = cluster_metrics(&clusters[j]);
             merged[i] = true;
         }
     }
 
     // Baseline and size of every (merged) row, to tell a justified line inside a
     // paragraph from an isolated running header or footer that also spans the column.
-    let rows: Vec<(f32, f32)> = clusters
+    // Sorted by baseline, so each row only looks at the rows within MAX_LEADING of it
+    // (a scan of every row was quadratic: achado 035). Rows with a NaN baseline can
+    // never be a neighbour and are left out.
+    let mut rows: Vec<(f32, f32)> = clusters
         .iter()
         .filter(|c| !c.is_empty())
         .map(|c| {
             let (size, core, _) = cluster_metrics(c);
             (core.1, size)
         })
+        .filter(|(b, _)| !b.is_nan())
         .collect();
+    rows.sort_by(|a, b| cmp_f32(a.0, b.0));
 
     // 3. Sort each line left to right, split at wide gaps, build `Line`s.
     let mut out = Vec::new();
@@ -277,7 +298,10 @@ pub fn lines_in(words: Vec<Word>, column: Option<(f32, f32)>) -> Vec<Line> {
         c.sort_by(|a, b| cmp_f32(a.1.bbox.left, b.1.bbox.left).then(a.0.cmp(&b.0)));
         let size = dominant_size(c.iter().map(|(_, w)| (w.size, w.len)));
         let base = cluster_metrics(&c).1.1;
-        let has_neighbour = rows.iter().any(|&(b, sz)| {
+        let reach = MAX_LEADING * size;
+        let from = rows.partition_point(|&(b, _)| b < base - reach);
+        let to = rows.partition_point(|&(b, _)| b <= base + reach);
+        let has_neighbour = rows[from..to.max(from)].iter().any(|&(b, sz)| {
             let step = (b - base).abs();
             same_size(sz, size) && step > BASELINE_TOL * size && step <= MAX_LEADING * size
         });
@@ -539,18 +563,54 @@ pub const MAX_FIRST_INDENT: f32 = 3.0;
 /// starts with a list marker always starts a new block (one block per list item).
 pub fn blocks(lines: Vec<Line>) -> Vec<Block> {
     let mut groups: Vec<Vec<Line>> = Vec::new();
+    // Per group: the union of its line boxes, and where it sits in `by_base`.
+    let mut bboxes: Vec<Rect> = Vec::new();
+    // Open groups by the baseline of their last line, so a line only looks at the
+    // groups it could join (achado 035: scanning every group was quadratic, 3 s for a
+    // fuzzed page of 38 000 one-glyph lines). Groups whose last baseline is not finite
+    // are always candidates.
+    let mut by_base: BTreeSet<(i32, usize)> = BTreeSet::new();
+    let mut odd: BTreeSet<usize> = BTreeSet::new();
+    let index = |by_base: &mut BTreeSet<(i32, usize)>, odd: &mut BTreeSet<usize>, b: f32, i| {
+        if b.is_finite() {
+            by_base.insert((order_key(b), i));
+        } else {
+            odd.insert(i);
+        }
+    };
     for line in lines {
+        // `joins` needs the same size (within SIZE_TOL) and a step of at most
+        // MAX_LEADING × the larger size, so only groups whose last line is at most
+        // `reach` above can be joined; when the closest group is farther, no group is
+        // joined either way. A size that is not positive never joins.
+        let candidates: Vec<usize> = if !(line.size > 0.0 && line.size.is_finite()) {
+            Vec::new()
+        } else if !line.baseline.is_finite() {
+            (0..groups.len()).collect()
+        } else {
+            let reach = MAX_LEADING * line.size / (1.0 - SIZE_TOL) * 1.01;
+            let lo = order_key(line.baseline - reach);
+            let hi = order_key(line.baseline);
+            let mut c: Vec<usize> = by_base
+                .range((lo, 0)..(hi, usize::MAX))
+                .map(|&(_, i)| i)
+                .chain(odd.iter().copied())
+                .collect();
+            c.sort_unstable();
+            c
+        };
         // The open block whose last line is the closest one above and horizontally
         // overlapping this line.
         let mut best: Option<(usize, f32)> = None;
-        for (i, g) in groups.iter().enumerate() {
-            let Some(prev) = g.last() else { continue };
+        for i in candidates {
+            let Some(prev) = groups[i].last() else {
+                continue;
+            };
             let step = line.baseline - prev.baseline;
             if step <= 0.0 {
                 continue;
             }
-            let bbox = union_all(g.iter().map(|l| l.bbox));
-            if bbox.h_overlap(&line.bbox) <= 0.0 {
+            if bboxes[i].h_overlap(&line.bbox) <= 0.0 {
                 continue;
             }
             if best.is_none_or(|(_, s)| step < s) {
@@ -558,11 +618,31 @@ pub fn blocks(lines: Vec<Line>) -> Vec<Block> {
             }
         }
         match best {
-            Some((i, _)) if joins(&groups[i], &line) => groups[i].push(line),
-            _ => groups.push(vec![line]),
+            Some((i, _)) if joins(&groups[i], &line) => {
+                let old = groups[i].last().map_or(f32::NAN, |l| l.baseline);
+                if old.is_finite() {
+                    by_base.remove(&(order_key(old), i));
+                } else {
+                    odd.remove(&i);
+                }
+                index(&mut by_base, &mut odd, line.baseline, i);
+                bboxes[i] = bboxes[i].union(&line.bbox);
+                groups[i].push(line);
+            }
+            _ => {
+                index(&mut by_base, &mut odd, line.baseline, groups.len());
+                bboxes.push(line.bbox);
+                groups.push(vec![line]);
+            }
         }
     }
     groups.into_iter().map(make_block).collect()
+}
+
+/// An integer with the order of [`f32::total_cmp`], for ordered maps keyed by floats.
+fn order_key(f: f32) -> i32 {
+    let b = f.to_bits() as i32;
+    b ^ (((b >> 31) as u32) >> 1) as i32
 }
 
 /// Every word with a letter is bold. A bold heading line is bold through; a paragraph
@@ -822,13 +902,12 @@ fn union_all(mut it: impl Iterator<Item = Rect>) -> Rect {
 
 /// The size carrying the most characters (sizes bucketed to 0.1 pt; ties → larger).
 fn dominant_size(it: impl Iterator<Item = (f32, usize)>) -> f32 {
-    let mut buckets: Vec<(i64, usize)> = Vec::new();
+    // A map, not a scanned list: a hostile line with thousands of distinct sizes made
+    // the scan quadratic (achado 035). The tie-break on the key keeps the result
+    // independent of the order.
+    let mut buckets: BTreeMap<i64, usize> = BTreeMap::new();
     for (s, n) in it {
-        let k = (s * 10.0).round() as i64;
-        match buckets.iter_mut().find(|(b, _)| *b == k) {
-            Some((_, c)) => *c += n,
-            None => buckets.push((k, n)),
-        }
+        *buckets.entry((s * 10.0).round() as i64).or_default() += n;
     }
     buckets
         .into_iter()
