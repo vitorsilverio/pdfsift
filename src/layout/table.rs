@@ -453,7 +453,19 @@ fn candidates(
                         && x.left >= g.left - ROW_OVERLAP * g.size
                         && x.right <= g.right + ROW_OVERLAP * g.size
                 });
-            if inside {
+            // Or a one-line block right below, inside the group's width and tagged in the
+            // same table: a wrapped cell's last line under the last side-by-side row
+            // (Google Docs, achado 039: 1.72 em under it, beyond `CONT_GAP`).
+            let mut bx = boxes.iter().filter(|x| x.block == b);
+            let tagged_below = bx.clone().count() == 1
+                && bx.next().is_some_and(|x| {
+                    x.top >= g.bottom - ROW_OVERLAP * x.size
+                        && x.top - g.bottom <= RULED_MERGE_GAP * x.size
+                        && x.left >= g.left - ROW_OVERLAP * x.size
+                        && x.right <= g.right + ROW_OVERLAP * x.size
+                })
+                && one_tag_table(&g.blocks, &[b], &tag_table).is_some();
+            if inside || tagged_below {
                 g.blocks.push(b);
             }
         }
