@@ -18,8 +18,8 @@
 | 2 | `dump::dump_object` | formulário que se desenha | recursão sem limite | `MAX_FORM_DEPTH` = 64, como a extração |
 | 3 | `group::lines_in` / `group::blocks` / `dominant_size` | página de texto girado: 88 000 chars, 38 000 linhas de base | travado (minutos) | métricas em cache; vizinhos e grupos por janela ordenada; mapa em `dominant_size`; fusão de índices limitada a 4000 grupos |
 | 4 | `footnotes::in_note_area` | página com 16 000 blocos | 9 s em release | área de notas calculada uma vez por página (17 ms) |
-| 6 | `columns::columns_of` | página com 2085 faixas candidatas e 29 349 faixas | 12,6 s em release | linhas cobertas por somas de prefixo, O(1) por par (0,43 s) |
 | 5 | PDFium `FPDF_LoadPage` | formulário X1 que chama `/X1 Do` duas vezes (PDF de 1 KB) | travado para sempre, em todo comando | vigia: sem progresso por 60 s → `error:` e código 1 |
+| 6 | `columns::columns_of` | página com 2085 faixas candidatas e 29 349 faixas | 12,6 s em release | linhas cobertas por somas de prefixo, O(1) por par (0,43 s) |
 
 Saída Markdown e `--json` dos 34 PDFs do corpus (gerado + terceiros): idêntica byte a byte antes × depois das correções 3, 4 e 6 (as únicas que tocam a conversão); depois da fusão com a `main` (0.6.0-a/c/d/e), os snapshots (`tests/snapshots.rs`) passam sem regravação.
 
