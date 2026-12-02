@@ -190,6 +190,9 @@ enum Command {
         /// mask, MCID and its structure element; then the images repeated in the document.
         #[arg(long)]
         images: bool,
+        /// Password of an encrypted PDF.
+        #[arg(long, value_name = "PASSWORD")]
+        password: Option<String>,
     },
     /// Debug: the layout blocks (characters grouped into words, lines, blocks).
     Blocks {
@@ -204,6 +207,9 @@ enum Command {
         /// Print the raw characters (as PDFium reports them) instead of blocks.
         #[arg(long)]
         chars: bool,
+        /// Password of an encrypted PDF.
+        #[arg(long, value_name = "PASSWORD")]
+        password: Option<String>,
     },
     /// MCP server on stdio (tools pdf_info, pdf_toc, pdf_to_markdown); logs go to stderr.
     Mcp,
@@ -291,9 +297,7 @@ fn run(cli: Cli) -> Result<()> {
         }) => {
             let info = info::info(&file, password.as_deref())?;
             let text = if json {
-                let mut s = serde_json::to_string(&info)?;
-                s.push('\n');
-                s
+                json::to_line(info::SCHEMA, &info)
             } else {
                 info.to_text()
             };
@@ -306,9 +310,7 @@ fn run(cli: Cli) -> Result<()> {
         }) => {
             let t = toc::toc(&file, password.as_deref())?;
             let out = if json {
-                serde_json::to_string(&t)?
-                    + "
-"
+                json::to_line(toc::SCHEMA, &t)
             } else {
                 toc::text(&t)
             };
@@ -323,6 +325,7 @@ fn run(cli: Cli) -> Result<()> {
             region,
             marks,
             images,
+            password,
         }) => {
             let opts = dump::Options {
                 pages: self::pages(pages.as_deref())?,
@@ -332,6 +335,7 @@ fn run(cli: Cli) -> Result<()> {
                 region: dump::parse_region(region.as_deref())?,
                 marks,
                 images,
+                password,
             };
             dump::run(&file, &opts)
         }
@@ -340,11 +344,13 @@ fn run(cli: Cli) -> Result<()> {
             pages,
             words,
             chars,
+            password,
         }) => {
             let opts = blocks::Options {
                 pages: self::pages(pages.as_deref())?,
                 words,
                 chars,
+                password,
             };
             blocks::run(&file, &opts)
         }

@@ -15,10 +15,12 @@
 
 pub mod columns;
 pub mod extract;
+pub mod frame;
 pub mod furniture;
 pub mod group;
 pub mod hyphen;
 pub mod table;
+pub mod turned;
 
 pub use columns::Region;
 
@@ -41,12 +43,14 @@ pub fn analyze_document(doc: &PdfDocument, raw: Option<&RawDoc>) -> Vec<Page> {
             let rp = PdfPageIndex::try_from(i)
                 .ok()
                 .and_then(|i| raw.and_then(|r| r.page(i)));
+            let (fr, chars) = extract::page_text(&page, rp.as_ref());
             let prims = group::PagePrimitives {
-                width: page.width().value,
-                height: page.height().value,
-                chars: extract::page_chars(&page, rp.as_ref()),
-                path_marks: extract::page_path_marks(&page),
-                rules: extract::page_rules(&page),
+                width: fr.width(),
+                height: fr.height(),
+                frame: Some(fr),
+                chars,
+                path_marks: extract::page_path_marks(&page, &fr),
+                rules: extract::page_rules(&page, &fr),
             };
             // The iterator loads the next page (where PDFium can stall) before the
             // closure runs, so the page named is the one after this.
@@ -158,6 +162,9 @@ pub struct Char {
     pub kind: CharKind,
     /// Content-stream object and marked-content signals (docs/achados/009).
     pub source: CharSource,
+    /// Reading direction on the displayed page (achado 037). Only upright chars make
+    /// words; the others (margin stamps, turned table headers) are read apart.
+    pub direction: frame::Direction,
 }
 
 /// Role of a character for later stages. Set by extraction (docs/achados/009).
@@ -335,6 +342,10 @@ pub struct Page {
     pub number: usize,
     pub width: f32,
     pub height: f32,
+    /// User space → layout coordinates (achado 037): `width`/`height` are its size. Every
+    /// other PDFium-derived position on the page (images, links, drawings) must go
+    /// through it to line up with the text.
+    pub frame: frame::Frame,
     /// Regions in reading order (full-width bands and columns, see [`columns`]).
     pub regions: Vec<Region>,
     /// Blocks in reading order: region by region, top to bottom inside a region.

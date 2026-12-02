@@ -22,7 +22,11 @@ fn convert(pdf: &Path, args: &[&str]) -> Option<String> {
             eprintln!("skipping: PDFium not found (set PDFSIFT_PDFIUM)");
             return None;
         }
-        panic!("pdfsift failed on {}: {stderr}", pdf.display());
+        panic!(
+            "pdfsift failed on {} ({}): {stderr}",
+            pdf.display(),
+            out.status
+        );
     }
     Some(String::from_utf8(out.stdout).expect("output is UTF-8"))
 }
@@ -33,6 +37,10 @@ fn pdfs_under(dir: &Path, out: &mut Vec<PathBuf>) {
     };
     for e in rd.flatten() {
         let p = e.path();
+        // The encrypted copies of a two-columns PDF need a password (tests/encrypted.rs).
+        if p.is_dir() && p.file_name().is_some_and(|n| n == "encrypted") {
+            continue;
+        }
         if p.is_dir() {
             pdfs_under(&p, out);
         } else if p.extension().is_some_and(|e| e == "pdf") {

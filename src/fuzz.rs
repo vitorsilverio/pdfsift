@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 use crate::decorative;
 use crate::figures::{self, Content, DrawKind, Drawing};
 use crate::json;
+use crate::layout::frame::{self, Direction, Frame};
 use crate::layout::group::{PagePrimitives, layout_document};
 use crate::layout::{Artifact, Char, CharKind, CharSource, Figure, Page, Rect, Style, TagCell};
 use crate::links::Link;
@@ -213,6 +214,8 @@ struct Gen<'a> {
     chars: Vec<Char>,
     /// MCID counter, so tag signals group chars like a real structure tree does.
     mcid: i32,
+    /// Direction of the glyphs being laid out (turned text, achado 037).
+    dir: Direction,
 }
 
 impl Gen<'_> {
@@ -303,6 +306,11 @@ impl Gen<'_> {
                 generated: false,
                 kind,
                 source: self.source(tag),
+                direction: if self.rng.chance(0.01) {
+                    *self.rng.pick(&frame::DIRECTIONS)
+                } else {
+                    self.dir
+                },
             };
             self.chars.push(c);
             x += adv;
@@ -324,6 +332,7 @@ impl Gen<'_> {
             generated: true,
             kind: CharKind::Text,
             source: CharSource::default(),
+            direction: self.dir,
         });
     }
 
@@ -386,9 +395,16 @@ fn gen_page(rng: &mut Rng, h: Hostility, index: usize, pages: usize) -> PagePrim
         h,
         chars: Vec::new(),
         mcid: 0,
+        dir: Direction::Upright,
     };
     let scenarios = 1 + g.rng.below(3);
     for _ in 0..scenarios {
+        // Turned text: a side stamp, rotated headers, a page drawn sideways.
+        g.dir = if g.rng.chance(0.15) {
+            *g.rng.pick(&frame::DIRECTIONS)
+        } else {
+            Direction::Upright
+        };
         match g.rng.below(10) {
             0 => {} // empty
             1 | 2 => {
@@ -468,9 +484,28 @@ fn gen_page(rng: &mut Rng, h: Hostility, index: usize, pages: usize) -> PagePrim
             Rect::new(l, y, r, y + 0.5)
         })
         .collect();
+    let frame = match g.rng.below(10) {
+        0 => None,
+        1 => Some(Frame::new(
+            *g.rng.pick(WILD_FINITE),
+            *g.rng.pick(WILD_FINITE),
+            *g.rng.pick(WILD_FINITE),
+            *g.rng.pick(WILD_FINITE),
+            *g.rng.pick(&[0, 90, 180, 270, 45, -90, i32::MIN, i32::MAX]),
+        )),
+        2 => Some(Frame::new(f32::NAN, 0.0, 612.0, 792.0, 90)),
+        _ => Some(Frame::new(
+            0.0,
+            0.0,
+            width,
+            height,
+            *g.rng.pick(&[0, 0, 90, 180, 270]),
+        )),
+    };
     PagePrimitives {
         width,
         height,
+        frame,
         chars: g.chars,
         path_marks,
         rules,
@@ -780,6 +815,22 @@ fn run_case(seed: u64) -> usize {
         })
         .collect();
     out += decorative::classify(&occs, &texts, *rng.pick(&[10.0, 0.0, f32::NAN, -1.0])).len();
+    // Display frame helpers (achado 037) with wild boxes, rotations and matrices.
+    for _ in 0..4 {
+        let v =
+            |r: &mut Rng| *r.pick(&[0.0, 1.0, -1.0, 0.5, 612.0, 1e30, -1e30, f32::MAX, f32::NAN]);
+        let (l, b, r, t) = (v(&mut rng), v(&mut rng), v(&mut rng), v(&mut rng));
+        let fr = Frame::new(l, b, r, t, rng.next() as i32);
+        let fr = fr.turned(*rng.pick(&[0u16, 90, 180, 270, 359]));
+        let (a, b, c, d) = (v(&mut rng), v(&mut rng), v(&mut rng), v(&mut rng));
+        let (x, y) = fr.point(a, b);
+        out += usize::from(fr.contains(x, y, c));
+        out += fr.rect(a, b, c, d).width().is_finite() as usize;
+        out += frame::direction(&fr, a, b) as usize;
+        out += frame::across_scale(a, b, c, d).is_nan() as usize;
+        let counts = [0; 5].map(|_: usize| rng.below(usize::MAX / 8));
+        out += frame::page_turn(&counts) as usize;
+    }
     let t = toc::build(toc::Source::Outline, npages, &md.headings);
     out += toc::text(&t).len();
     out
@@ -845,18 +896,17 @@ fn fuzz_pure_stages() {
 #[ignore]
 fn probe_file() {
     use crate::layout::{columns, extract, group};
-    use pdfium_render::prelude::PdfiumLibraryBindingsAccessor;
     let Ok(path) = std::env::var("PDFSIFT_PROBE") else {
         return;
     };
     let pdfium = crate::engine::load().unwrap();
-    let doc = crate::engine::open(pdfium, std::path::Path::new(&path), None).unwrap();
-    let raw = crate::tags::RawDoc::open(doc.bindings(), &path);
+    let opened = crate::engine::open(pdfium, std::path::Path::new(&path), None).unwrap();
+    let (doc, raw) = (&opened.doc, &opened.raw);
     for (i, page) in doc.pages().iter().enumerate() {
         let s = Instant::now();
         let rp = raw.as_ref().and_then(|r| r.page(i as _));
-        let chars = extract::page_chars(&page, rp.as_ref());
-        let rules = extract::page_rules(&page);
+        let (fr, chars) = extract::page_text(&page, rp.as_ref());
+        let rules = extract::page_rules(&page, &fr);
         eprintln!(
             "p{i} extract {:?} chars={} rules={}",
             s.elapsed(),
@@ -879,7 +929,7 @@ fn probe_file() {
         }
     }
     let s = Instant::now();
-    let pages = crate::layout::analyze_document(&doc, raw.as_ref());
+    let pages = crate::layout::analyze_document(doc, raw.as_ref());
     eprintln!("analyze {:?}", s.elapsed());
     let s = Instant::now();
     let md = markdown::render(&pages, &[], &Options::default());

@@ -16,6 +16,7 @@
 
 use crate::layout::Rect;
 use crate::layout::extract::FIGURE_MAX_PAGE_SHARE;
+use crate::layout::frame::Frame;
 use crate::tags::{Elem, ImageInfo, NativePixels, RawDoc, RawPage, fnv1a};
 
 /// Safety caps against hostile files: images per document, decoded pixels per image
@@ -88,7 +89,7 @@ pub struct Stats {
 pub fn candidates(
     raw: &RawDoc,
     page: &RawPage,
-    (page_w, page_h): (f32, f32),
+    frame: &Frame,
     stats: &mut Stats,
 ) -> Vec<Candidate> {
     let infos = raw.page_image_objects(page);
@@ -100,8 +101,9 @@ pub fn candidates(
     } else {
         Vec::new()
     };
-    let page_area = page_w * page_h;
-    let to_rect = |b: [f32; 4]| Rect::new(b[0], page_h - b[3], b[2], page_h - b[1]);
+    let page_area = frame.width() * frame.height();
+    // Bounds are in user space: [left, bottom, right, top] (achado 037).
+    let to_rect = |b: [f32; 4]| frame.rect(b[0], b[1], b[2], b[3]);
     let mut out = Vec::new();
     for info in infos {
         stats.found += 1;

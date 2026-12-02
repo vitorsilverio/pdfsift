@@ -16,7 +16,7 @@ Before starting, read `.claude/skills/pdf-corpus/SKILL.md` and `.claude/skills/p
 - If you analyze the new PDFs, write the finding with the number assigned to you (project-docs format).
 
 ## Parallel work in a worktree
-If your prompt gives you a worktree path, every command starts with `cd <worktree> &&`, every file path is inside it, and you never touch the main checkout. For `dump`: `export PDFSIFT_PDFIUM="C:/Users/user/projetos/pdf2md/.pdfium/win-x64/bin/pdfium.dll"`. Do not edit `src/`, `docs/roadmap.md`, `README.md` or `docs/questoes-abertas.md`. Commit on your branch; do not push or merge.
+If your prompt gives you a worktree path, every command starts with `cd <worktree> &&`, every file path is inside it, and you never touch the main checkout. For `dump`: `export PDFSIFT_PDFIUM="C:/Users/user/projetos/pdfsift/.pdfium/win-x64/bin/pdfium.dll"`. Do not edit `src/`, `docs/roadmap.md`, `README.md` or `docs/questoes-abertas.md`. Commit on your branch; do not push or merge.
 
 ## Final report
 Concise: files added/changed, a feature × producer table, key observations, roadmap updates for the coordinator, and what is unverified.

@@ -28,7 +28,11 @@ fn convert_with(pdf: &Path, args: &[&str]) -> Option<String> {
             eprintln!("skipping: PDFium not found (set PDFSIFT_PDFIUM)");
             return None;
         }
-        panic!("pdfsift failed on {}: {stderr}", pdf.display());
+        panic!(
+            "pdfsift failed on {} ({}): {stderr}",
+            pdf.display(),
+            out.status
+        );
     }
     Some(String::from_utf8(out.stdout).expect("output is UTF-8"))
 }

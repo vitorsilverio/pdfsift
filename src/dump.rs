@@ -10,7 +10,8 @@ use anyhow::{Context, Result, bail};
 use pdfium_render::prelude::*;
 
 use crate::convert::{MAX_OUTLINE_DEPTH, MAX_OUTLINE_ENTRIES};
-use crate::{engine, tags};
+use crate::layout::frame::Frame;
+use crate::{engine, layout, tags};
 
 pub struct Options {
     /// 0-based page indices; None = all.
@@ -28,6 +29,8 @@ pub struct Options {
     /// List image objects with what PDFium reports about them (achado 015) and a
     /// document-wide summary of repeated image data.
     pub images: bool,
+    /// `--password` for an encrypted PDF.
+    pub password: Option<String>,
 }
 
 /// Axis-aligned rectangle in the dump's coordinates: x from the left, y from the TOP.
@@ -85,13 +88,27 @@ pub fn parse_pages(spec: Option<&str>) -> Result<Option<Vec<PdfPageIndex>>> {
 
 pub fn run(file: &Path, opts: &Options) -> Result<()> {
     let pdfium = engine::load()?;
-    let doc = engine::open(pdfium, file, None)?;
-    let raw = tags::RawDoc::open(doc.bindings(), &file.to_string_lossy());
+    let opened = engine::open(pdfium, file, opts.password.as_deref())?;
+    let (doc, raw) = (&opened.doc, &opened.raw);
 
     // ---- document ----
     outln!("== document: {}", file.display());
     outln!("version:  {:?}", doc.version());
     outln!("pages:    {}", doc.pages().len());
+    let sec = opened.security;
+    match sec.revision {
+        None => outln!("security: none"),
+        Some(r) => outln!(
+            "security: standard handler R{r}; permissions {:#010x} (as written {:#010x}){}",
+            sec.permissions,
+            sec.user_permissions,
+            if opened.needs_password {
+                "; user password needed"
+            } else {
+                ""
+            }
+        ),
+    }
     for (label, tag) in [
         ("title", PdfDocumentMetadataTagType::Title),
         ("author", PdfDocumentMetadataTagType::Author),
@@ -133,7 +150,13 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         dump_page(&page, idx, raw_page.as_ref(), opts);
         if opts.images {
             if let (Some(r), Some(rp)) = (raw.as_ref(), raw_page.as_ref()) {
-                dump_images(r, rp, idx, page.height().value, &mut seen);
+                dump_images(
+                    r,
+                    rp,
+                    idx,
+                    &layout::extract::reading_frame(&page),
+                    &mut seen,
+                );
             }
         }
     }
@@ -176,7 +199,7 @@ fn print_bookmarks<'a>(first: PdfBookmark<'a>, depth: usize, seen: &mut HashSet<
 }
 
 struct Ctx<'a> {
-    page_h: f32,
+    frame: Frame,
     opts: &'a Options,
     path_count: usize,
     path_area: BTreeMap<&'static str, usize>,
@@ -190,7 +213,16 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
         .rotation()
         .map(|r| format!("{r:?}"))
         .unwrap_or_default();
-    outln!("\n== page {} ({w:.0} x {h:.0} pt, rotation {rot})", idx + 1);
+    // Every position below is in the reading frame (achado 037): from the page box's
+    // corner, after /Rotate and the turn that makes most of the text upright.
+    let frame = layout::extract::reading_frame(page);
+    outln!(
+        "\n== page {} ({w:.0} x {h:.0} pt, rotation {rot}; page box from {:.0},{:.0}, read turned {}°)",
+        idx + 1,
+        frame.left,
+        frame.bottom,
+        frame.rotation
+    );
 
     let mcids = raw.map(|r| r.object_mcids()).unwrap_or_default();
     let marks = if opts.marks {
@@ -200,7 +232,7 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
     };
     let mut ctx = Ctx {
         mark_values: BTreeMap::new(),
-        page_h: h,
+        frame,
         opts,
         path_count: 0,
         path_area: BTreeMap::new(),
@@ -245,7 +277,10 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
                         .map(|p| format!("page {}", p + 1))
                 })
                 .unwrap_or_else(|| "?".into());
-            let r = link.rect().map(|r| fmt_rect(&r, h)).unwrap_or_default();
+            let r = link
+                .rect()
+                .map(|r| fmt_rect(&r, &ctx.frame))
+                .unwrap_or_default();
             outln!("     {r}  -> {target}");
         }
     }
@@ -256,7 +291,7 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
         } else {
             None
         };
-        dump_chars(page, h, opts.region, char_marks);
+        dump_chars(page, &ctx.frame, opts.region, char_marks);
     }
 
     if opts.tags {
@@ -288,7 +323,7 @@ fn dump_object(
     let indent = "  ".repeat(depth);
     let bbox = obj
         .bounds()
-        .map(|q| fmt_rect(&q.to_rect(), ctx.page_h))
+        .map(|q| fmt_rect(&q.to_rect(), &ctx.frame))
         .unwrap_or_default();
     let mut mc = mcid.map(|m| format!(" mcid={m}")).unwrap_or_default();
     if let Some(m) = marks.filter(|m| !m.marks.is_empty()) {
@@ -462,7 +497,7 @@ fn marks_at<'m>(marks: &'m [tags::ObjMarks], path: &[usize]) -> Option<&'m tags:
 /// Char-level view of marks: for each char index, the object path and its marks.
 type CharMarks<'a> = (Vec<Option<Vec<usize>>>, &'a Vec<tags::ObjMarks>);
 
-fn dump_chars(page: &PdfPage, page_h: f32, region: Option<Region>, marks: Option<CharMarks>) {
+fn dump_chars(page: &PdfPage, fr: &Frame, region: Option<Region>, marks: Option<CharMarks>) {
     let text = match page.text() {
         Ok(t) => t,
         Err(e) => {
@@ -507,11 +542,23 @@ fn dump_chars(page: &PdfPage, page_h: f32, region: Option<Region>, marks: Option
             continue;
         };
         let generated = c.is_generated().unwrap_or(false);
-        let loose = c.loose_bounds().ok();
-        let tight = c.tight_bounds().ok();
-        let origin = c.origin().ok();
-        let size = c.scaled_font_size().value;
-        let baseline = origin.map(|(_, y)| y.value);
+        // Display frame (achado 037): top-origin, after /Rotate and the CropBox offset.
+        let disp = |r: PdfRect| {
+            fr.rect(
+                r.left().value,
+                r.bottom().value,
+                r.right().value,
+                r.top().value,
+            )
+        };
+        let loose = c.loose_bounds().ok().map(disp);
+        let tight = c.tight_bounds().ok().map(disp);
+        let origin = c.origin().ok().map(|(x, y)| fr.point(x.value, y.value));
+        // Size across the baseline, as extraction computes it (turned glyphs included).
+        let size = c.matrix().map_or(c.scaled_font_size().value, |m| {
+            c.unscaled_font_size().value * layout::frame::across_scale(m.a(), m.b(), m.c(), m.d())
+        });
+        let baseline = origin.map(|(_, y)| y);
 
         // Gap to the previous visible char on the same baseline. Whitespace (generated or
         // real) is skipped as "previous", so the gap is the distance between glyphs whether
@@ -524,23 +571,23 @@ fn dump_chars(page: &PdfPage, page_h: f32, region: Option<Region>, marks: Option
             if let (Some(l), Some(b)) = (loose, baseline) {
                 if let Some(p) = &prev {
                     if (p.baseline - b).abs() <= SAME_BASELINE_TOL * size.max(1.0) {
-                        let gl = l.left().value - p.loose_right;
-                        let gt = tight.map(|t| t.left().value - p.tight_right);
+                        let gl = l.left - p.loose_right;
+                        let gt = tight.map(|t| t.left - p.tight_right);
                         gap = Some((gl, gt));
                     }
                 }
                 prev = Some(PrevChar {
                     baseline: b,
-                    loose_right: l.right().value,
-                    tight_right: tight.map_or(l.right().value, |t| t.right().value),
+                    loose_right: l.right,
+                    tight_right: tight.map_or(l.right, |t| t.right),
                 });
             }
         }
 
         if let Some(r) = region {
             let inside = loose.is_some_and(|l| {
-                let cx = (l.left().value + l.right().value) / 2.0;
-                let cy = page_h - (l.top().value + l.bottom().value) / 2.0;
+                let cx = l.center_x();
+                let cy = (l.top + l.bottom) / 2.0;
                 r.contains(cx, cy)
             });
             if !inside {
@@ -556,18 +603,14 @@ fn dump_chars(page: &PdfPage, page_h: f32, region: Option<Region>, marks: Option
         let loose_s = loose.map_or("?".into(), |l| {
             format!(
                 "{:>6.2} {:>6.2} {:>5.2} {:>5.2}",
-                l.left().value,
-                page_h - l.top().value,
-                l.width().value,
-                l.height().value
+                l.left,
+                l.top,
+                l.width(),
+                l.height()
             )
         });
-        let tight_s = tight.map_or("?".into(), |t| {
-            format!("{:>6.2}-{:>6.2}", t.left().value, t.right().value)
-        });
-        let origin_s = origin.map_or("?".into(), |(x, y)| {
-            format!("{:>6.2} {:>7.2}", x.value, page_h - y.value)
-        });
+        let tight_s = tight.map_or("?".into(), |t| format!("{:>6.2}-{:>6.2}", t.left, t.right));
+        let origin_s = origin.map_or("?".into(), |(x, y)| format!("{x:>6.2} {y:>7.2}"));
         let gap_s = match gap {
             Some((gl, gt)) => format!(
                 "{gl:>5.2} {} {:>5.2}",
@@ -670,13 +713,19 @@ fn print_elem(e: &tags::Elem, depth: usize) {
     }
 }
 
-fn fmt_rect(r: &PdfRect, page_h: f32) -> String {
+fn fmt_rect(r: &PdfRect, fr: &Frame) -> String {
+    let d = fr.rect(
+        r.left().value,
+        r.bottom().value,
+        r.right().value,
+        r.top().value,
+    );
     format!(
         "x={:>5.1} y={:>5.1} w={:>5.1} h={:>4.1}",
-        r.left().value,
-        page_h - r.top().value,
-        r.width().value,
-        r.height().value
+        d.left,
+        d.top,
+        d.width(),
+        d.height()
     )
 }
 
@@ -752,7 +801,7 @@ fn dump_images(
     raw: &tags::RawDoc,
     page: &tags::RawPage,
     idx: PdfPageIndex,
-    page_h: f32,
+    fr: &Frame,
     seen: &mut Vec<SeenImage>,
 ) {
     let images = raw.page_images(page);
@@ -768,9 +817,15 @@ fn dump_images(
     for im in &images {
         let id: Vec<String> = im.path.iter().map(|n| n.to_string()).collect();
         let id = id.join(".");
-        let (w, h) = im.bounds.map_or((0.0, 0.0), |[l, b, r, t]| (r - l, t - b));
-        let rect = im.bounds.map_or("?".into(), |[l, _, _, t]| {
-            format!("x={l:>5.1} y={:>5.1} w={w:>5.1} h={h:>5.1}", page_h - t)
+        let d = im.bounds.map(|[l, b, r, t]| fr.rect(l, b, r, t));
+        let rect = d.map_or("?".into(), |d| {
+            format!(
+                "x={:>5.1} y={:>5.1} w={:>5.1} h={:>5.1}",
+                d.left,
+                d.top,
+                d.width(),
+                d.height()
+            )
         });
         let px = im
             .pixels
@@ -841,7 +896,7 @@ fn dump_images(
             path: id,
             key: (im.raw_hash, im.raw_len),
             pixels: im.pixels,
-            size: (w, h),
+            size: d.map_or((0.0, 0.0), |d| (d.width(), d.height())),
         });
     }
 }

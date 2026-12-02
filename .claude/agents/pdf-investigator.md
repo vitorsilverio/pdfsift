@@ -17,7 +17,7 @@ Before starting, read `.claude/skills/pdf-internals/SKILL.md`, `.claude/skills/l
 - Never pipe pdfsift output into `head` (a broken pipe panics); redirect to a file.
 
 ## Parallel work in a worktree
-If your prompt gives you a worktree path, every command starts with `cd <worktree> &&`, every file path is inside it, and you never touch the main checkout. `.pdfium/` is not in worktrees: `export PDFSIFT_PDFIUM="C:/Users/user/projetos/pdf2md/.pdfium/win-x64/bin/pdfium.dll"`. Do not edit `docs/roadmap.md`, `README.md` or `docs/questoes-abertas.md` (the coordinator merges those). Use only the finding number assigned to you. Commit on your branch; do not push or merge.
+If your prompt gives you a worktree path, every command starts with `cd <worktree> &&`, every file path is inside it, and you never touch the main checkout. `.pdfium/` is not in worktrees: `export PDFSIFT_PDFIUM="C:/Users/user/projetos/pdfsift/.pdfium/win-x64/bin/pdfium.dll"`. Do not edit `docs/roadmap.md`, `README.md` or `docs/questoes-abertas.md` (the coordinator merges those). Use only the finding number assigned to you. Commit on your branch; do not push or merge.
 
 ## Final report
 Concise: files changed, key findings with numbers (per producer), proposed rule(s) with tolerances, roadmap/open-question updates for the coordinator, and what you could not verify.

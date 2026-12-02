@@ -110,8 +110,12 @@ pub(crate) fn scan_notes(
             continue;
         }
         crate::watchdog::tick(Some(p.number));
-        let mut facts =
-            scanned::PageFacts::new(p.width, p.height, scanned::page_images(&page), &p.chars);
+        let mut facts = scanned::PageFacts::new(
+            p.width,
+            p.height,
+            scanned::page_images(&page, &p.frame),
+            &p.chars,
+        );
         facts.content = scanned::content_area(pages, i);
         let note = match scanned::classify(&facts) {
             PageKind::Scanned => None,
@@ -177,12 +181,12 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
 pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
     let pdfium = engine::load()?;
     let password = opts.password.as_deref();
-    let doc = engine::open(pdfium, file, password)?;
+    let opened = engine::open(pdfium, file, password)?;
+    let doc = &opened.doc;
+    let raw_doc = &opened.raw;
     let count = usize::try_from(doc.pages().len()).unwrap_or(0);
     check_selection(file, count, opts.pages.as_deref())?;
-    let raw_doc =
-        tags::RawDoc::open_with_password(doc.bindings(), &file.to_string_lossy(), password);
-    let pages = layout::analyze_document(&doc, raw_doc.as_ref());
+    let pages = layout::analyze_document(doc, raw_doc.as_ref());
     crate::watchdog::tick(None);
     let selected: Option<BTreeSet<usize>> = opts.pages.as_ref().map(|p| {
         p.iter()
@@ -190,7 +194,7 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
             .map(|i| i + 1)
             .collect()
     });
-    let mut warnings = Vec::new();
+    let mut warnings = opened.warnings.clone();
     let mut assets = match &opts.images {
         None => None,
         Some(dir) => {
@@ -202,7 +206,7 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
         }
     };
     let (scans, scan_warnings) = scan_notes(
-        &doc,
+        doc,
         raw_doc.as_ref(),
         &pages,
         selected.as_ref(),
@@ -210,7 +214,7 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
     );
     warnings.extend(scan_warnings);
     let (found, figure_labels, report) = collect_images(
-        &doc,
+        doc,
         raw_doc.as_ref(),
         &pages,
         selected.as_ref(),
@@ -260,16 +264,16 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
         images: found,
         scans,
         figures: figure_labels,
-        links: crate::links::document_links(&doc),
+        links: crate::links::document_links(doc, &pages),
         lang: raw_doc.as_ref().and_then(tags::RawDoc::language),
     };
     let text = if opts.json {
-        let mut jdoc = json::document(&pages, &outline(&doc), &mopts);
+        let mut jdoc = json::document(&pages, &outline(doc), &mopts);
         warnings.append(&mut jdoc.warnings);
         jdoc.warnings = warnings.clone();
         json::to_string(&jdoc)
     } else {
-        let out = markdown::render(&pages, &outline(&doc), &mopts);
+        let out = markdown::render(&pages, &outline(doc), &mopts);
         warnings.extend(out.warnings);
         out.markdown
     };
@@ -432,7 +436,7 @@ pub(crate) fn collect_images(
                 } else {
                     &mut scratch
                 };
-                images::candidates(raw, &rp, (lp.width, lp.height), stats)
+                images::candidates(raw, &rp, &lp.frame, stats)
             }
             _ => Vec::new(),
         };
@@ -487,7 +491,7 @@ pub(crate) fn collect_images(
         let regions = match &page {
             Some(page) => figures::detect(
                 lp,
-                &layout::extract::page_drawings(page, &rp.object_marks()),
+                &layout::extract::page_drawings(page, &rp.object_marks(), &lp.frame),
                 &figures::figure_tags(&rp.structure()),
             ),
             None => Vec::new(),

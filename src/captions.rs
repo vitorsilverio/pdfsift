@@ -644,6 +644,7 @@ mod tests {
             furniture: Vec::new(),
             chars: Vec::new(),
             rules: Vec::new(),
+            frame: crate::layout::frame::Frame::upright(612.0, 792.0),
         }
     }
 

@@ -661,6 +661,14 @@ fn corpus() -> Vec<PathBuf> {
             }
         }
     }
+    // The encrypted corpus (achado 036): mutations hit the /Encrypt dictionary, the
+    // keys and the encrypted strings and streams.
+    let enc = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/encrypted");
+    for f in std::fs::read_dir(enc).into_iter().flatten().flatten() {
+        if f.path().extension().is_some_and(|e| e == "pdf") {
+            out.push(f.path());
+        }
+    }
     out.sort();
     out
 }
@@ -712,6 +720,11 @@ fn run_one(dir: &Path, seed: u64, corpus: &[PathBuf]) -> Outcome {
         args.extend(cmd.iter().map(|s| s.to_string()));
         args.push("-o".into());
         args.push(case.join("out.md").to_string_lossy().into_owned());
+    }
+    // A password: right for the encrypted corpus (`usuario`), wrong, empty or odd.
+    if rng.chance(0.3) {
+        args.push("--password".into());
+        args.push((*rng.pick(&["usuario", "dono", "", "x y", "çãõ€", "-"])).into());
     }
     let start = Instant::now();
     let mut child = Command::new(env!("CARGO_BIN_EXE_pdfsift"))

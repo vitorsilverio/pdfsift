@@ -98,7 +98,7 @@ When you change a tolerance: rerun `cargo test` (the corpus integration tests ch
 - Not validated: unequal column widths, sidebars narrower than 10 em (they are rejected, so text interleaves), real 3-column pages, real two-column papers (arXiv). A long list whose marker sits ≥ 0.7 em from its text, covering half a column, would cancel the page gutter.
 - Typst footnote markers have body size and baseline, but their **ink** is raised: `Char::ink` (PDFium tight bounds) sits ≥ 0.25 em above the baseline with height ≤ 0.5 em (digits are normally 0.62–0.70 em tall). `markdown::mark_superscripts` uses this plus the size/raise rule for other producers, and emits Unicode superscript digits (0.1.1-a, finding 011).
 - Bullet paths and rules inside form XObjects are not scanned. Figures drawn without a form XObject still shape gutters (finding 012).
-- Rotation and CropBox offsets are not handled.
+- Rotation: `layout/frame.rs` reads each page in one frame (page box = CropBox ∩ MediaBox, plus `/Rotate`; the whole page is read turned when >50 % of its chars are turned, `TURN_SHARE`). `layout/turned.rs` groups turned chars into runs (`ACROSS_TOL` 0.3 em, `ALONG_GAP` 1.5 em): inside the upright text they are laid flat in place (rotated table headers); in the margins they become furniture (`Reason::Turned`). Chars >1 pt outside the page box are dropped. Rotated-header tables still come out as a laid-out block (column alignment 0.5 pt). Finding 037.
 - `blocks` panics on a broken pipe (known issue).
 
 ## Debugging

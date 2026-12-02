@@ -1,0 +1,362 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/vitorsilverio/pdfsift/main/docs/schema/pdfsift.schema.json",
+  "title": "pdfsift --json, schema 1",
+  "description": "Output of `pdfsift <file.pdf> --json` (decision 0010). The root describes the conversion; `#/$defs/info` describes `pdfsift info --json` and `#/$defs/toc` describes `pdfsift toc --json`. Each output carries its own integer `schema` version, raised only on an incompatible change (a field removed, renamed or retyped). New fields and new item types are additive and keep the version: consumers must ignore fields and item types they do not know, so this schema does not forbid them.",
+  "$ref": "#/$defs/document",
+  "$defs": {
+    "document": {
+      "type": "object",
+      "required": ["schema", "source", "pages", "images_dir", "warnings", "items"],
+      "properties": {
+        "schema": {
+          "description": "Format version of the conversion output; always the first key.",
+          "const": 1
+        },
+        "source": {
+          "description": "File name of the PDF (never a directory: the output is deterministic).",
+          "type": "string"
+        },
+        "pages": {
+          "type": "object",
+          "required": ["selected", "total"],
+          "properties": {
+            "selected": {
+              "description": "1-based numbers of the converted pages, ascending.",
+              "type": "array",
+              "items": { "$ref": "#/$defs/page_number" }
+            },
+            "total": {
+              "description": "Pages in the document.",
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "images_dir": {
+          "description": "Directory the image paths are in; null when no image file was written.",
+          "type": ["string", "null"]
+        },
+        "warnings": {
+          "description": "The warnings also written to stderr, in the same order.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "items": {
+          "description": "The document's elements in reading order.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/item" }
+        }
+      }
+    },
+
+    "page_number": { "type": "integer", "minimum": 1 },
+
+    "item": {
+      "description": "One element. `type` selects the shape; `page` is the 1-based page the element starts on. Unknown types must be ignored.",
+      "type": "object",
+      "required": ["type", "page"],
+      "properties": {
+        "type": { "type": "string" },
+        "page": { "$ref": "#/$defs/page_number" }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "heading" } } }, "then": { "$ref": "#/$defs/heading" } },
+        { "if": { "properties": { "type": { "const": "paragraph" } } }, "then": { "$ref": "#/$defs/paragraph" } },
+        { "if": { "properties": { "type": { "const": "quote" } } }, "then": { "$ref": "#/$defs/quote" } },
+        { "if": { "properties": { "type": { "const": "list" } } }, "then": { "$ref": "#/$defs/list" } },
+        { "if": { "properties": { "type": { "const": "code" } } }, "then": { "$ref": "#/$defs/code" } },
+        { "if": { "properties": { "type": { "const": "table" } } }, "then": { "$ref": "#/$defs/table" } },
+        { "if": { "properties": { "type": { "const": "table_layout" } } }, "then": { "$ref": "#/$defs/table_layout" } },
+        { "if": { "properties": { "type": { "const": "image" } } }, "then": { "$ref": "#/$defs/image" } },
+        { "if": { "properties": { "type": { "const": "figure_text" } } }, "then": { "$ref": "#/$defs/figure_text" } },
+        { "if": { "properties": { "type": { "const": "footnote" } } }, "then": { "$ref": "#/$defs/footnote" } },
+        { "if": { "properties": { "type": { "const": "scanned_page" } } }, "then": { "$ref": "#/$defs/page_note" } },
+        { "if": { "properties": { "type": { "const": "ocr_page" } } }, "then": { "$ref": "#/$defs/page_note" } },
+        { "if": { "properties": { "type": { "const": "no_text_layer" } } }, "then": { "$ref": "#/$defs/page_note" } },
+        { "if": { "properties": { "type": { "const": "blank_page" } } }, "then": { "$ref": "#/$defs/page_note" } }
+      ]
+    },
+
+    "heading": {
+      "description": "Markdown `#`… (ATX).",
+      "type": "object",
+      "required": ["type", "page", "level", "text"],
+      "properties": {
+        "type": { "const": "heading" },
+        "page": { "$ref": "#/$defs/page_number" },
+        "level": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "text": { "type": "string" }
+      }
+    },
+
+    "paragraph": {
+      "description": "Plain text (no Markdown escaping); lines joined and de-hyphenated. Footnote calls appear as `[^label]`.",
+      "type": "object",
+      "required": ["type", "page", "text"],
+      "properties": {
+        "type": { "const": "paragraph" },
+        "page": { "$ref": "#/$defs/page_number" },
+        "text": { "type": "string" }
+      }
+    },
+
+    "quote": {
+      "description": "Consecutive paragraphs of a block quote (Markdown `> `).",
+      "type": "object",
+      "required": ["type", "page", "paragraphs"],
+      "properties": {
+        "type": { "const": "quote" },
+        "page": { "$ref": "#/$defs/page_number" },
+        "paragraphs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["text", "depth"],
+            "properties": {
+              "text": { "type": "string" },
+              "depth": {
+                "description": "1 = quoted once, 2 = a quote inside the quote.",
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "list": {
+      "description": "Consecutive list items.",
+      "type": "object",
+      "required": ["type", "page", "ordered", "items"],
+      "properties": {
+        "type": { "const": "list" },
+        "page": { "$ref": "#/$defs/page_number" },
+        "ordered": { "description": "The first item is numbered.", "type": "boolean" },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["text", "depth"],
+            "properties": {
+              "text": {
+                "description": "The item's text; an enumerator other than a number (`a)`, `(iv)`) stays in front. Further paragraphs of the item follow after a blank line.",
+                "type": "string"
+              },
+              "depth": { "description": "0 = top level.", "type": "integer", "minimum": 0 },
+              "number": {
+                "description": "The source's number, for a numbered item; absent otherwise.",
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "code": {
+      "description": "A code block (fenced in Markdown); indentation and line breaks preserved.",
+      "type": "object",
+      "required": ["type", "page", "text"],
+      "properties": {
+        "type": { "const": "code" },
+        "page": { "$ref": "#/$defs/page_number" },
+        "text": { "type": "string" }
+      }
+    },
+
+    "table": {
+      "description": "A table with a certain grid (GFM pipe table in Markdown). Merged cells are flattened: the value is repeated in every covered cell; header levels are joined with ` / `. `header`, every row and `align` have the same length.",
+      "type": "object",
+      "required": ["type", "page", "header", "rows", "align"],
+      "properties": {
+        "type": { "const": "table" },
+        "page": { "$ref": "#/$defs/page_number" },
+        "caption": {
+          "description": "The table's caption, absent when none was found (it is not repeated as a paragraph).",
+          "type": "string"
+        },
+        "header": { "type": "array", "items": { "type": "string" } },
+        "rows": {
+          "type": "array",
+          "items": { "type": "array", "items": { "type": "string" } }
+        },
+        "align": {
+          "type": "array",
+          "items": { "enum": ["left", "right", "center"] }
+        }
+      }
+    },
+
+    "table_layout": {
+      "description": "A table whose grid is uncertain: its words laid out by x, as in the Markdown's fenced block.",
+      "type": "object",
+      "required": ["type", "page", "text"],
+      "properties": {
+        "type": { "const": "table_layout" },
+        "page": { "$ref": "#/$defs/page_number" },
+        "caption": { "type": "string" },
+        "text": { "type": "string" }
+      }
+    },
+
+    "image": {
+      "description": "An image, a figure rendered as one picture, or a scanned page. With `--no-images` `path` is null, and an image with an empty `alt` produces no item.",
+      "type": "object",
+      "required": ["type", "page", "path", "alt", "kind"],
+      "properties": {
+        "type": { "const": "image" },
+        "page": { "$ref": "#/$defs/page_number" },
+        "path": {
+          "description": "The written file, as the Markdown links it; null when no file was written.",
+          "type": ["string", "null"]
+        },
+        "alt": {
+          "description": "The caption, else the tag's /Alt, else empty (never invented).",
+          "type": "string"
+        },
+        "title": {
+          "description": "The /Alt when it describes more than the caption; absent otherwise.",
+          "type": "string"
+        },
+        "kind": { "enum": ["image", "figure", "scan"] }
+      }
+    },
+
+    "figure_text": {
+      "description": "Labels drawn inside a figure, in reading order (`<!-- figure text: … -->` in Markdown).",
+      "type": "object",
+      "required": ["type", "page", "texts"],
+      "properties": {
+        "type": { "const": "figure_text" },
+        "page": { "$ref": "#/$defs/page_number" },
+        "texts": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "footnote": {
+      "description": "A footnote (after the items of its page) or an endnote (where it is in the PDF). `label` is the note's number, or `p<page>-<n>` when numbers repeat in the document.",
+      "type": "object",
+      "required": ["type", "page", "label", "text"],
+      "properties": {
+        "type": { "const": "footnote" },
+        "page": { "$ref": "#/$defs/page_number" },
+        "label": { "type": "string", "minLength": 1 },
+        "text": { "type": "string" }
+      }
+    },
+
+    "page_note": {
+      "description": "`scanned_page` (no text layer, a scan: its image follows as an `image` of kind `scan` when rendered), `ocr_page` (text from an invisible OCR layer), `no_text_layer`, `blank_page`. Markdown: `<!-- pdfsift: page N … -->`.",
+      "type": "object",
+      "required": ["type", "page"],
+      "properties": {
+        "type": { "enum": ["scanned_page", "ocr_page", "no_text_layer", "blank_page"] },
+        "page": { "$ref": "#/$defs/page_number" }
+      }
+    },
+
+    "info": {
+      "title": "pdfsift info --json, schema 1",
+      "description": "Output of `pdfsift info <file.pdf> --json`: one line of JSON.",
+      "type": "object",
+      "required": [
+        "schema", "file", "pages", "encrypted", "password_required", "copy_restricted", "tagged", "outline_entries", "page_sizes",
+        "text_pages", "scanned_pages", "ocr_pages", "blank_pages", "images", "figures",
+        "markdown_chars", "markdown_tokens", "page_tokens", "suggestions"
+      ],
+      "properties": {
+        "schema": { "const": 1 },
+        "file": { "description": "The path as given on the command line.", "type": "string" },
+        "pages": { "type": "integer", "minimum": 0 },
+        "version": { "description": "PDF version from the file header, e.g. \"1.7\".", "type": "string" },
+        "metadata": {
+          "description": "Document information dictionary: only the entries present; absent when none is.",
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "author": { "type": "string" },
+            "subject": { "type": "string" },
+            "keywords": { "type": "string" },
+            "creator": { "type": "string" },
+            "producer": { "type": "string" },
+            "created": { "description": "`2024-05-01 10:00:00+02:00`, or the raw value.", "type": "string" },
+            "modified": { "type": "string" }
+          }
+        },
+        "encrypted": { "type": "boolean" },
+        "password_required": { "description": "Opens only with a user password; pass `--password` to every command.", "type": "boolean" },
+        "copy_restricted": { "description": "Its permissions forbid copying text; pdfsift converts it anyway and warns.", "type": "boolean" },
+        "tagged": { "type": "boolean" },
+        "outline_entries": { "type": "integer", "minimum": 0 },
+        "page_sizes": {
+          "description": "Distinct page sizes, the most common first.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["width", "height", "pages"],
+            "properties": {
+              "width": { "description": "Points, rounded.", "type": "integer", "minimum": 0 },
+              "height": { "type": "integer", "minimum": 0 },
+              "name": { "description": "\"A4\", \"Letter landscape\"… for a common paper size.", "type": "string" },
+              "pages": { "type": "array", "items": { "$ref": "#/$defs/page_number" } }
+            }
+          }
+        },
+        "text_pages": { "type": "integer", "minimum": 0 },
+        "scanned_pages": { "type": "array", "items": { "$ref": "#/$defs/page_number" } },
+        "ocr_pages": { "type": "array", "items": { "$ref": "#/$defs/page_number" } },
+        "blank_pages": { "type": "array", "items": { "$ref": "#/$defs/page_number" } },
+        "images": { "type": "integer", "minimum": 0 },
+        "figures": { "type": "integer", "minimum": 0 },
+        "markdown_chars": { "type": "integer", "minimum": 0 },
+        "markdown_tokens": { "description": "An estimate (characters / 4).", "type": "integer", "minimum": 0 },
+        "page_tokens": {
+          "description": "Estimated tokens per page; index 0 = page 1.",
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 }
+        },
+        "suggestions": {
+          "description": "Suggested next command lines.",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+
+    "toc": {
+      "title": "pdfsift toc --json, schema 1",
+      "description": "Output of `pdfsift toc <file.pdf> --json`: one line of JSON.",
+      "type": "object",
+      "required": ["schema", "source", "pages", "entries"],
+      "properties": {
+        "schema": { "const": 1 },
+        "source": {
+          "description": "`outline` (bookmarks), `headings` (detected by the conversion) or `none`.",
+          "enum": ["outline", "headings", "none"]
+        },
+        "pages": { "type": "integer", "minimum": 0 },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["level", "title", "page", "end_page"],
+            "properties": {
+              "level": { "description": "1 = top level.", "type": "integer", "minimum": 1 },
+              "title": { "type": "string" },
+              "page": { "$ref": "#/$defs/page_number" },
+              "end_page": {
+                "description": "Last page of the section (shared with the next one, never before `page`).",
+                "$ref": "#/$defs/page_number"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,271 @@
+{
+  "schema": 1,
+  "source": "chrome.pdf",
+  "pages": {
+    "selected": [
+      1,
+      2,
+      3
+    ],
+    "total": 3
+  },
+  "images_dir": "chrome_assets/",
+  "warnings": [],
+  "items": [
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 1,
+      "text": "Documento de Referência do pdfsift"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Projeto pdfsift"
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 1,
+      "text": "Introdução"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Este documento existe para testar a extração de estrutura. Ele combina, de propósito, todos os elementos que o pdfsift precisa reconhecer: títulos em vários níveis, parágrafos longos, listas aninhadas, tabelas, código, imagens, citações, notas de rodapé e links. Como conhecemos a fonte original, qualquer diferença entre ela e a saída extraída é um erro mensurável."
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Palavras com ligaduras tipográficas aparecem com frequência: eficiência, afinidade, flexível, reflexão, suficiente, configuração e oficina. Muitos geradores de PDF substituem “fi” e “fl” por um único glifo, e o texto extraído precisa voltar a ter as duas letras separadas."
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Um parágrafo também pode conter texto em negrito, texto em itálico, os dois ao mesmo tempo, código inline e um link para o repositório. Há ainda uma nota de rodapé ao final desta frase.[^1]"
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 2,
+      "text": "Motivação"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Interoperabilidade, internacionalização e responsabilidade são palavras longas o bastante para provocar hifenização no fim das linhas quando o texto é justificado em colunas estreitas. A hifenização é um detalhe de apresentação: no Markdown extraído, cada palavra deve aparecer inteira, sem o hífen e sem a quebra de linha que o compositor tipográfico inseriu para equilibrar o espaçamento entre as palavras."
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 3,
+      "text": "Um subtítulo de terceiro nível"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Títulos de terceiro nível costumam ter um tamanho de fonte próximo ao do corpo do texto. Muitas vezes a única diferença está no peso da fonte, o que torna a detecção mais difícil."
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 1,
+      "text": "Listas"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Uma lista não ordenada com aninhamento:"
+    },
+    {
+      "type": "list",
+      "page": 2,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Primeiro item da lista",
+          "depth": 0
+        },
+        {
+          "text": "Segundo item, longo o suficiente para ocupar mais de uma linha quando o texto é composto em uma página de tamanho comum, o que testa a continuação de itens",
+          "depth": 0
+        },
+        {
+          "text": "Subitem do segundo item",
+          "depth": 1
+        },
+        {
+          "text": "Outro subitem",
+          "depth": 1
+        },
+        {
+          "text": "Terceiro nível de aninhamento",
+          "depth": 2
+        },
+        {
+          "text": "Terceiro item",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Uma lista ordenada com uma lista não ordenada dentro:"
+    },
+    {
+      "type": "list",
+      "page": 2,
+      "ordered": true,
+      "items": [
+        {
+          "text": "Preparar o ambiente",
+          "depth": 0,
+          "number": 1
+        },
+        {
+          "text": "Gerar os PDFs a partir desta fonte",
+          "depth": 0,
+          "number": 2
+        },
+        {
+          "text": "com LaTeX",
+          "depth": 1
+        },
+        {
+          "text": "com Typst",
+          "depth": 1
+        },
+        {
+          "text": "com LibreOffice",
+          "depth": 1
+        },
+        {
+          "text": "Comparar a extração com o original",
+          "depth": 0,
+          "number": 3
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "Tabelas"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "A tabela abaixo tem uma linha de cabeçalho, números alinhados à direita e uma coluna de texto."
+    },
+    {
+      "type": "table",
+      "page": 2,
+      "caption": "Produtores de PDF usados no corpus",
+      "header": [
+        "Produtor",
+        "Motor",
+        "Páginas",
+        "Observação"
+      ],
+      "rows": [
+        [
+          "LaTeX",
+          "LuaTeX",
+          "4",
+          "Tipografia clássica"
+        ],
+        [
+          "Typst",
+          "typst",
+          "4",
+          "Compilador moderno"
+        ],
+        [
+          "LibreOffice",
+          "Writer",
+          "5",
+          "Documento de escritório"
+        ],
+        [
+          "Chrome",
+          "Skia",
+          "5",
+          "Impressão de página HTML"
+        ]
+      ],
+      "align": [
+        "left",
+        "left",
+        "right",
+        "left"
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "Código e citações"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Um bloco de código usa fonte monoespaçada e preserva a indentação:"
+    },
+    {
+      "type": "code",
+      "page": 2,
+      "text": "fn main() {\n    let doc = load(\"exemplo.pdf\");\n    for page in doc.pages() {\n        println!(\"{}\", page.number());\n    }\n}"
+    },
+    {
+      "type": "quote",
+      "page": 2,
+      "paragraphs": [
+        {
+          "text": "Uma citação em bloco aparece recuada e, às vezes, em itálico. Ela pode ocupar mais de uma linha.",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "Figuras"
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "A figura a seguir foi gerada por um script e não contém texto embutido."
+    },
+    {
+      "type": "image",
+      "page": 3,
+      "path": "chrome_assets/p003-01.png",
+      "alt": "Gráfico de barras de exemplo",
+      "kind": "image"
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "O parágrafo depois da figura confirma que a ordem de leitura foi preservada."
+    },
+    {
+      "type": "heading",
+      "page": 3,
+      "level": 1,
+      "text": "Conclusão"
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "Se o pdfsift reproduzir este documento com fidelidade a partir de cada um dos PDFs gerados, as heurísticas básicas estão funcionando. Os casos difíceis virão de PDFs reais, mas este é o ponto de partida."
+    },
+    {
+      "type": "footnote",
+      "page": 3,
+      "label": "1",
+      "text": "Notas de rodapé costumam usar uma fonte menor, ficar na parte inferior da página e ser referenciadas por um número sobrescrito no texto."
+    }
+  ]
+}

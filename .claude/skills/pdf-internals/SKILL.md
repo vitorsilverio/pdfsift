@@ -44,7 +44,7 @@ Use the most reliable signal available and fall back:
 
 ## Coordinates
 
-PDF user space has its origin at the **bottom-left**, in points (1/72 in). `pdfsift dump` prints `y` measured **from the top** (`page_height - top`). Keep this convention in anything you print. Account for page rotation and the CropBox.
+PDF user space has its origin at the **bottom-left**, in points (1/72 in). `pdfsift dump` prints `y` measured **from the top** (`page_height - top`). Keep this convention in anything you print. PDFium gives char positions in unrotated user space but the page size already rotated and cropped: map through `Page::frame` (finding 037). pdfium-render `scaled_font_size` multiplies by the matrix `d`, so it is 0 for quarter-turned text and negative upside down; use font size × |ad − bc| / |(a, b)| instead.
 
 ## pdfium-render 0.9.6 notes
 
@@ -57,6 +57,7 @@ PDF user space has its origin at the **bottom-left**, in points (1/72 in). `pdfs
 - `PdfPageTextChars` iterator **stops at the first unreadable char**. Iterate by index (`chars().get(i)`) and skip failures.
 - `PdfPageTextChar::has_unicode_map_error()` is **inverted** in 0.9.6 (it reports true for every good char). Negate it, with a comment.
 - Char boxes: `loose_bounds()` (advance box, touches neighbours, includes line ascent/descent) for gaps and adjacency; `tight_bounds()` for ink extent.
+- **Encryption (finding 036)**: PDFium opens every standard handler revision (RC4 40/128, AES-128, AES-256 R5/R6) and tries the empty user password itself, but a *given* wrong password never falls back to the empty one (`engine::open` retries). `PdfPermissions` in 0.9.6 errors on R5/R6: read revision and `/P` through `tags::RawDoc::security`. The owner password grants every permission (`0xFFFFFFFC`). Copy restriction (bit 5 off) only warns. Tests: `tests/corpus/encrypted/` (`make.sh`, qpdf); corpus-walking tests skip that directory.
 - Prefer reading the crate source under `~/.cargo/registry/src/*/pdfium-render-0.9.6/src` over guessing the API.
 
 ## Investigating a PDF

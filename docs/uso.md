@@ -21,11 +21,11 @@ pdfsift mcp                        # servidor MCP via stdio
 |---|---|
 | `-o, --output <arquivo>` | Grava o Markdown em arquivo em vez de stdout |
 | `--assets <dir>` | Diretório das imagens exportadas |
-| `--no-images` | Não exporta imagens; deixa só um marcador textual |
+| `--no-images` | Não grava imagens; uma imagem com texto alternativo ou legenda vira `\[image: alt\]`, uma sem texto não deixa nada ([decisão 0010](decisoes/0010-contrato-de-saida.md)) |
 | `--pages <intervalo>` | Ex.: `1-5`, `3`, `10-`, `1,4,7-9` |
 | `--json` | Saída estruturada (blocos, metadados, avisos) em vez de Markdown |
 | `--password <senha>` | Para PDFs criptografados |
-| `--page-markers <on\|off>` | Comentários `<!-- page: N -->` (padrão: on) **(?)** |
+| `--no-page-markers` | Omite os comentários `<!-- page: N -->`, ligados por padrão (decisão 0010) |
 | `-q, --quiet` | Suprime os avisos em stderr |
 
 ## Formato de saída (Markdown)
@@ -50,13 +50,14 @@ preservada e [links](https://exemplo.org) quando existirem.
 ![Figura 1: Evolução da receita](relatorio_assets/p001-01.png)
 
 <!-- page: 2 -->
-<!-- pdfsift: page 2 has no text layer; rendered to relatorio_assets/p002-page.png -->
+<!-- pdfsift: page 2 has no text layer (scanned); run OCR if its text is needed -->
+![page 2 (scanned)](relatorio_assets/p002-page.png)
 ```
 
 Decisões de formato:
-- **Comentários HTML** para metadados e avisos: não aparecem quando o Markdown é renderizado, mas a LLM lê.
+- **Comentários HTML** para metadados e avisos: não aparecem quando o Markdown é renderizado, mas a LLM lê. A primeira linha é sempre `<!-- pdfsift: source=… pages=<intervalos>/<total>[ images=<dir>] -->` (sem frontmatter YAML, decisão 0010); os demais comentários são `<!-- page: N -->`, `<!-- pdfsift: page N … -->` (página sem texto, escaneada, com camada de OCR) e `<!-- figure text: … -->`.
 - **Marcadores de página** permitem citar a origem ("conforme a página 7") e combinam com `--pages`.
-- **Nomes de imagem determinísticos:** `p<página>-img<índice>.<ext>`. Imagens repetidas (logos) são exportadas uma vez só e referenciadas pelo mesmo nome.
+- **Nomes de imagem determinísticos:** `p<página>-<índice>.<ext>` (`p001-01.png`), `p<página>-page.<ext>` para uma página escaneada. Imagens repetidas (logos) são exportadas uma vez só e referenciadas pelo mesmo nome.
 - **Texto alternativo da imagem:** usa a legenda detectada ("Figura 1: …"), se houver. Senão, o atributo `/Alt` da tag. Senão, fica vazio.
 - **Tabelas com células mescladas** saem como pipe table achatada, com o valor repetido em cada célula coberta ([decisão 0006](decisoes/0006-celulas-mescladas.md), proposta); sem grade segura, como bloco de layout.
 
@@ -73,6 +74,7 @@ Chaves em ordem fixa, UTF-8, JSON indentado com 2 espaços e uma quebra de linha
 
 ```json
 {
+  "schema": 1,
   "source": "relatorio.pdf",
   "pages": { "selected": [1, 2], "total": 12 },
   "images_dir": "relatorio_assets/",
@@ -101,8 +103,9 @@ Tipos de item (`type`), todos com `page`:
 | `paragraph` | `text` | parágrafo |
 | `list` | `ordered` (o primeiro item é numerado), `items: [{text, depth, number?}]` | itens consecutivos da mesma página; `depth` 0 = topo; um rótulo como `a)` fica no início de `text` |
 | `code` | `text` | bloco cercado |
-| `table` | `header`, `rows`, `align` (`left`/`right`/`center` por coluna) | pipe table |
-| `table_layout` | `text` (palavras dispostas por x) | bloco de layout de tabela incerta |
+| `quote` | `paragraphs: [{text, depth}]` (`depth` 1 = citação simples) | `> ` |
+| `table` | `caption?`, `header`, `rows`, `align` (`left`/`right`/`center` por coluna) | pipe table (legenda como parágrafo logo antes) |
+| `table_layout` | `caption?`, `text` (palavras dispostas por x) | bloco de layout de tabela incerta |
 | `image` | `path` (null com `--no-images`), `alt`, `title?` (o `/Alt` quando diz mais que a legenda), `kind`: `image` \| `figure` (figura renderizada inteira, achado 020) \| `scan` (página digitalizada) | `![alt](path "title")` |
 | `figure_text` | `texts` | `<!-- figure text: … -->` |
 | `footnote` | `label`, `text` | `[^label]: text` (decisão 0005): a nota de rodapé fecha os itens da sua página; a nota de fim fica onde está. A chamada fica no `text` dos outros itens como `[^label]`, igual ao Markdown; `label` é o número da nota, ou `p<página>-<n>` quando o número se repete no documento |
@@ -110,18 +113,21 @@ Tipos de item (`type`), todos com `page`:
 
 `images_dir` é null quando nenhuma imagem foi gravada. Com `--no-images`, uma imagem sem texto alternativo não gera item (como no Markdown).
 
+**Versão e esquema** ([decisão 0010](decisoes/0010-contrato-de-saida.md), [achado 038](achados/038-schema-json.md)): a primeira chave é `"schema": 1`, também em `info --json` e `toc --json` (um contador por saída). Ela só sobe numa mudança incompatível (campo removido, renomeado ou com outro tipo); campos e tipos de item novos são aditivos e não a sobem, então **ignore campos e tipos de item que você não conhece**. O formato está em [`docs/schema/pdfsift.schema.json`](schema/pdfsift.schema.json) (JSON Schema 2020-12): a raiz descreve a conversão, `#/$defs/info` e `#/$defs/toc` as outras duas saídas.
+
 ## Onde ficam as imagens **(?)**
 
 Proposta:
 - Com `-o saida.md`, as imagens vão para `saida_assets/`.
 - Em stdout, sem `--assets`, as imagens vão para `<tmp>/pdfsift/<nome-do-pdf>-<hash8>/` e o Markdown usa o caminho absoluto; o comentário do topo informa o diretório ([decisão 0004](decisoes/0004-imagens-caminhos.md)). `--no-images` não grava nada.
-- Com `--no-images`, nada é gravado e as imagens viram `<!-- image: p001-img01, 640x480 -->`.
+- Com `--no-images`, nada é gravado: uma imagem com texto alternativo ou legenda vira `\[image: alt\]` (`\[image: alt — descrição\]` quando o `/Alt` diz mais que a legenda), uma sem texto não deixa nada (uma marca vazia gasta tokens e não diz nada; decisão 0010); o texto de uma figura vetorial continua em `<!-- figure text: … -->`.
 
 ## Avisos e erros
 
 - **Avisos** vão para stderr, uma linha cada, começando com `warning:` e terminando com a ação. Páginas e imagens com o mesmo problema viram um aviso só, com intervalos:
   `warning: pages 3-5 have no text layer (scanned?): saved to x_assets/p003-page.png … x_assets/p005-page.png; run OCR if their text is needed`
 - **Erros** são uma linha `error: …` que diz o que fazer: `error: x.pdf is encrypted; rerun with --password <password>`, `error: x.pdf is not a PDF (it starts with "<html>"); pass a PDF file`, `error: --pages asks for page 12, but x.pdf has 10 pages; choose pages within 1-10`.
+- **PDF criptografado** ([achado 036](achados/036-criptografados.md)): com senha de usuário vazia abre sem `--password` (RC4, AES-128, AES-256); se pede senha, exit 3 com o erro acima. Uma `--password` errada num arquivo que abre sem senha é descartada com `warning: the --password given is wrong, but x.pdf opens without one; omit --password`. Permissões que proíbem copiar texto não impedem a conversão: `warning: x.pdf: its permissions forbid copying text; converted anyway, so make sure you may use its content` (sem aviso se aberto com a senha de dono). `info` mostra `encrypted: yes; needs a password` / `…; its permissions forbid copying text` e, no JSON, `password_required` e `copy_restricted`.
 - `-q` suprime os avisos, nunca os erros.
 - Com `--json`, os avisos também aparecem na estrutura de saída.
 

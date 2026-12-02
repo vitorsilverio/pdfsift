@@ -34,6 +34,11 @@ const FIRST_READ_TOKENS: usize = 10_000;
 /// write 595.28 × 841.89; 2 pt absorbs both and stays far from the next size.
 const PAPER_TOLERANCE: f32 = 2.0;
 
+/// Version of the `info --json` format (decision 0010; `docs/schema/pdfsift.schema.json#/$defs/info`),
+/// written as its first key `schema`. Its own counter, separate from the conversion's
+/// ([`crate::json::SCHEMA`]): it goes up only on an incompatible change to this output.
+pub const SCHEMA: u32 = 1;
+
 /// What `pdfsift info` reports. Field names are the JSON keys.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Info {
@@ -45,8 +50,12 @@ pub struct Info {
     pub version: Option<String>,
     #[serde(skip_serializing_if = "Metadata::is_empty")]
     pub metadata: Metadata,
-    /// Has a security handler (opened with an empty user password).
+    /// Has a security handler (standard encryption, any revision).
     pub encrypted: bool,
+    /// It opens only with a user password (`--password`); the next commands need it too.
+    pub password_required: bool,
+    /// Its permissions forbid copying text; pdfsift converts it anyway (finding 036).
+    pub copy_restricted: bool,
     /// Has a structure tree (tagged PDF).
     pub tagged: bool,
     /// Outline (bookmark) entries that point to a page.
@@ -133,21 +142,14 @@ pub struct PageSize {
 /// Analyses `path` and summarises it (needs PDFium).
 pub fn info(path: &Path, password: Option<&str>) -> Result<Info> {
     let pdfium = engine::load()?;
-    let doc = engine::open(pdfium, path, password)?;
-    let raw = tags::RawDoc::open_with_password(doc.bindings(), &path.to_string_lossy(), password);
-    let pages = layout::analyze_document(&doc, raw.as_ref());
-    let outline = convert::outline(&doc);
-    let (scans, _) = convert::scan_notes(&doc, raw.as_ref(), &pages, None, None);
+    let opened = engine::open(pdfium, path, password)?;
+    let (doc, raw) = (&opened.doc, &opened.raw);
+    let pages = layout::analyze_document(doc, raw.as_ref());
+    let outline = convert::outline(doc);
+    let (scans, _) = convert::scan_notes(doc, raw.as_ref(), &pages, None, None);
     let mut warnings = Vec::new();
-    let (images, figures, report) = convert::collect_images(
-        &doc,
-        raw.as_ref(),
-        &pages,
-        None,
-        &scans,
-        None,
-        &mut warnings,
-    );
+    let (images, figures, report) =
+        convert::collect_images(doc, raw.as_ref(), &pages, None, &scans, None, &mut warnings);
     let md = markdown::render(
         &pages,
         &outline,
@@ -163,7 +165,7 @@ pub fn info(path: &Path, password: Option<&str>) -> Result<Info> {
             images,
             scans: scans.clone(),
             figures,
-            links: crate::links::document_links(&doc),
+            links: crate::links::document_links(doc, &pages),
             lang: raw.as_ref().and_then(tags::RawDoc::language),
         },
     );
@@ -184,12 +186,6 @@ pub fn info(path: &Path, password: Option<&str>) -> Result<Info> {
         created: get(PdfDocumentMetadataTagType::CreationDate).map(|d| pdf_date(&d)),
         modified: get(PdfDocumentMetadataTagType::ModificationDate).map(|d| pdf_date(&d)),
     };
-    // An unknown revision (5 and 6, AES-256) is still a security handler.
-    let encrypted = !matches!(
-        doc.permissions().security_handler_revision(),
-        Ok(PdfSecurityHandlerRevision::Unprotected)
-    );
-
     let page_kinds: Vec<Kind> = pages
         .iter()
         .map(|p| match scans.get(&p.number) {
@@ -205,7 +201,9 @@ pub fn info(path: &Path, password: Option<&str>) -> Result<Info> {
         pages: pages.len(),
         version: version(doc.version()),
         metadata,
-        encrypted,
+        encrypted: opened.security.encrypted(),
+        password_required: opened.needs_password,
+        copy_restricted: opened.security.copy_restricted(),
         tagged: raw.as_ref().is_some_and(tags::RawDoc::is_tagged),
         outline_entries: outline.len(),
         page_sizes: page_sizes(pages.iter().map(|p| (p.width, p.height))),
@@ -263,7 +261,14 @@ impl Info {
                 line(k, v);
             }
         }
-        line("encrypted", yes_no(self.encrypted));
+        let mut encrypted = yes_no(self.encrypted).to_string();
+        if self.password_required {
+            encrypted.push_str("; needs a password");
+        }
+        if self.copy_restricted {
+            encrypted.push_str("; its permissions forbid copying text (pdfsift converts anyway)");
+        }
+        line("encrypted", &encrypted);
         line("tagged", yes_no(self.tagged));
         line(
             "outline",
@@ -475,7 +480,11 @@ fn shell_quote(s: &str) -> String {
 }
 
 fn suggestions(info: &Info) -> Vec<String> {
-    let file = shell_quote(&info.file);
+    let mut file = shell_quote(&info.file);
+    // A placeholder, never the password itself: the report may be logged or shared.
+    if info.password_required {
+        file.push_str(" --password <password>");
+    }
     let mut out = Vec::new();
     if info.outline_entries > 0 {
         out.push(format!("pdfsift toc {file}"));
@@ -699,5 +708,9 @@ mod tests {
         assert_eq!(v["page_sizes"][0]["name"], "Letter");
         let empty = serde_json::to_value(Info::default()).unwrap();
         assert!(empty.get("metadata").is_none() && empty.get("version").is_none());
+        // The format version comes first (decision 0010).
+        let line = crate::json::to_line(SCHEMA, &sample());
+        assert!(line.starts_with("{\"schema\":1,\"file\":"), "{line}");
+        assert!(line.ends_with("}\n") && !line[..line.len() - 1].contains('\n'));
     }
 }

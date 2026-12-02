@@ -21,7 +21,7 @@ fn run(rel: &str, args: &[&str]) -> Option<String> {
             eprintln!("SKIPPED: PDFium not found (set PDFSIFT_PDFIUM to run this test)");
             return None;
         }
-        panic!("pdfsift failed on {rel}: {stderr}");
+        panic!("pdfsift failed on {rel} ({}): {stderr}", out.status);
     }
     Some(String::from_utf8(out.stdout).expect("UTF-8"))
 }

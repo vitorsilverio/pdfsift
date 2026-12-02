@@ -1,0 +1,605 @@
+{
+  "schema": 1,
+  "source": "libreoffice-tagged.pdf",
+  "pages": {
+    "selected": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "total": 8
+  },
+  "images_dir": null,
+  "warnings": [],
+  "items": [
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 1,
+      "text": "Texto Rico, Links, Notas e Citações"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Projeto pdfsift"
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 1,
+      "text": "Ênfase no texto corrido"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Um extrator de PDF não recebe marcações de ênfase: recebe apenas glifos desenhados com fontes diferentes. Quando o autor escreve uma palavra em negrito, outra em itálico e uma terceira em negrito e itálico ao mesmo tempo, o PDF guarda três fontes distintas, e o programa precisa reconhecer cada uma pelo nome da fonte. A ênfase pode cair no meio de uma frase, como em “a configuração obrigatória do servidor”, ou numa única letra, como no x de uma fórmula."
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Este parágrafo contém um trecho longo em itálico que começa aqui, atravessa o fim da linha e continua na linha seguinte sem que o autor tenha marcado nada de especial no ponto da quebra, e depois volta ao texto normal. Um extrator ingênuo fecharia a ênfase no fim da primeira linha e abriria outra no começo da segunda, produzindo dois trechos onde o autor escreveu um. O mesmo vale para o negrito: este trecho em negrito também foi escrito para ser comprido o bastante para ocupar mais de uma linha da página, e precisa sair como um único trecho."
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Este parágrafo inteiro está em negrito. Ele imita um aviso ou um resumo que o autor quis destacar do resto do texto. Um título também costuma ser curto e em negrito, mas este bloco tem várias linhas e termina com ponto final, o que o distingue de um título."
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "O código em linha usa uma fonte monoespaçada: o comando pdfsift dump mostra os objetos de texto, a opção --pages 2-3 restringe as páginas e a função PdfPageText::chars() devolve os caracteres. Nomes de arquivo, como source.md, também costumam aparecer assim."
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "A ênfase também aparece dentro de listas:"
+    },
+    {
+      "type": "list",
+      "page": 2,
+      "ordered": false,
+      "items": [
+        {
+          "text": "um item com uma palavra em negrito no meio;",
+          "depth": 0
+        },
+        {
+          "text": "um item com itálico e com código na mesma linha;",
+          "depth": 0
+        },
+        {
+          "text": "um item inteiro em negrito e itálico.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "E dentro das células de uma tabela:"
+    },
+    {
+      "type": "table",
+      "page": 2,
+      "header": [
+        "Estilo",
+        "Exemplo",
+        "Observação"
+      ],
+      "rows": [
+        [
+          "Negrito",
+          "importante",
+          "fonte com Bold no nome"
+        ],
+        [
+          "Itálico",
+          "ênfase",
+          "fonte com Italic no nome"
+        ],
+        [
+          "Código",
+          "cargo test",
+          "fonte monoespaçada"
+        ],
+        [
+          "Misto",
+          "texto forte e leve",
+          "dois estilos na mesma célula"
+        ]
+      ],
+      "align": [
+        "left",
+        "left",
+        "left"
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "Links e referências cruzadas"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Os links são anotações do PDF, retângulos clicáveis desenhados por cima do texto, e não fazem parte do fluxo de caracteres. O texto do link pode ser curto, como o site do Pandoc, ou pode ser o próprio endereço, como https://www.example.com. Um endereço comprido costuma ser quebrado no meio, porque não cabe no fim da linha, e a quebra não pode virar um espaço no texto extraído: https://www.example.com/documentacao/manual-do-usuario/capitulo-12/secao-quatro/exemplos-de-configuracao-avancada.html?versao=2026&idioma=pt-BR."
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Às vezes o rótulo do link é uma frase inteira, como em este link aponta para a especificação do formato PDF publicada como norma internacional, e o retângulo clicável ocupa então duas linhas, com uma anotação por linha ou uma anotação só com vários retângulos."
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "Um link interno não sai do documento: ele leva a outra parte do mesmo arquivo, como a seção sobre citações mais adiante ou a seção de listas."
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "As notas de rodapé são o caso mais comum de referência interna. Uma nota pode vir depois de uma palavra[^1] ou depois de uma pontuação, no fim da frase.[^2] O número da nota é desenhado menor e acima da linha de base, e um extrator precisa separá-lo da palavra para não produzir “palavra1”."
+    },
+    {
+      "type": "heading",
+      "page": 3,
+      "level": 1,
+      "text": "Citações em bloco"
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "Uma citação curta, de um único parágrafo, costuma ser recuada dos dois lados e às vezes composta em corpo menor:"
+    },
+    {
+      "type": "quote",
+      "page": 3,
+      "paragraphs": [
+        {
+          "text": "A forma de um documento não está no arquivo: está na cabeça de quem o lê, e o arquivo guarda apenas pistas dessa forma.",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "Uma citação longa pode ter vários parágrafos. O recuo é o mesmo em todos eles, e o espaço entre os parágrafos da citação não pode ser confundido com o fim da citação:"
+    },
+    {
+      "type": "quote",
+      "page": 3,
+      "paragraphs": [
+        {
+          "text": "O primeiro parágrafo da citação apresenta a ideia. Ele é longo o suficiente para ocupar algumas linhas e mostrar que o recuo se mantém em todas elas, inclusive na última.",
+          "depth": 1
+        },
+        {
+          "text": "O segundo parágrafo continua o raciocínio do primeiro. Só o recuo indica que ele ainda pertence à citação, porque não há aspas nem outra marca visível no começo da linha.",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "footnote",
+      "page": 3,
+      "label": "1",
+      "text": "Esta nota está presa a uma palavra, sem pontuação entre a palavra e o número."
+    },
+    {
+      "type": "footnote",
+      "page": 3,
+      "label": "2",
+      "text": "Esta nota vem depois de um ponto final. Na tipografia brasileira é comum a chamada vir depois da pontuação; em outras tradições, antes."
+    },
+    {
+      "type": "quote",
+      "page": 4,
+      "paragraphs": [
+        {
+          "text": "— Autor Fictício, Tratado sobre Documentos, 2026",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "Uma citação pode conter outra citação, com um recuo maior para o trecho interno:"
+    },
+    {
+      "type": "quote",
+      "page": 4,
+      "paragraphs": [
+        {
+          "text": "O revisor respondeu ao comentário do autor com estas palavras:",
+          "depth": 1
+        },
+        {
+          "text": "Uma citação dentro de outra citação é rara, mas acontece em respostas de correio eletrônico e em textos jurídicos.",
+          "depth": 2
+        },
+        {
+          "text": "E acrescentou que o recuo duplo era a única pista da estrutura.",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "Depois da citação, o texto volta à margem normal. Este parágrafo serve para marcar o fim do bloco e tem uma nota de rodapé com dois parágrafos.[^3]"
+    },
+    {
+      "type": "heading",
+      "page": 4,
+      "level": 1,
+      "text": "Listas longas"
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "Uma lista com marcadores e itens aninhados, comprida o bastante para atravessar a quebra de página:"
+    },
+    {
+      "type": "list",
+      "page": 4,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Produtores que geram PDF com tags:",
+          "depth": 0
+        },
+        {
+          "text": "Typst, sempre;",
+          "depth": 1
+        },
+        {
+          "text": "Chrome, ao imprimir como PDF;",
+          "depth": 1
+        },
+        {
+          "text": "LibreOffice, quando a opção de PDF marcado está ligada.",
+          "depth": 1
+        },
+        {
+          "text": "Produtores que geram PDF sem tags:",
+          "depth": 0
+        },
+        {
+          "text": "LuaLaTeX, na configuração padrão;",
+          "depth": 1
+        },
+        {
+          "text": "LibreOffice, na configuração padrão;",
+          "depth": 1
+        },
+        {
+          "text": "muitos geradores de relatórios antigos.",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "footnote",
+      "page": 4,
+      "label": "3",
+      "text": "Primeiro parágrafo da nota. Notas longas aparecem em textos acadêmicos e jurídicos. Segundo parágrafo da mesma nota. Ele precisa ficar junto do primeiro, e não ser lido como texto do corpo nem como uma nota nova."
+    },
+    {
+      "type": "list",
+      "page": 5,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Sinais que todo PDF oferece:",
+          "depth": 0
+        },
+        {
+          "text": "a posição de cada caractere;",
+          "depth": 1
+        },
+        {
+          "text": "o nome e o tamanho da fonte;",
+          "depth": 1
+        },
+        {
+          "text": "os traços e retângulos desenhados.",
+          "depth": 1
+        },
+        {
+          "text": "Sinais que só alguns PDFs oferecem:",
+          "depth": 0
+        },
+        {
+          "text": "o sumário;",
+          "depth": 1
+        },
+        {
+          "text": "os rótulos das listas na árvore de tags;",
+          "depth": 1
+        },
+        {
+          "text": "o texto alternativo das imagens.",
+          "depth": 1
+        },
+        {
+          "text": "Sinais que exigem cuidado:",
+          "depth": 0
+        },
+        {
+          "text": "o peso da fonte informado pelo PDFium;",
+          "depth": 1
+        },
+        {
+          "text": "a ordem dos objetos no fluxo de conteúdo;",
+          "depth": 1
+        },
+        {
+          "text": "os espaços gerados entre as palavras.",
+          "depth": 1
+        },
+        {
+          "text": "Produtores que ainda não estão no corpus:",
+          "depth": 0
+        },
+        {
+          "text": "Microsoft Word;",
+          "depth": 1
+        },
+        {
+          "text": "Adobe InDesign;",
+          "depth": 1
+        },
+        {
+          "text": "geradores de faturas e extratos.",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "Nos PDFs com tags, cada lista vira um elemento L, cada item um LI, e dentro do item o rótulo (Lbl) fica separado do corpo (LBody). Nos PDFs sem tags, o marcador é só mais um objeto de texto à esquerda, e a hierarquia dos itens aninhados precisa ser deduzida do recuo de cada linha, que muda de um produtor para outro."
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "Uma lista numerada comprida tende a atravessar a quebra de página, e a numeração precisa continuar na página seguinte:"
+    },
+    {
+      "type": "list",
+      "page": 5,
+      "ordered": true,
+      "items": [
+        {
+          "text": "Abrir o arquivo e verificar se ele é realmente um PDF.",
+          "depth": 0,
+          "number": 1
+        },
+        {
+          "text": "Ler a tabela de referências cruzadas e localizar o catálogo.",
+          "depth": 0,
+          "number": 2
+        },
+        {
+          "text": "Percorrer a árvore de páginas e contar as páginas.",
+          "depth": 0,
+          "number": 3
+        },
+        {
+          "text": "Verificar se o documento está criptografado e pedir a senha quando for preciso, sem tentar adivinhá-la.",
+          "depth": 0,
+          "number": 4
+        },
+        {
+          "text": "Verificar se o documento tem uma árvore de estrutura (tags).",
+          "depth": 0,
+          "number": 5
+        },
+        {
+          "text": "Ler o sumário (outline), quando existir.",
+          "depth": 0,
+          "number": 6
+        },
+        {
+          "text": "Extrair os caracteres de cada página com as suas caixas.",
+          "depth": 0,
+          "number": 7
+        },
+        {
+          "text": "Agrupar os caracteres em palavras pela distância entre eles.",
+          "depth": 0,
+          "number": 8
+        },
+        {
+          "text": "Agrupar as palavras em linhas pela linha de base, e não pela sobreposição das caixas, que no LaTeX são mais altas que o espaçamento entre as linhas.",
+          "depth": 0,
+          "number": 9
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "page": 6,
+      "ordered": true,
+      "items": [
+        {
+          "text": "Remover cabeçalhos, rodapés e números de página.",
+          "depth": 0,
+          "number": 10
+        },
+        {
+          "text": "Detectar as colunas como faixas verticais vazias.",
+          "depth": 0,
+          "number": 11
+        },
+        {
+          "text": "Agrupar as linhas em blocos pelo espaçamento vertical.",
+          "depth": 0,
+          "number": 12
+        },
+        {
+          "text": "Reconhecer as páginas digitalizadas, que não têm camada de texto.",
+          "depth": 0,
+          "number": 13
+        },
+        {
+          "text": "Classificar os blocos em títulos, parágrafos, listas e tabelas.",
+          "depth": 0,
+          "number": 14
+        },
+        {
+          "text": "Separar as notas de rodapé do corpo do texto e associar cada nota à sua chamada.",
+          "depth": 0,
+          "number": 15
+        },
+        {
+          "text": "Reconhecer as citações em bloco pelo recuo.",
+          "depth": 0,
+          "number": 16
+        },
+        {
+          "text": "Juntar as palavras hifenizadas no fim da linha.",
+          "depth": 0,
+          "number": 17
+        },
+        {
+          "text": "Preservar os hífens das palavras compostas.",
+          "depth": 0,
+          "number": 18
+        },
+        {
+          "text": "Extrair as imagens e as legendas.",
+          "depth": 0,
+          "number": 19
+        },
+        {
+          "text": "Renderizar os gráficos vetoriais como imagens.",
+          "depth": 0,
+          "number": 20
+        },
+        {
+          "text": "Marcar a ênfase com asteriscos, sem abrir e fechar a marcação a cada linha.",
+          "depth": 0,
+          "number": 21
+        },
+        {
+          "text": "Escrever os links com os seus endereços.",
+          "depth": 0,
+          "number": 22
+        },
+        {
+          "text": "Escrever o Markdown na ordem de leitura.",
+          "depth": 0,
+          "number": 23
+        },
+        {
+          "text": "Avisar o usuário, em uma linha, sobre tudo o que não foi possível extrair.",
+          "depth": 0,
+          "number": 24
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "Este parágrafo vem logo depois da lista, sem título nem frase de transição entre eles. Só a geometria indica que ele não é a continuação do último item: o recuo volta à margem e não há marcador."
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "Uma lista com itens de vários parágrafos:"
+    },
+    {
+      "type": "list",
+      "page": 6,
+      "ordered": true,
+      "items": [
+        {
+          "text": "O primeiro item tem um parágrafo de abertura.\n\nE um segundo parágrafo, recuado como o item, que pertence ao mesmo item e não é um parágrafo solto do corpo do texto.",
+          "depth": 0,
+          "number": 1
+        },
+        {
+          "text": "O segundo item também tem dois parágrafos.\n\nO segundo parágrafo deste item tem uma nota de rodapé.[^4]",
+          "depth": 0,
+          "number": 2
+        }
+      ]
+    },
+    {
+      "type": "footnote",
+      "page": 6,
+      "label": "4",
+      "text": "Uma nota chamada de dentro de um item de lista."
+    },
+    {
+      "type": "list",
+      "page": 7,
+      "ordered": true,
+      "items": [
+        {
+          "text": "O terceiro item tem um parágrafo só.",
+          "depth": 0,
+          "number": 3
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 7,
+      "level": 1,
+      "text": "Hifenização e hífens reais"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "Esta seção tem palavras longas para que o compositor as divida no fim da linha: a interoperabilidade dos documentos digitais depende da responsabilidade dos desenvolvedores, da disponibilidade de especificações públicas e da compatibilidade entre implementações independentes, características extraordinariamente difíceis de garantir simultaneamente. A internacionalização e a acessibilidade completam o conjunto de requisitos."
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "Palavras compostas têm hífen próprio, que deve ser preservado mesmo quando cai no fim da linha: guarda-chuva, segunda-feira, pré-requisito, micro-ondas, pós-graduação, contra-ataque, anti-inflamatório, couve-flor, beija-flor, arco-íris e bem-te-vi. Os pronomes ligados ao verbo também usam hífen: disse-lhe, fazê-lo, encontrá-la e entregar-lhe-ia. Outros exemplos frequentes em textos jornalísticos são quebra-cabeça, recém-chegado, vice-presidente, ex-aluno, primeiro-ministro, norte-americano e luso-brasileiro."
+    },
+    {
+      "type": "heading",
+      "page": 7,
+      "level": 1,
+      "text": "Notas em várias páginas"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "As notas desta seção estão em outra página, longe das primeiras. Duas notas podem aparecer no mesmo parágrafo, uma aqui[^5] e outra logo adiante,[^6] e cada uma precisa ser associada ao seu número. A numeração continua a das seções anteriores em quase todos os produtores, mas no LaTeX deste documento ela recomeça em cada seção, como em livros que numeram as notas por capítulo."
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "Uma última nota fecha o documento e mostra que o rodapé da última página também precisa ser separado do corpo do texto.[^7]"
+    },
+    {
+      "type": "footnote",
+      "page": 7,
+      "label": "5",
+      "text": "Primeira de duas notas no mesmo parágrafo."
+    },
+    {
+      "type": "footnote",
+      "page": 7,
+      "label": "6",
+      "text": "Segunda de duas notas no mesmo parágrafo, chamada depois de uma vírgula."
+    },
+    {
+      "type": "footnote",
+      "page": 7,
+      "label": "7",
+      "text": "A última nota do documento. Ela tem um link para o repositório do Typst e uma palavra em itálico ."
+    }
+  ]
+}

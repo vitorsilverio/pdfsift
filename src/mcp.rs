@@ -355,6 +355,11 @@ fn for_tools(msg: &str) -> String {
         "rerun with the right --password",
         "call again with the right \"password\"",
     )
+    .replace(
+        "the --password given is wrong",
+        "the \"password\" given is wrong",
+    )
+    .replace("omit --password", "omit \"password\"")
     .replace("--pages", "\"pages\"")
 }
 
@@ -363,15 +368,33 @@ fn for_tools(msg: &str) -> String {
 fn next_steps_for_tools(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for line in text.lines() {
-        match line.strip_prefix("next: pdfsift ") {
-            Some(cmd) if cmd.starts_with("toc ") => out.push_str("next: pdf_toc"),
-            Some(cmd) => match cmd.rsplit_once(" --pages ") {
-                Some((_, range)) => out.push_str(&format!(
-                    "next: pdf_to_markdown with \"pages\": \"{range}\""
-                )),
-                None => out.push_str("next: pdf_to_markdown"),
-            },
-            None => out.push_str(line),
+        let Some(cmd) = line.strip_prefix("next: pdfsift ") else {
+            out.push_str(line);
+            out.push('\n');
+            continue;
+        };
+        // `info` adds a `--password <password>` placeholder when the file needs one.
+        let (cmd, password) = match cmd.split_once(" --password <password>") {
+            Some((a, b)) => (format!("{a}{b}"), true),
+            None => (cmd.to_string(), false),
+        };
+        let mut args = Vec::new();
+        let tool = if cmd.starts_with("toc ") {
+            "pdf_toc"
+        } else {
+            if let Some((_, range)) = cmd.rsplit_once(" --pages ") {
+                args.push(format!("\"pages\": \"{range}\""));
+            }
+            "pdf_to_markdown"
+        };
+        if password {
+            args.push("the same \"password\"".to_string());
+        }
+        out.push_str("next: ");
+        out.push_str(tool);
+        if !args.is_empty() {
+            out.push_str(" with ");
+            out.push_str(&args.join(" and "));
         }
         out.push('\n');
     }
@@ -418,7 +441,7 @@ fn to_markdown(args: &Value) -> Result<Vec<String>> {
         .no_text
         .map(|e| for_tools(&e.to_string()))
         .into_iter()
-        .chain(out.warnings)
+        .chain(out.warnings.iter().map(|w| for_tools(w)))
         .collect();
     if !notes.is_empty() {
         let mut w = String::from("pdfsift warnings:");
@@ -565,6 +588,15 @@ mod tests {
             "pages: 40\nnext: pdf_toc\nnext: pdf_to_markdown with \"pages\": \"1-2\"\n\
              next: pdf_to_markdown\n"
         );
+        let text = "next: pdfsift toc x.pdf --password <password>\n\
+                    next: pdfsift x.pdf --password <password> --pages 1-2\n\
+                    next: pdfsift x.pdf --password <password>\n";
+        assert_eq!(
+            next_steps_for_tools(text),
+            "next: pdf_toc with the same \"password\"\n\
+             next: pdf_to_markdown with \"pages\": \"1-2\" and the same \"password\"\n\
+             next: pdf_to_markdown with the same \"password\"\n"
+        );
     }
 
     #[test]
@@ -576,6 +608,12 @@ mod tests {
         assert_eq!(
             for_tools("--pages asks for page 9"),
             "\"pages\" asks for page 9"
+        );
+        assert_eq!(
+            for_tools(
+                "the --password given is wrong, but x.pdf opens without one; omit --password"
+            ),
+            "the \"password\" given is wrong, but x.pdf opens without one; omit \"password\""
         );
     }
 

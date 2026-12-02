@@ -2783,6 +2783,7 @@ mod tests {
                     CharKind::Text
                 },
                 source: Default::default(),
+                direction: Default::default(),
             });
             x += if space { 0.25 * size } else { w };
         }
@@ -2808,6 +2809,7 @@ mod tests {
                     chars,
                     path_marks: Vec::new(),
                     rules: Vec::new(),
+                    frame: None,
                 }
             })
             .collect();
@@ -2856,6 +2858,7 @@ mod tests {
             furniture: Vec::new(),
             chars: Vec::new(),
             rules: Vec::new(),
+            frame: crate::layout::frame::Frame::upright(600.0, 800.0),
         }
     }
 
@@ -3273,6 +3276,7 @@ Ano                 Total
                     generated: space,
                     kind: CharKind::Text,
                     source: Default::default(),
+                    direction: Default::default(),
                 });
                 x += if space { 0.25 * size } else { w };
             }
@@ -3293,6 +3297,7 @@ Ano                 Total
             chars,
             path_marks: Vec::new(),
             rules: Vec::new(),
+            frame: None,
         }]);
         body(&md(&pages, &[]))
     }
@@ -3401,6 +3406,7 @@ Ano                 Total
                     chars,
                     path_marks: Vec::new(),
                     rules: Vec::new(),
+                    frame: None,
                 }
             })
             .collect();

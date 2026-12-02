@@ -21,7 +21,11 @@ fn run(pdf: &Path, args: &[&str]) -> Option<String> {
             eprintln!("SKIPPED: PDFium not found (set PDFSIFT_PDFIUM to run this test)");
             return None;
         }
-        panic!("pdfsift failed on {}: {stderr}", pdf.display());
+        panic!(
+            "pdfsift failed on {} ({}): {stderr}",
+            pdf.display(),
+            out.status
+        );
     }
     Some(stderr)
 }
@@ -111,12 +115,24 @@ fn check(pdf: &Path) -> Option<()> {
         .collect();
     let mut sorted = keys.clone();
     sorted.sort();
-    let mut expected = vec!["source", "pages", "images_dir", "warnings", "items"];
+    let mut expected = vec![
+        "schema",
+        "source",
+        "pages",
+        "images_dir",
+        "warnings",
+        "items",
+    ];
     expected.sort();
     assert_eq!(sorted, expected, "{ctx}");
     assert!(
         text.find("\"source\"") < text.find("\"items\""),
         "{ctx}: key order"
+    );
+    // Decision 0010: the format version is the first key.
+    assert!(
+        text.trim_start().starts_with("{\n  \"schema\": 1,"),
+        "{ctx}: schema first"
     );
     assert_eq!(doc["source"], pdf.file_name()?.to_string_lossy().as_ref());
 

@@ -12,7 +12,7 @@ cargo build && cargo clippy -- -D warnings && cargo test
 ```
 
 - PDFium is **not** in the repository (`.pdfium/` is gitignored). Inside a **git worktree**, `.pdfium/` does not exist, so point to the main checkout:
-  `export PDFSIFT_PDFIUM="C:/Users/user/projetos/pdf2md/.pdfium/win-x64/bin/pdfium.dll"`
+  `export PDFSIFT_PDFIUM="C:/Users/user/projetos/pdfsift/.pdfium/win-x64/bin/pdfium.dll"`
   Alternatively, run `scripts/fetch-pdfium.sh` (needs `gh`).
 - Edition 2024, MSRV `rust-version` in Cargo.toml.
 - Never pipe binary output into `head` (broken pipe panics, a known issue). Redirect to a file instead.
@@ -35,7 +35,7 @@ cargo build && cargo clippy -- -D warnings && cargo test
 - Tests:
   - unit tests for heuristics on synthetic primitives;
   - integration tests over `tests/corpus/generated/*/out/*.pdf` (they need PDFium; skip with a clear message when it is not found);
-  - snapshot tests with `insta` once the output stabilizes.
+  - snapshot tests of the whole corpus in `tests/snapshots.rs` (`tests/snapshots/<doc>/<producer>.{md,json}`); after an intended output change run `PDFSIFT_UPDATE_SNAPSHOTS=1 cargo test --test snapshots` and review `git diff tests/snapshots`.
 - `cargo clippy -- -D warnings` and `cargo fmt` must be clean before committing.
 - Comments explain **why** (PDF quirks, producer behavior), not what.
 - User-facing strings (CLI help, errors, warnings) are in English.

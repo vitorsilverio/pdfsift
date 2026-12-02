@@ -101,6 +101,7 @@ pub struct RawPage<'a> {
 }
 
 impl<'a> RawDoc<'a> {
+    #[cfg(test)]
     pub fn open(b: &'a dyn PdfiumLibraryBindings, path: &str) -> Option<Self> {
         Self::open_with_password(b, path, None)
     }
@@ -113,6 +114,25 @@ impl<'a> RawDoc<'a> {
     ) -> Option<Self> {
         let doc = unsafe { b.FPDF_LoadDocument(path, password) };
         (!doc.is_null()).then_some(RawDoc { b, doc })
+    }
+
+    /// The standard security handler's revision (2–6), `None` when the file is not
+    /// encrypted (PDFium returns -1), and the permission flags (`/P`) in effect for
+    /// this handle: PDFium grants every bit when there is no encryption
+    /// (`0xFFFF_FFFF`) or the owner password opened the file (`0xFFFF_FFFC`, measured:
+    /// bits 1–2 are reserved and stay 0); `user_permissions` are the flags as written,
+    /// whichever password opened it (finding 036).
+    pub fn security(&self) -> crate::engine::Security {
+        let (b, doc) = (self.b, self.doc);
+        let revision = unsafe { b.FPDF_GetSecurityHandlerRevision(doc) };
+        // `c_ulong` is 32 bits on Windows and 64 on Unix; `/P` is a 32-bit field.
+        let permissions = unsafe { b.FPDF_GetDocPermissions(doc) };
+        let user_permissions = unsafe { b.FPDF_GetDocUserPermissions(doc) };
+        crate::engine::Security {
+            revision: u8::try_from(revision).ok(),
+            permissions,
+            user_permissions,
+        }
     }
 
     pub fn is_tagged(&self) -> bool {
