@@ -122,6 +122,7 @@ Proposta:
 - **Avisos** vão para stderr, uma linha cada, começando com `warning:` e terminando com a ação. Páginas e imagens com o mesmo problema viram um aviso só, com intervalos:
   `warning: pages 3-5 have no text layer (scanned?): saved to x_assets/p003-page.png … x_assets/p005-page.png; run OCR if their text is needed`
 - **Erros** são uma linha `error: …` que diz o que fazer: `error: x.pdf is encrypted; rerun with --password <password>`, `error: x.pdf is not a PDF (it starts with "<html>"); pass a PDF file`, `error: --pages asks for page 12, but x.pdf has 10 pages; choose pages within 1-10`.
+- **PDF criptografado** ([achado 036](achados/036-criptografados.md)): com senha de usuário vazia abre sem `--password` (RC4, AES-128, AES-256); se pede senha, exit 3 com o erro acima. Uma `--password` errada num arquivo que abre sem senha é descartada com `warning: the --password given is wrong, but x.pdf opens without one; omit --password`. Permissões que proíbem copiar texto não impedem a conversão: `warning: x.pdf: its permissions forbid copying text; converted anyway, so make sure you may use its content` (sem aviso se aberto com a senha de dono). `info` mostra `encrypted: yes; needs a password` / `…; its permissions forbid copying text` e, no JSON, `password_required` e `copy_restricted`.
 - `-q` suprime os avisos, nunca os erros.
 - Com `--json`, os avisos também aparecem na estrutura de saída.
 
