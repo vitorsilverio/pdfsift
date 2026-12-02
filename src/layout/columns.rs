@@ -468,15 +468,24 @@ fn columns_of(c: &Stripe, all: &[Stripe], rows: &[Row], body: f32) -> Option<(f3
     let span = &rows[c.first..=c.last];
     let has_left: Vec<bool> = span.iter().map(|r| r.left() < c.lo).collect();
     let has_right: Vec<bool> = span.iter().map(|r| r.right() > c.hi).collect();
-    let (nl, nr) = (
-        has_left.iter().filter(|&&b| b).count(),
-        has_right.iter().filter(|&&b| b).count(),
-    );
-    // Rows of `c` with text on that side that `d` also covers.
-    let covered = |d: &Stripe, side: &[bool]| {
-        (d.first.max(c.first)..=d.last.min(c.last))
-            .filter(|&i| side[i - c.first])
-            .count() as f32
+    // Prefix counts, so the rows a neighbour covers are counted in O(1): a scan per
+    // (candidate, stripe) pair took 12.6 s on a fuzzed page of 2085 candidates and
+    // 29 349 stripes (achado 035).
+    let prefix = |side: &[bool]| -> Vec<usize> {
+        let mut p = Vec::with_capacity(side.len() + 1);
+        p.push(0);
+        for &b in side {
+            p.push(p[p.len() - 1] + usize::from(b));
+        }
+        p
+    };
+    let (pl, pr) = (prefix(&has_left), prefix(&has_right));
+    let (nl, nr) = (pl[pl.len() - 1], pr[pr.len() - 1]);
+    // Rows of `c` with text on that side that `d` also covers (`d` overlaps `c`'s rows:
+    // checked by the caller loop before every use).
+    let covered = |d: &Stripe, p: &[usize]| {
+        let (a, b) = (d.first.max(c.first) - c.first, d.last.min(c.last) - c.first);
+        (p[b + 1] - p[a]) as f32
     };
     // Any empty stripe counts, not only consistent ones: inside a table the cell
     // gaps are empty over all of its rows even when a column has fewer than
@@ -492,11 +501,11 @@ fn columns_of(c: &Stripe, all: &[Stripe], rows: &[Row], body: f32) -> Option<(f3
             continue;
         }
         if d.hi <= c.lo {
-            if covered(d, &has_left) >= NEIGHBOR_OVERLAP * nl as f32 {
+            if covered(d, &pl) >= NEIGHBOR_OVERLAP * nl as f32 {
                 lbound = lbound.max(d.hi);
             }
         } else if d.lo >= c.hi
-            && covered(d, &has_right) >= NEIGHBOR_OVERLAP * nr as f32
+            && covered(d, &pr) >= NEIGHBOR_OVERLAP * nr as f32
             && !hanging_indent(rows, c, d, body)
         {
             rbound = rbound.min(d.lo);

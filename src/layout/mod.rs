@@ -33,25 +33,32 @@ use crate::tags::RawDoc;
 /// kept apart in [`Page::furniture`]. `raw` is the same document on a raw PDFium handle
 /// ([`crate::tags`]); without it the chars carry no marked-content signals.
 pub fn analyze_document(doc: &PdfDocument, raw: Option<&RawDoc>) -> Vec<Page> {
+    crate::watchdog::tick(Some(1));
     let pages = doc
         .pages()
         .iter()
         .enumerate()
         .map(|(i, page)| {
+            crate::watchdog::tick(Some(i + 1));
             let rp = PdfPageIndex::try_from(i)
                 .ok()
                 .and_then(|i| raw.and_then(|r| r.page(i)));
             let (fr, chars) = extract::page_text(&page, rp.as_ref());
-            group::PagePrimitives {
+            let prims = group::PagePrimitives {
                 width: fr.width(),
                 height: fr.height(),
                 frame: Some(fr),
                 chars,
                 path_marks: extract::page_path_marks(&page, &fr),
                 rules: extract::page_rules(&page, &fr),
-            }
+            };
+            // The iterator loads the next page (where PDFium can stall) before the
+            // closure runs, so the page named is the one after this.
+            crate::watchdog::tick(Some(i + 2));
+            prims
         })
         .collect();
+    crate::watchdog::tick(None);
     group::layout_document(pages)
 }
 

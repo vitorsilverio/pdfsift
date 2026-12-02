@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 
-use crate::{convert, dump, info, markdown, toc};
+use crate::{convert, dump, info, markdown, toc, watchdog};
 
 /// Protocol revisions this server speaks, newest first. The tools-only subset used here
 /// (text content, `isError`, `instructions`) is the same in all of them.
@@ -61,7 +61,12 @@ pub fn run() -> Result<()> {
         {
             return Ok(()); // the client closed the stream: shut down
         }
-        if let Some(reply) = handle_line(&line) {
+        // A stalled request ends the server (achado 035): PDFium cannot be interrupted
+        // and holds its lock, so every later request would stall too.
+        watchdog::tick(None);
+        let reply = handle_line(&line);
+        watchdog::idle();
+        if let Some(reply) = reply {
             send(&reply)?;
         }
     }

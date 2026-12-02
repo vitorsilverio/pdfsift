@@ -45,8 +45,8 @@ pub struct Converted {
 }
 
 /// Outline guards: a malicious outline can be arbitrarily deep, long or cyclic.
-const MAX_OUTLINE_DEPTH: usize = 16;
-const MAX_OUTLINE_ENTRIES: usize = 10_000;
+pub(crate) const MAX_OUTLINE_DEPTH: usize = 16;
+pub(crate) const MAX_OUTLINE_ENTRIES: usize = 10_000;
 
 /// The outline, flattened in document order; entries without a page destination are
 /// skipped (their children are kept). `/Next` and `/First` links can form cycles that
@@ -109,6 +109,7 @@ pub(crate) fn scan_notes(
         if selected.is_some_and(|s| !s.contains(&p.number)) {
             continue;
         }
+        crate::watchdog::tick(Some(p.number));
         let mut facts = scanned::PageFacts::new(
             p.width,
             p.height,
@@ -186,6 +187,7 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
     let count = usize::try_from(doc.pages().len()).unwrap_or(0);
     check_selection(file, count, opts.pages.as_deref())?;
     let pages = layout::analyze_document(doc, raw_doc.as_ref());
+    crate::watchdog::tick(None);
     let selected: Option<BTreeSet<usize>> = opts.pages.as_ref().map(|p| {
         p.iter()
             .filter_map(|&i| usize::try_from(i).ok())
@@ -419,6 +421,7 @@ pub(crate) fn collect_images(
     let mut per_page: Vec<Vec<images::Candidate>> = Vec::with_capacity(pages.len());
     let mut texts: Vec<decorative::PageText> = Vec::with_capacity(pages.len());
     for (i, lp) in pages.iter().enumerate() {
+        crate::watchdog::tick(Some(lp.number));
         let scanned = matches!(
             scans.get(&lp.number),
             Some(ScanNote::Scanned { .. } | ScanNote::OcrLayer)
@@ -461,6 +464,7 @@ pub(crate) fn collect_images(
     let mut written: BTreeMap<images::Key, String> = BTreeMap::new();
     for (i, (lp, all)) in pages.iter().zip(per_page).enumerate() {
         let number = lp.number;
+        crate::watchdog::tick(Some(number));
         let wanted = selected.is_none_or(|s| s.contains(&number));
         let mut found = Vec::new();
         for c in all {
