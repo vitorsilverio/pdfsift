@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::columns::{self, Region};
 use super::furniture;
-use super::{Block, Char, Line, Page, Rect, Style, Word, frame, turned};
+use super::{Block, Char, Line, Page, Rect, Style, Word, frame, math, turned};
 
 // ---------------------------------------------------------------- words
 
@@ -802,12 +802,16 @@ fn joins(g: &[Line], line: &Line, leading: &Leading) -> bool {
     };
     let size = prev.size.max(line.size);
     // A paragraph whose size changes mid-line: the line goes on in the previous line's
-    // size and ends smaller (Google Docs, achado 039: the first two words at 12 pt, the
-    // rest of the line at 11 pt).
+    // size (Google Docs, achado 039: the first two words at 12 pt, the rest of the line
+    // at 11 pt), or the previous line already ended in this line's size.
     let continues_size = line
         .words
         .first()
-        .is_some_and(|w| same_size(w.size, prev.size));
+        .is_some_and(|w| same_size(w.size, prev.size))
+        || prev
+            .words
+            .last()
+            .is_some_and(|w| same_size(w.size, line.size));
     if !(same_size(prev.size, line.size) || continues_size) || all_bold(first) != all_bold(line) {
         return false;
     }
@@ -1092,7 +1096,7 @@ pub fn layout_document(mut pages: Vec<PagePrimitives>) -> Vec<Page> {
                 cmp_f32(a.block.bbox.top, b.block.bbox.top)
                     .then(cmp_f32(a.block.bbox.left, b.block.bbox.left))
             });
-            Page {
+            let mut page = Page {
                 number: i + 1,
                 width: p.width,
                 height: p.height,
@@ -1104,7 +1108,9 @@ pub fn layout_document(mut pages: Vec<PagePrimitives>) -> Vec<Page> {
                 furniture,
                 chars: p.chars,
                 rules: p.rules,
-            }
+            };
+            math::linear_fractions(&mut page);
+            page
         })
         .collect()
 }
