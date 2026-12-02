@@ -29,3 +29,6 @@ serde_json = "1.0.154"
 [profile.dist]
 inherits = "release"
 lto = "thin"
+
+[dev-dependencies]
+jsonschema = { version = "0.64", default-features = false }

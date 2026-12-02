@@ -17,6 +17,11 @@ use serde::Serialize;
 
 use crate::{convert, engine, layout, markdown, tags};
 
+/// Version of the `toc --json` format (decision 0010; `docs/schema/pdfsift.schema.json#/$defs/toc`),
+/// written as its first key `schema`. Its own counter, separate from the conversion's
+/// ([`crate::json::SCHEMA`]): it goes up only on an incompatible change to this output.
+pub const SCHEMA: u32 = 1;
+
 /// Where the entries come from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -266,8 +271,8 @@ mod tests {
     fn json_shape() {
         let toc = build(Source::Outline, 1, &[e(1, "Only", 1)]);
         assert_eq!(
-            serde_json::to_string(&toc).unwrap(),
-            r#"{"source":"outline","pages":1,"entries":[{"level":1,"title":"Only","page":1,"end_page":1}]}"#
+            crate::json::to_line(SCHEMA, &toc),
+            "{\"schema\":1,\"source\":\"outline\",\"pages\":1,\"entries\":[{\"level\":1,\"title\":\"Only\",\"page\":1,\"end_page\":1}]}\n"
         );
     }
 }

@@ -262,9 +262,7 @@ fn run(cli: Cli) -> Result<()> {
         }) => {
             let info = info::info(&file, password.as_deref())?;
             let text = if json {
-                let mut s = serde_json::to_string(&info)?;
-                s.push('\n');
-                s
+                json::to_line(info::SCHEMA, &info)
             } else {
                 info.to_text()
             };
@@ -277,9 +275,7 @@ fn run(cli: Cli) -> Result<()> {
         }) => {
             let t = toc::toc(&file, password.as_deref())?;
             let out = if json {
-                serde_json::to_string(&t)?
-                    + "
-"
+                json::to_line(toc::SCHEMA, &t)
             } else {
                 toc::text(&t)
             };

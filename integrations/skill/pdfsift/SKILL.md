@@ -34,8 +34,10 @@ Below, `pdfsift` means any of the three. It takes a local path: download a URL f
    `pdfsift doc.pdf --pages 4-7`. `--pages` takes `3`, `2-4` or `1,5-7`.
 4. **Need to keep it**: `pdfsift doc.pdf -o doc.md` (images go to `doc_assets/`).
 5. **Want data, not prose**: `pdfsift doc.pdf --json` gives
-   `{source, pages, warnings, items: [{type, page, ...}]}` with `type` in
+   `{schema: 1, source, pages, warnings, items: [{type, page, ...}]}` with `type` in
    `heading`, `paragraph`, `list`, `table` (`header`, `rows`), `table_layout`, `image`…
+   Ignore fields and item types you do not know (they are additive; `schema` changes
+   only on a breaking change). Schema: `docs/schema/pdfsift.schema.json` in the repository.
 
 Page numbers are the PDF's own page order starting at 1 (the same in `info`, `toc`,
 `--pages` and the page markers), **not** the numbers printed on the pages. A book whose
@@ -61,7 +63,8 @@ Paragraph text, hyphenation already undone.
   removes them when you only want the text.
 - **Images** are real files on disk. On stdout the path is absolute (in the system temp
   directory); with `-o` it is relative to the `.md`. If you can view images, open the
-  path; the alt text is the caption when one was found. `--no-images` writes no files.
+  path; the alt text is the caption when one was found. `--no-images` writes no files:
+  an image with alt text becomes `\[image: alt\]`, one without leaves nothing.
 - **Tables**: simple tables are pipe tables. A table pdfsift is unsure about (merged
   cells, no clear grid) is a fenced code block laid out by column: read it by column
   position. A merged row label can sit on the line above or below its values, and a
