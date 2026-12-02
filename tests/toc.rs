@@ -87,8 +87,10 @@ fn every_pdf_has_a_consistent_deterministic_toc() {
         assert!(!list.is_empty(), "{}: empty toc", pdf.display());
         // The text form has the header line and one line per entry.
         assert_eq!(text.lines().count(), list.len() + 1, "{}", pdf.display());
+        // `1 page`, `2 pages` (loose-layout is the first one-page corpus document).
+        let unit = if pages == 1 { "page" } else { "pages" };
         assert!(text.starts_with(&format!(
-            "<!-- toc from {}; {pages} pages -->\n",
+            "<!-- toc from {}; {pages} {unit} -->\n",
             v["source"].as_str().expect("source")
         )));
         for e in list {
