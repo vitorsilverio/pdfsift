@@ -19,6 +19,8 @@ mod dump;
 mod engine;
 mod figures;
 mod footnotes;
+#[cfg(test)]
+mod fuzz;
 mod images;
 mod info;
 mod inline;
