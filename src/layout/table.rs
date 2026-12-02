@@ -508,7 +508,7 @@ fn one_tag_table(a: &[usize], b: &[usize], tag_table: impl Fn(usize) -> Option<u
 /// [`RULED_COVER`] of the x-range `xs`.
 fn ruled_gap(ys: (f32, f32), xs: (f32, f32), rules: &[Rect]) -> bool {
     let (x0, x1) = xs;
-    if !(x1 > x0) {
+    if x1.is_nan() || x0.is_nan() || x1 <= x0 {
         return false;
     }
     let mut spans: Vec<(f32, f32)> = rules
