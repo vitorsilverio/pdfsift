@@ -18,7 +18,7 @@ Before starting, read `.claude/skills/layout-pipeline/SKILL.md`, `.claude/skills
 - Write a finding (number assigned to you) with the algorithm, tolerances, results and failures.
 
 ## Parallel work in a worktree
-If your prompt gives you a worktree path, every command starts with `cd <worktree> &&`, every file path is inside it, and you never touch the main checkout. `export PDFSIFT_PDFIUM="C:/Users/user/projetos/pdf2md/.pdfium/win-x64/bin/pdfium.dll"`. Only touch the files your prompt allows. Do not edit `docs/roadmap.md`, `README.md` or `docs/questoes-abertas.md`. Commit on your branch (conventional commits ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`); do not push or merge.
+If your prompt gives you a worktree path, every command starts with `cd <worktree> &&`, every file path is inside it, and you never touch the main checkout. `export PDFSIFT_PDFIUM="C:/Users/user/projetos/pdfsift/.pdfium/win-x64/bin/pdfium.dll"`. Only touch the files your prompt allows. Do not edit `docs/roadmap.md`, `README.md` or `docs/questoes-abertas.md`. Commit on your branch (conventional commits ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`); do not push or merge.
 
 ## Final report
 Concise: module changes, algorithm and tolerances, the per-producer results table, known failures, roadmap updates for the coordinator, and what is unverified.

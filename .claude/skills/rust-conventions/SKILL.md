@@ -12,7 +12,7 @@ cargo build && cargo clippy -- -D warnings && cargo test
 ```
 
 - PDFium is **not** in the repository (`.pdfium/` is gitignored). Inside a **git worktree**, `.pdfium/` does not exist, so point to the main checkout:
-  `export PDFSIFT_PDFIUM="C:/Users/user/projetos/pdf2md/.pdfium/win-x64/bin/pdfium.dll"`
+  `export PDFSIFT_PDFIUM="C:/Users/user/projetos/pdfsift/.pdfium/win-x64/bin/pdfium.dll"`
   Alternatively, run `scripts/fetch-pdfium.sh` (needs `gh`).
 - Edition 2024, MSRV `rust-version` in Cargo.toml.
 - Never pipe binary output into `head` (broken pipe panics, a known issue). Redirect to a file instead.
