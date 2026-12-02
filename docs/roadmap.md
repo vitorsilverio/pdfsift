@@ -152,14 +152,14 @@ Melhorias adiadas (decisão do usuário: publicar a 0.5.0 como estava; vão para
 Caminho para a 1.0 (combinado com o usuário em 2026-12-01): a 1.0 congela o **formato** ([decisão 0010](decisoes/0010-contrato-de-saida.md)), não a qualidade das heurísticas; melhorias que não mudam o formato entram depois da 1.0. A 0.6.0 traz só o que a estabilidade exige.
 
 - [x] Testes de snapshot (Markdown e JSON) em todo o corpus: toda mudança de saída aparece no diff
-- [ ] Fuzzing da extração e das heurísticas (sem pânico nem travamento com PDF não confiável)
+- [x] Fuzzing da extração e das heurísticas (sem pânico nem travamento com PDF não confiável)
 - [x] PDFs criptografados (com senha vazia, e aviso claro nos outros)
 - [x] Páginas giradas, CropBox deslocado, texto girado nas margens (questão 16)
 - [x] `"schema": 1` no JSON e JSON Schema publicado (decisão 0010)
 
 Microtarefas, 1ª leva (agentes em paralelo):
 - [x] **0.6.0-a** (`agent/snapshots`, achado 034): snapshots de Markdown e `--json` de todo o corpus em arquivos versionados, com modo de atualização explícito
-- [ ] **0.6.0-b** (`agent/fuzz`, achado 035): fuzzing das etapas puras (layout, tabelas, listas) e da extração com PDFs mutados; corrigir pânicos e laços
+- [x] **0.6.0-b** (`agent/fuzz`, achado 035): fuzzing das etapas puras (layout, tabelas, listas) e da extração com PDFs mutados; corrigir pânicos e laços
 - [x] **0.6.0-c** (`agent/criptografados`, achado 036): senha vazia (usuário) abre sem `--password`; corpus com RC4/AES-128/AES-256, só senha de dono, permissões; mensagens
 - [x] **0.6.0-d** (`agent/rotacao`, achado 037): `/Rotate` 90/180/270, CropBox/MediaBox deslocados, texto girado nas margens (carimbo do arXiv), no corpus e na extração
 - [x] **0.6.0-e** (`agent/schema-json`, achado 038): `schema: 1`, `docs/schema/pdfsift.schema.json`, teste que valida a saída de todo o corpus contra o schema; conferir `--no-images` e os comentários contra a decisão 0010

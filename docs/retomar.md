@@ -5,13 +5,13 @@ Estado atual para retomar uma sessão interrompida. Atualize ao fim de cada roda
 ## Prioridade (definida pelo usuário em 2026-11-29)
 Não precisamos ser perfeitos: **bom o bastante para ser a melhor opção**. Primeiro, ser claramente melhor que `pdftotext` e publicar rápido (alfa 0.1.0); depois, subir versões com melhorias.
 
-## Rodada atual (2026-12-01, em andamento): 0.6.0 robustez e contrato
+## Rodada atual (2026-12-01): 0.6.0 robustez e contrato. 1ª leva integrada em 2026-12-02; falta a 0.6.0-z (CHANGELOG, versão, release)
 Cinco agentes em worktrees manuais (`.worktrees/<nome>`, branch `agent/<nome>`):
 
 | Branch | Microtarefa | Achado |
 |---|---|---|
 | ~~`agent/snapshots`~~ | 0.6.0-a: snapshots (merge 2026-12-02) | 034 |
-| `agent/fuzz` | 0.6.0-b: fuzzing, sem pânico nem laço | 035 |
+| ~~`agent/fuzz`~~ | 0.6.0-b: fuzzing e watchdog (merge 2026-12-02) | 035 |
 | ~~`agent/criptografados`~~ | 0.6.0-c: criptografados (merge 2026-12-02) | 036 |
 | ~~`agent/rotacao`~~ | 0.6.0-d: rotação (merge 2026-12-02) | 037 |
 | ~~`agent/schema-json`~~ | 0.6.0-e: schema (merge 2026-12-02) | 038 |
