@@ -2428,10 +2428,10 @@ mod tests {
     /// apart, 1.95 em between line cores, a 0.2 em rule between every two rows.
     fn padded_rows(ruled: &[usize]) -> Page {
         let rows = [
-            ("Prefixo", "Tipo", "Uso"),
-            ("[M]", "Meta", "Entrega principal"),
-            ("[MC]", "Convênio", "Entrega vinculada"),
-            ("[HF]", "Hotfix", "Correção urgente"),
+            ("Sigla", "Grupo", "Nota"),
+            ("[A]", "Alfa", "Primeira nota"),
+            ("[B]", "Beta", "Segunda nota"),
+            ("[C]", "Gama", "Terceira nota"),
         ];
         let pitch = 2.85 * SIZE;
         let mut blocks = Vec::new();
@@ -2460,7 +2460,7 @@ mod tests {
         assert_eq!(t.len(), 1);
         let (_, rows) = grid(&t[0]);
         assert_eq!(rows.len(), 4);
-        assert_eq!(rows[3], ["[HF]", "Hotfix", "Correção urgente"]);
+        assert_eq!(rows[3], ["[C]", "Gama", "Terceira nota"]);
     }
 
     #[test]

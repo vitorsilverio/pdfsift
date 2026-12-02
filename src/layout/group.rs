@@ -1687,7 +1687,7 @@ mod tests {
     fn a_line_that_goes_on_in_the_previous_size_joins() {
         // First words at 12 pt, the rest of the line at 11 pt: one paragraph.
         let mut c = run("um texto que segue", 50.0, 100.0, 12.0, REGULAR);
-        c.extend(run("título,", 50.0, 115.0, 12.0, REGULAR));
+        c.extend(run("texto,", 50.0, 115.0, 12.0, REGULAR));
         c.extend(run("que termina menor aqui", 98.0, 115.0, 11.0, REGULAR));
         assert_eq!(group(&c).len(), 1);
         // A smaller line that starts small is another block (a footnote, a caption).

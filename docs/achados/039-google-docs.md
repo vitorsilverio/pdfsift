@@ -15,7 +15,7 @@
 | Problema (PDF real) | Causa | Correção | Antes | Depois |
 |---|---|---|---|---|
 | Tabela 6×3 de códigos de prefixo (p. 3) sai um parágrafo por célula | linhas de uma linha a 2,85 em, 1,95 em entre núcleos > `MERGE_GAP` 1,5 em: cada linha é um grupo de 3 blocos, abaixo de `MIN_MULTI_ROWS` | grupos separados por um fio que cobre a largura comum, sem nada no vão, e (todas as palavras numa mesma `Table` das tags, ou linhas encaixotadas por fios) | 18 parágrafos | tabela GFM 6×3 igual à da página |
-| Cada linha de parágrafo vira um bloco | entrelinha 1,5: 1,72 em > `MAX_LEADING` 1,45 em | passo medido nas linhas que quebraram, por tamanho; até 1,15× o passo | parágrafos inteiros só quando a linha seguinte começava em minúscula; "3.4 … / Término…" e "3.7 … / título…" partidos | um parágrafo por item |
+| Cada linha de parágrafo vira um bloco | entrelinha 1,5: 1,72 em > `MAX_LEADING` 1,45 em | passo medido nas linhas que quebraram, por tamanho; até 1,15× o passo | parágrafos inteiros só quando a linha seguinte começava em minúscula; na p. 3, dois dos sete itens numerados partidos ao meio | um parágrafo por item |
 | Parágrafo que passa de 12 a 11 pt no meio da 2ª linha | `same_size` | a linha continua o bloco se sua 1ª palavra tem o tamanho da linha anterior (ou a anterior termina no tamanho desta) | dois parágrafos | um |
 | Fração em destaque (p. 14) | numerador e denominador a 1,34 em: um bloco; `X =`, `(`, `)`, `× 100` blocos soltos | `layout::math::linear_fractions` | "num den" / "X =" / "× 100" / "(" / ")" | `X = ((num) / (den)) × 100` |
 
