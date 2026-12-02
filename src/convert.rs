@@ -45,8 +45,8 @@ pub struct Converted {
 }
 
 /// Outline guards: a malicious outline can be arbitrarily deep, long or cyclic.
-const MAX_OUTLINE_DEPTH: usize = 16;
-const MAX_OUTLINE_ENTRIES: usize = 10_000;
+pub(crate) const MAX_OUTLINE_DEPTH: usize = 16;
+pub(crate) const MAX_OUTLINE_ENTRIES: usize = 10_000;
 
 /// The outline, flattened in document order; entries without a page destination are
 /// skipped (their children are kept). `/Next` and `/First` links can form cycles that

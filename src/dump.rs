@@ -3,12 +3,13 @@
 //! Coordinates are in PDF points (1/72 inch) with the origin at the TOP-left of the page
 //! (PDF itself uses bottom-left; we flip y so that reading top-to-bottom is natural).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use pdfium_render::prelude::*;
 
+use crate::convert::{MAX_OUTLINE_DEPTH, MAX_OUTLINE_ENTRIES};
 use crate::{engine, tags};
 
 pub struct Options {
@@ -109,7 +110,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
 
     outln!("outline:");
     match doc.bookmarks().root() {
-        Some(root) => print_bookmarks(&root, 1),
+        Some(root) => print_bookmarks(root, 1, &mut HashSet::new()),
         None => outln!("  (none)"),
     }
 
@@ -141,9 +142,20 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
     Ok(())
 }
 
-fn print_bookmarks(first: &PdfBookmark, depth: usize) {
-    // iter_siblings() does not include the node itself.
-    for bm in std::iter::once(first.clone()).chain(first.iter_siblings()) {
+/// Prints the outline with the same guards as [`crate::convert::outline`]: `/Next` and
+/// `/First` links can form cycles (achado 035: a cyclic outline overflowed the stack here),
+/// so every node is printed once, at most `MAX_OUTLINE_ENTRIES` in all and down to
+/// `MAX_OUTLINE_DEPTH` levels.
+fn print_bookmarks<'a>(first: PdfBookmark<'a>, depth: usize, seen: &mut HashSet<PdfBookmark<'a>>) {
+    let mut next = Some(first);
+    while let Some(bm) = next {
+        // The set is only queried, never iterated: the order stays the outline's.
+        if seen.len() >= MAX_OUTLINE_ENTRIES || !seen.insert(bm.clone()) {
+            if seen.len() >= MAX_OUTLINE_ENTRIES {
+                outln!("{}(outline truncated)", "  ".repeat(depth));
+            }
+            return;
+        }
         let page = bm
             .destination()
             .and_then(|d| d.page_index().ok())
@@ -153,9 +165,12 @@ fn print_bookmarks(first: &PdfBookmark, depth: usize) {
             "  ".repeat(depth),
             bm.title().unwrap_or_default()
         );
-        if let Some(child) = bm.first_child() {
-            print_bookmarks(&child, depth + 1);
+        if depth < MAX_OUTLINE_DEPTH
+            && let Some(child) = bm.first_child()
+        {
+            print_bookmarks(child, depth + 1, seen);
         }
+        next = bm.next_sibling();
     }
 }
 
@@ -255,6 +270,11 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
         }
     }
 }
+
+/// Form XObjects can draw themselves; PDFium cuts the cycle only after many levels, and
+/// the recursive dump overflowed the stack on such a file (achado 035). Same limit as the
+/// extraction (`layout::extract`, `tags`).
+const MAX_FORM_DEPTH: usize = 64;
 
 fn dump_object(
     obj: &PdfPageObject,
@@ -361,6 +381,10 @@ fn dump_object(
                 "{id} {indent}F {bbox}  form xobject, {} objects{mc}",
                 form.len()
             );
+            if depth >= MAX_FORM_DEPTH {
+                outln!("{id} {indent}  (forms nested deeper than {MAX_FORM_DEPTH} not shown)");
+                return;
+            }
             for (j, child) in form.iter().enumerate() {
                 let child_marks = marks.and_then(|m| m.children.get(j));
                 dump_object(
