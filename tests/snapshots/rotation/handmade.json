@@ -1,0 +1,242 @@
+{
+  "schema": 1,
+  "source": "handmade.pdf",
+  "pages": {
+    "selected": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "total": 10
+  },
+  "images_dir": null,
+  "warnings": [],
+  "items": [
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 1,
+      "text": "Páginas giradas"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Este parágrafo existe para medir o que o PDFium entrega quando a página tem uma rotação. A ordem de leitura esperada é a de quem lê a página em pé, de cima para baixo e da esquerda para a direita, sem letras soltas."
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Na margem esquerda há um carimbo girado de noventa graus, como o do arXiv, e na margem direita um rótulo girado no sentido contrário. Nenhum dos dois faz parte do texto corrido."
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "Tabela em paisagem"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "A tabela abaixo é larga e por isso foi posta numa página em paisagem."
+    },
+    {
+      "type": "table",
+      "page": 2,
+      "header": [
+        "Produtor",
+        "Rotação",
+        "Caixa",
+        "Resultado"
+      ],
+      "rows": [
+        [
+          "LaTeX",
+          "90 graus",
+          "MediaBox",
+          "em pé"
+        ],
+        [
+          "Typst",
+          "nenhuma",
+          "CropBox",
+          "sem rotação"
+        ],
+        [
+          "LibreOffice",
+          "180 graus",
+          "deslocada",
+          "de cabeça para baixo"
+        ],
+        [
+          "Chrome",
+          "270 graus",
+          "MediaBox",
+          "em pé"
+        ]
+      ],
+      "align": [
+        "left",
+        "left",
+        "left",
+        "left"
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Depois da tabela, um parágrafo curto fecha a página em paisagem."
+    },
+    {
+      "type": "heading",
+      "page": 3,
+      "level": 1,
+      "text": "Página de cabeça para baixo"
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "Este parágrafo existe para medir o que o PDFium entrega quando a página tem uma rotação. A ordem de leitura esperada é a de quem lê a página em pé, de cima para baixo e da esquerda para a direita, sem letras soltas."
+    },
+    {
+      "type": "heading",
+      "page": 4,
+      "level": 1,
+      "text": "Rotação de 270 graus"
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "Este parágrafo existe para medir o que o PDFium entrega quando a página tem uma rotação. A ordem de leitura esperada é a de quem lê a página em pé, de cima para baixo e da esquerda para a direita, sem letras soltas."
+    },
+    {
+      "type": "heading",
+      "page": 5,
+      "level": 1,
+      "text": "Página girada pelo leitor"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "Esta página foi girada num visualizador e salva assim: o conteúdo é o de uma página comum, e só a entrada Rotate mudou. Quem a abre vê o texto de lado, mas o texto em si continua em pé no seu próprio sistema."
+    },
+    {
+      "type": "heading",
+      "page": 6,
+      "level": 1,
+      "text": "Caixa deslocada"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "A MediaBox desta página começa em cem pontos à direita e cinquenta acima da origem. As coordenadas do texto não começam em zero."
+    },
+    {
+      "type": "heading",
+      "page": 7,
+      "level": 1,
+      "text": "Área recortada"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "Só o que está dentro da CropBox aparece na tela e na impressão. As marcas de corte e a etiqueta da gráfica ficam fora dela."
+    },
+    {
+      "type": "heading",
+      "page": 8,
+      "level": 1,
+      "text": "Cabeçalhos girados"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "Os cabeçalhos das colunas numéricas estão girados de noventa graus."
+    },
+    {
+      "type": "table_layout",
+      "page": 8,
+      "text": "Método                         Precisão  Revocação  Medida F\nLexical                        0,71      0,65      0,68\nPosição                        0,80      0,73      0,76\nFaixas                         0,90      0,86      0,88"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "O parágrafo depois da tabela volta ao texto horizontal."
+    },
+    {
+      "type": "heading",
+      "page": 9,
+      "level": 1,
+      "text": "Tudo junto"
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "MediaBox deslocada, CropBox menor e rotação de 270 graus na mesma página."
+    },
+    {
+      "type": "heading",
+      "page": 10,
+      "level": 1,
+      "text": "Paisagem pelo cm"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "Uma tabela larga girada sem a entrada Rotate: só a matriz do conteúdo gira."
+    },
+    {
+      "type": "table",
+      "page": 10,
+      "header": [
+        "Produtor",
+        "Rotação",
+        "Caixa",
+        "Resultado"
+      ],
+      "rows": [
+        [
+          "LaTeX",
+          "90 graus",
+          "MediaBox",
+          "em pé"
+        ],
+        [
+          "Typst",
+          "nenhuma",
+          "CropBox",
+          "sem rotação"
+        ],
+        [
+          "LibreOffice",
+          "180 graus",
+          "deslocada",
+          "de cabeça para baixo"
+        ],
+        [
+          "Chrome",
+          "270 graus",
+          "MediaBox",
+          "em pé"
+        ]
+      ],
+      "align": [
+        "left",
+        "left",
+        "left",
+        "left"
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "O leitor precisa virar a cabeça para ler esta página."
+    }
+  ]
+}

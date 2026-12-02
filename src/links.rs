@@ -38,8 +38,7 @@ pub fn safe_uri(uri: &str) -> bool {
 
 /// The URI links of one page, in annotation order. Links whose rect PDFium cannot read,
 /// or whose rect is not finite, are skipped.
-pub fn page_links(page: &PdfPage, number: usize) -> Vec<Link> {
-    let page_h = page.height().value;
+pub fn page_links(page: &PdfPage, number: usize, fr: &crate::layout::frame::Frame) -> Vec<Link> {
     let mut out = Vec::new();
     for link in page.links().iter() {
         let Some(uri) = link
@@ -64,19 +63,25 @@ pub fn page_links(page: &PdfPage, number: usize) -> Vec<Link> {
         }
         out.push(Link {
             page: number,
-            rect: Rect::new(v[0], page_h - v[1], v[2], page_h - v[3]),
+            rect: fr.rect(v[0], v[3], v[2], v[1]),
             uri,
         });
     }
     out
 }
 
-/// The URI links of every page of `doc`.
-pub fn document_links(doc: &PdfDocument) -> Vec<Link> {
+/// The URI links of every page of `doc`, placed in each page's layout frame
+/// ([`crate::layout::Page::frame`], achado 037; upright when `pages` lacks the page).
+pub fn document_links(doc: &PdfDocument, pages: &[crate::layout::Page]) -> Vec<Link> {
     doc.pages()
         .iter()
         .enumerate()
-        .flat_map(|(i, page)| page_links(&page, i + 1))
+        .flat_map(|(i, page)| {
+            let fr = pages
+                .get(i)
+                .map_or_else(|| crate::layout::extract::page_frame(&page), |p| p.frame);
+            page_links(&page, i + 1, &fr)
+        })
         .collect()
 }
 

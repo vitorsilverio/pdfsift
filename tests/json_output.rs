@@ -21,7 +21,11 @@ fn run(pdf: &Path, args: &[&str]) -> Option<String> {
             eprintln!("SKIPPED: PDFium not found (set PDFSIFT_PDFIUM to run this test)");
             return None;
         }
-        panic!("pdfsift failed on {}: {stderr}", pdf.display());
+        panic!(
+            "pdfsift failed on {} ({}): {stderr}",
+            pdf.display(),
+            out.status
+        );
     }
     Some(stderr)
 }

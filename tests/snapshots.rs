@@ -110,7 +110,11 @@ fn convert(pdf: &Path, dir: &Path, out: &Path, extra: &[&str]) -> Option<String>
         if stderr.contains("PDFium library not found") {
             return None;
         }
-        panic!("pdfsift failed on {}: {stderr}", pdf.display());
+        panic!(
+            "pdfsift failed on {} ({}): {stderr}",
+            pdf.display(),
+            res.status
+        );
     }
     let text = std::fs::read_to_string(out)
         .unwrap_or_else(|e| panic!("cannot read {}: {e}", out.display()));

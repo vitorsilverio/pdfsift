@@ -82,6 +82,7 @@ pdfsift mcp                       # MCP server on stdio (pdf_info, pdf_toc, pdf_
 - **Images**: JPEGs are copied unchanged, other images become PNG (with transparency when there is any); each distinct image is written once; ornaments, rules and repeated decorations are dropped; the figure caption becomes the alt text instead of a separate paragraph.
 - **Figures**: a chart or diagram drawn with vector graphics (or made of several images and labels) is rendered as one PNG, so its scattered labels do not end up as stray paragraphs.
 - **Encrypted PDFs** (RC4, AES-128, AES-256) open without a password when the user password is empty, which is the common case; otherwise pass `--password`. A file whose permissions forbid copying text is still converted, with a warning.
+- **Rotated pages**: `/Rotate`, offset page boxes and pages drawn sideways are read upright; text outside the CropBox is dropped, and turned text in the margins (the arXiv side stamp) is treated as page furniture.
 - **Scanned pages**: a page that is only a picture of text is detected and saved as an image (the original JPEG when possible), with a warning to run OCR; a page with an invisible OCR layer keeps its text, marked as coming from OCR.
 - **Tables**: a table whose grid is certain becomes a GFM pipe table, with column alignment; merged cells are flattened (the value repeated in every covered cell, multi-level headers joined with ` / `) when tags or the header geometry make the grid certain; otherwise a fenced code block with the text laid out by position, so nothing is invented. Captions come right before their table. On the test corpus (five producers): every cell right in the simple tables, including those split across a page break (joined, header once), and no prose mistaken for a table.
 
@@ -110,7 +111,7 @@ Methodology and per-document results (in Portuguese): [text](docs/achados/011-pr
 ## Limitations
 
 - **Tables** with merged cells in the body come out as a laid-out code block when the PDF has no tags (LaTeX, untagged LibreOffice).
-- No OCR: scanned pages are saved as images and reported on stderr. Rotated pages are not handled yet.
+- No OCR: scanned pages are saved as images and reported on stderr.
 - A vector figure without any text label is not rendered; a rendered figure's rectangle can include nearby body text.
 - The output format may still change before 1.0.
 

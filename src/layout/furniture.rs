@@ -83,6 +83,9 @@ pub enum Reason {
     PageNumber,
     /// Shares an isolated edge row with other furniture.
     SharedRow,
+    /// Turned text in a page margin, or at an odd angle (the arXiv side stamp, diagonal
+    /// watermarks; achado 037). Set by grouping, not by [`detect`].
+    Turned,
 }
 
 impl Reason {
@@ -93,6 +96,7 @@ impl Reason {
             Reason::Repeated => "repeated",
             Reason::PageNumber => "page-number",
             Reason::SharedRow => "shared-row",
+            Reason::Turned => "turned",
         }
     }
 }

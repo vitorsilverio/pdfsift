@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pdfium_render::prelude::*;
 
+use super::frame::{self, Direction, Frame};
 use super::{Artifact, Char, CharKind, CharSource, Figure, Rect, Style, TagCell};
 use crate::tags::{Elem, Mark, MarkValue, ObjMarks, RawPage};
 
@@ -16,10 +17,52 @@ use crate::tags::{Elem, Mark, MarkValue, ObjMarks, RawPage};
 /// object and marked-content signals ([`CharSource`], achado 007). Every char is
 /// classified and normalized ([`classify`], [`split_ligature`]).
 pub fn page_chars(page: &PdfPage, raw: Option<&RawPage>) -> Vec<Char> {
-    let page_h = page.height().value;
+    page_text(page, raw).1
+}
+
+/// The page's reading frame and its chars in it (achado 037). The frame is the display
+/// frame ([`page_frame`]) turned further when most of the page's text reads sideways or
+/// upside down on the displayed page ([`frame::page_turn`]): a page turned in a viewer and
+/// saved, a landscape table printed on a portrait page. Every other position read from the
+/// page must go through the same frame ([`super::Page::frame`]).
+pub fn page_text(page: &PdfPage, raw: Option<&RawPage>) -> (Frame, Vec<Char>) {
+    let display = page_frame(page);
     let Ok(text) = page.text() else {
-        return Vec::new();
+        return (display, Vec::new());
     };
+    let fr = display.turned(frame::page_turn(&direction_counts(&text, &display)));
+    let chars = chars_in(page, &text, raw, &fr);
+    (fr, chars)
+}
+
+/// The frame [`page_text`] reads the page in, for debug output.
+pub fn reading_frame(page: &PdfPage) -> Frame {
+    page_text(page, None).0
+}
+
+/// Visible, non-blank chars per [`Direction`] on the displayed page, in
+/// [`frame::DIRECTIONS`] order.
+fn direction_counts(text: &PdfPageText, fr: &Frame) -> [usize; 5] {
+    let chars = text.chars();
+    let mut n = [0usize; 5];
+    for i in 0..chars.len() {
+        let Ok(c) = chars.get(i as PdfPageTextCharIndex) else {
+            continue;
+        };
+        if c.is_generated().unwrap_or(true) || c.unicode_char().is_none_or(char::is_whitespace) {
+            continue;
+        }
+        let Ok(m) = c.matrix() else { continue };
+        let d = frame::direction(fr, m.a(), m.b());
+        if let Some(k) = frame::DIRECTIONS.iter().position(|x| *x == d) {
+            n[k] += 1;
+        }
+    }
+    n
+}
+
+fn chars_in(page: &PdfPage, text: &PdfPageText, raw: Option<&RawPage>, fr: &Frame) -> Vec<Char> {
+    let fr = *fr;
     let chars = text.chars();
     let total = chars.len();
     let signals = raw
@@ -28,7 +71,7 @@ pub fn page_chars(page: &PdfPage, raw: Option<&RawPage>) -> Vec<Char> {
         // one only if both have the same number of chars (true on the whole corpus,
         // achado 007). Otherwise no signals rather than wrong ones.
         .filter(|s| s.char_count() == total);
-    let figures = figure_forms(page);
+    let figures = figure_forms(page, &fr);
     let mut out = Vec::new();
     // Iterate by index: the crate's iterator stops at the first char it fails to read,
     // and the index is what links a char to the raw signals.
@@ -39,12 +82,27 @@ pub fn page_chars(page: &PdfPage, raw: Option<&RawPage>) -> Vec<Char> {
         let Some(ch) = c.unicode_char() else { continue };
         let Ok(r) = c.loose_bounds() else { continue };
         let generated = c.is_generated().unwrap_or(false);
-        let size = c.scaled_font_size().value;
-        let bbox = Rect::new(
+        // Font size × the text matrix's scale across the baseline (area / baseline
+        // length). PDFium's `scaled_font_size` multiplies by the matrix's `d` alone, which
+        // is 0 for text turned a quarter (the arXiv stamp, every glyph of a page drawn for
+        // `/Rotate 90`) and negative upside down (achado 037, 010 finding 7). Identical to
+        // it for upright text, shear (synthetic italics) included.
+        let m = c.matrix().ok();
+        let (size, direction) = match m {
+            Some(m) => {
+                let (a, b, cc, d) = (m.a(), m.b(), m.c(), m.d());
+                (
+                    c.unscaled_font_size().value * frame::across_scale(a, b, cc, d),
+                    frame::direction(&fr, a, b),
+                )
+            }
+            None => (c.scaled_font_size().value, Direction::Upright),
+        };
+        let bbox = fr.rect(
             r.left().value,
-            page_h - r.top().value,
+            r.bottom().value,
             r.right().value,
-            page_h - r.bottom().value,
+            r.top().value,
         );
         let finite = [bbox.left, bbox.top, bbox.right, bbox.bottom, size]
             .iter()
@@ -52,15 +110,22 @@ pub fn page_chars(page: &PdfPage, raw: Option<&RawPage>) -> Vec<Char> {
         if !finite {
             continue;
         }
+        // Text outside the visible page box (printer slugs, crop notes, text pushed off
+        // the CropBox) is not on the page anyone sees (achado 037, page 7). Generated
+        // chars follow their neighbours.
+        let (cx, cy) = (bbox.center_x(), (bbox.top + bbox.bottom) / 2.0);
+        if !generated && !fr.contains(cx, cy, OUTSIDE_SLACK) {
+            continue;
+        }
         let ink = c
             .tight_bounds()
             .ok()
             .map(|t| {
-                Rect::new(
+                fr.rect(
                     t.left().value,
-                    page_h - t.top().value,
+                    t.bottom().value,
                     t.right().value,
-                    page_h - t.bottom().value,
+                    t.top().value,
                 )
             })
             .filter(|t| {
@@ -70,8 +135,12 @@ pub fn page_chars(page: &PdfPage, raw: Option<&RawPage>) -> Vec<Char> {
             });
         // Generated characters (PDFium's inferred spaces and "\r\n") often have a
         // degenerate box; they only matter as separators, so keep them regardless.
-        let baseline = match c.origin_y() {
-            Ok(y) if y.value.is_finite() => page_h - y.value,
+        // The baseline is the origin's distance across the reading direction: for upright
+        // glyphs the display y of the origin.
+        let baseline = match (c.origin_x(), c.origin_y()) {
+            (Ok(x), Ok(y)) if x.value.is_finite() && y.value.is_finite() => {
+                fr.point(x.value, y.value).1
+            }
             _ => bbox.bottom,
         };
         let raw_name = c.font_name();
@@ -106,9 +175,43 @@ pub fn page_chars(page: &PdfPage, raw: Option<&RawPage>) -> Vec<Char> {
             generated,
             kind,
             source,
+            direction,
         }));
     }
     out
+}
+
+/// How far (points) a glyph's centre may lie outside the visible page box and still be
+/// kept: page boxes and glyph boxes are both rounded by producers. Absolute, not in em:
+/// it compares two page-level boxes. The text this drops in the corpus lies 42 pt or more
+/// outside (achado 037, page 7).
+pub const OUTSIDE_SLACK: f32 = 1.0;
+
+/// The page's display frame (achado 037): PDFium's page box (CropBox clipped to the
+/// MediaBox, what `FPDF_GetPageBoundingBox` returns despite its name) and `/Rotate`.
+/// Falls back to the MediaBox, then to an upright box of the page's display size.
+pub fn page_frame(page: &PdfPage) -> Frame {
+    let rotation = match page.rotation() {
+        Ok(PdfPageRenderRotation::Degrees90) => 90,
+        Ok(PdfPageRenderRotation::Degrees180) => 180,
+        Ok(PdfPageRenderRotation::Degrees270) => 270,
+        _ => 0,
+    };
+    let b = page.boundaries();
+    let boxed = b.bounding().or_else(|_| b.media()).ok().map(|bx| {
+        let r = bx.bounds;
+        Frame::new(
+            r.left().value,
+            r.bottom().value,
+            r.right().value,
+            r.top().value,
+            rotation,
+        )
+    });
+    match boxed {
+        Some(f) if f.width() > 0.0 && f.height() > 0.0 => f,
+        _ => Frame::upright(page.width().value, page.height().value),
+    }
 }
 
 /// Character kind and normalized character (achado 003, findings 1 and 3).
@@ -543,11 +646,10 @@ fn collect_struct_note(e: &Elem, inside: bool, out: &mut BTreeSet<i32>, depth: u
 /// drawn as shapes instead of glyphs (Chrome draws `•`, `◦`, `▪` this way). The
 /// grouping stage decides, relative to the font size of the line next to them, which
 /// ones are really markers. Only top-level page objects are scanned (not form XObjects).
-pub fn page_path_marks(page: &PdfPage) -> Vec<Rect> {
+pub fn page_path_marks(page: &PdfPage, fr: &Frame) -> Vec<Rect> {
     // Absolute bounds, in points, wide enough for bullets of 6–20 pt text.
     const MIN_SIDE: f32 = 1.0;
     const MAX_SIDE: f32 = 12.0;
-    let page_h = page.height().value;
     let mut out = Vec::new();
     for obj in page.objects().iter() {
         if obj.object_type() != PdfPageObjectType::Path {
@@ -555,11 +657,11 @@ pub fn page_path_marks(page: &PdfPage) -> Vec<Rect> {
         }
         let Ok(q) = obj.bounds() else { continue };
         let r = q.to_rect();
-        let rect = Rect::new(
+        let rect = fr.rect(
             r.left().value,
-            page_h - r.top().value,
+            r.bottom().value,
             r.right().value,
-            page_h - r.bottom().value,
+            r.top().value,
         );
         let (w, h) = (rect.width(), rect.height());
         let ok = w.is_finite()
@@ -585,9 +687,8 @@ pub const FIGURE_MAX_PAGE_SHARE: f32 = 0.5;
 /// smaller than [`FIGURE_MAX_PAGE_SHARE`] of the page: a figure whose text labels must
 /// not shape the page columns (achado 012, item 1). Indices match the raw handle's
 /// (`FPDFPage_GetObject`), since both walk the same page object list.
-pub fn figure_forms(page: &PdfPage) -> Vec<Option<Rect>> {
-    let page_h = page.height().value;
-    let page_area = page.width().value * page_h;
+pub fn figure_forms(page: &PdfPage, fr: &Frame) -> Vec<Option<Rect>> {
+    let page_area = fr.width() * fr.height();
     page.objects()
         .iter()
         .map(|obj| {
@@ -595,11 +696,11 @@ pub fn figure_forms(page: &PdfPage) -> Vec<Option<Rect>> {
                 return None;
             }
             let r = obj.bounds().ok()?.to_rect();
-            let rect = Rect::new(
+            let rect = fr.rect(
                 r.left().value,
-                page_h - r.top().value,
+                r.bottom().value,
                 r.right().value,
-                page_h - r.bottom().value,
+                r.top().value,
             );
             let area = rect.width() * rect.height();
             (area.is_finite() && page_area > 0.0 && area < FIGURE_MAX_PAGE_SHARE * page_area)
@@ -612,11 +713,10 @@ pub fn figure_forms(page: &PdfPage) -> Vec<Option<Rect>> {
 /// `MIN_LEN` pt long, top-level page objects only. Column detection uses the ones that
 /// cross a gutter to cut it (booktabs rules of a `table*`, achado 012). Filled thin
 /// rectangles count too: Word and LibreOffice draw table borders that way.
-pub fn page_rules(page: &PdfPage) -> Vec<Rect> {
+pub fn page_rules(page: &PdfPage, fr: &Frame) -> Vec<Rect> {
     // booktabs: 0.4–0.8 pt; a 3 pt bar is still a rule, a shaded box is not.
     const MAX_THICK: f32 = 3.0;
     const MIN_LEN: f32 = 20.0;
-    let page_h = page.height().value;
     let mut out = Vec::new();
     for obj in page.objects().iter() {
         if obj.object_type() != PdfPageObjectType::Path {
@@ -624,11 +724,11 @@ pub fn page_rules(page: &PdfPage) -> Vec<Rect> {
         }
         let Ok(q) = obj.bounds() else { continue };
         let r = q.to_rect();
-        let rect = Rect::new(
+        let rect = fr.rect(
             r.left().value,
-            page_h - r.top().value,
+            r.bottom().value,
             r.right().value,
-            page_h - r.bottom().value,
+            r.top().value,
         );
         let (w, h) = (rect.width(), rect.height());
         if w.is_finite() && h.is_finite() && h <= MAX_THICK && w >= MIN_LEN {
@@ -704,10 +804,13 @@ pub fn style_from_font(
 /// (recursively) and the union of its descendants that have an area, mapped to the page
 /// through the form matrices (PDFium reports form children in form space: the LaTeX chart's
 /// labels sit 195 pt below the form) and clipped to the form's own bounds.
-pub fn page_drawings(page: &PdfPage, marks: &[ObjMarks]) -> Vec<crate::figures::Drawing> {
+pub fn page_drawings(
+    page: &PdfPage,
+    marks: &[ObjMarks],
+    fr: &Frame,
+) -> Vec<crate::figures::Drawing> {
     use crate::figures::{Content, DrawKind, Drawing};
-    let page_h = page.height().value;
-    let to_rect = |l: f32, b: f32, r: f32, t: f32| Rect::new(l, page_h - t, r, page_h - b);
+    let to_rect = |l: f32, b: f32, r: f32, t: f32| fr.rect(l, b, r, t);
     let mut out = Vec::new();
     for (i, obj) in page.objects().iter().enumerate() {
         let Ok(q) = obj.bounds() else { continue };
@@ -946,6 +1049,7 @@ mod tests {
                 object: Some(3),
                 ..Default::default()
             },
+            direction: Default::default(),
         }
     }
 

@@ -22,7 +22,11 @@ fn convert(rel: &str) -> Option<String> {
         if stderr.contains("PDFium library not found") {
             return None;
         }
-        panic!("pdfsift failed on {}: {stderr}", pdf.display());
+        panic!(
+            "pdfsift failed on {} ({}): {stderr}",
+            pdf.display(),
+            out.status
+        );
     }
     Some(String::from_utf8(out.stdout).expect("UTF-8"))
 }

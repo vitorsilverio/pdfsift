@@ -44,7 +44,7 @@ Use the most reliable signal available and fall back:
 
 ## Coordinates
 
-PDF user space has its origin at the **bottom-left**, in points (1/72 in). `pdfsift dump` prints `y` measured **from the top** (`page_height - top`). Keep this convention in anything you print. Account for page rotation and the CropBox.
+PDF user space has its origin at the **bottom-left**, in points (1/72 in). `pdfsift dump` prints `y` measured **from the top** (`page_height - top`). Keep this convention in anything you print. PDFium gives char positions in unrotated user space but the page size already rotated and cropped: map through `Page::frame` (finding 037). pdfium-render `scaled_font_size` multiplies by the matrix `d`, so it is 0 for quarter-turned text and negative upside down; use font size × |ad − bc| / |(a, b)| instead.
 
 ## pdfium-render 0.9.6 notes
 

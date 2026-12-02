@@ -693,6 +693,7 @@ mod tests {
                 object: obj,
                 ..Default::default()
             },
+            direction: Default::default(),
         }
     }
 

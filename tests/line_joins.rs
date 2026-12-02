@@ -21,7 +21,11 @@ fn convert(rel: &str) -> Option<String> {
         if stderr.contains("PDFium library not found") {
             return None;
         }
-        panic!("pdfsift failed on {}: {stderr}", pdf.display());
+        panic!(
+            "pdfsift failed on {} ({}): {stderr}",
+            pdf.display(),
+            out.status
+        );
     }
     // Markdown escapes (`\_`) do not matter here.
     Some(

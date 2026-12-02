@@ -27,7 +27,11 @@ fn convert(pdf: &Path, args: &[&str]) -> Option<Run> {
             eprintln!("SKIPPED: PDFium not found (set PDFSIFT_PDFIUM to run this test)");
             return None;
         }
-        panic!("pdfsift failed on {}: {stderr}", pdf.display());
+        panic!(
+            "pdfsift failed on {} ({}): {stderr}",
+            pdf.display(),
+            out.status
+        );
     }
     Some(Run {
         stdout: String::from_utf8(out.stdout).expect("UTF-8"),
