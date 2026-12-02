@@ -19,6 +19,7 @@ pub mod frame;
 pub mod furniture;
 pub mod group;
 pub mod hyphen;
+pub mod math;
 pub mod table;
 pub mod turned;
 
