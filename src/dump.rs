@@ -27,6 +27,8 @@ pub struct Options {
     /// List image objects with what PDFium reports about them (achado 015) and a
     /// document-wide summary of repeated image data.
     pub images: bool,
+    /// `--password` for an encrypted PDF.
+    pub password: Option<String>,
 }
 
 /// Axis-aligned rectangle in the dump's coordinates: x from the left, y from the TOP.
@@ -84,13 +86,27 @@ pub fn parse_pages(spec: Option<&str>) -> Result<Option<Vec<PdfPageIndex>>> {
 
 pub fn run(file: &Path, opts: &Options) -> Result<()> {
     let pdfium = engine::load()?;
-    let doc = engine::open(pdfium, file, None)?;
-    let raw = tags::RawDoc::open(doc.bindings(), &file.to_string_lossy());
+    let opened = engine::open(pdfium, file, opts.password.as_deref())?;
+    let (doc, raw) = (&opened.doc, &opened.raw);
 
     // ---- document ----
     outln!("== document: {}", file.display());
     outln!("version:  {:?}", doc.version());
     outln!("pages:    {}", doc.pages().len());
+    let sec = opened.security;
+    match sec.revision {
+        None => outln!("security: none"),
+        Some(r) => outln!(
+            "security: standard handler R{r}; permissions {:#010x} (as written {:#010x}){}",
+            sec.permissions,
+            sec.user_permissions,
+            if opened.needs_password {
+                "; user password needed"
+            } else {
+                ""
+            }
+        ),
+    }
     for (label, tag) in [
         ("title", PdfDocumentMetadataTagType::Title),
         ("author", PdfDocumentMetadataTagType::Author),

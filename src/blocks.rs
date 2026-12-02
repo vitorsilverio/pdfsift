@@ -5,9 +5,9 @@ use std::path::Path;
 use anyhow::Result;
 use pdfium_render::prelude::*;
 
+use crate::engine;
 use crate::layout::furniture::Reason;
 use crate::layout::{self, Block, Char, CharKind, Region, extract};
-use crate::{engine, tags};
 
 pub struct Options {
     /// 0-based page indices; None = all.
@@ -16,13 +16,16 @@ pub struct Options {
     pub words: bool,
     /// Print the raw characters instead of blocks.
     pub chars: bool,
+    /// `--password` for an encrypted PDF.
+    pub password: Option<String>,
 }
 
 pub fn run(file: &Path, opts: &Options) -> Result<()> {
     let pdfium = engine::load()?;
-    let doc = engine::open(pdfium, file, None)?;
+    let opened = engine::open(pdfium, file, opts.password.as_deref())?;
+    let doc = &opened.doc;
     // Second, raw handle for marked content (tags.rs); without it chars carry no marks.
-    let raw_doc = tags::RawDoc::open(doc.bindings(), &file.to_string_lossy());
+    let raw_doc = &opened.raw;
     outln!("== document: {}", file.display());
     let indices: Vec<PdfPageIndex> = match &opts.pages {
         Some(p) => p.clone(),
@@ -33,7 +36,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
     let analyzed = if opts.chars {
         Vec::new()
     } else {
-        layout::analyze_document(&doc, raw_doc.as_ref())
+        layout::analyze_document(doc, raw_doc.as_ref())
     };
     for idx in indices {
         let Ok(page) = doc.pages().get(idx) else {
