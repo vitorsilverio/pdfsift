@@ -61,6 +61,24 @@ fn cell_of(page: &Page, w: &Word) -> Option<TagCell> {
         .find_map(|c| c.source.struct_cell)
 }
 
+/// The tagged table holding every word of block `b`, if there is one.
+pub(super) fn table_of_block(page: &Page, b: usize) -> Option<u32> {
+    let mut table = None;
+    for w in page
+        .blocks
+        .get(b)?
+        .lines
+        .iter()
+        .flat_map(|l| l.words.iter())
+    {
+        let t = cell_of(page, w)?.table;
+        if *table.get_or_insert(t) != t {
+            return None;
+        }
+    }
+    table
+}
+
 /// Rebuilds the candidate made of `blocks` from its tags. `geo` is what the geometry
 /// made of it; `joinable(i)` tells whether block `i`, outside the candidate, may join the
 /// table when all its words are cells of the same tag table (a centred row-spanning
