@@ -101,8 +101,13 @@ fn headings_one_per_page_in_order() {
         return;
     };
     let src = source();
-    let body = src.splitn(3, "---
-").nth(2).expect("front matter");
+    let body = src
+        .splitn(
+            3, "---
+",
+        )
+        .nth(2)
+        .expect("front matter");
     let want: Vec<&str> = body
         .lines()
         .filter_map(|l| l.strip_prefix("# "))
@@ -201,8 +206,12 @@ fn side_stamps_are_turned_furniture() {
         let found = lines
             .windows(2)
             .any(|w| w[0].contains("[furniture: turned]") && w[1].trim() == stamp);
-        assert!(found, "{}: {stamp}
-{out}", pdf.display());
+        assert!(
+            found,
+            "{}: {stamp}
+{out}",
+            pdf.display()
+        );
     }
 }
 
