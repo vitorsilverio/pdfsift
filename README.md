@@ -60,7 +60,7 @@ pdfsift mcp                       # MCP server on stdio (pdf_info, pdf_toc, pdf_
 - **Images** are written as files and referenced as `![caption](path)`: on stdout they go to `<tmp>/pdfsift/<name>-<hash>/` with absolute paths (the header comment names the directory), with `-o out.md` to `out_assets/` with relative paths. Open the path to look at an image.
 - `<!-- page: N -->` marks where each page starts, so an agent can cite pages. A header comment names the source file and the pages converted.
 - Warnings (for example, a page without a text layer) go to stderr; `-q` silences them.
-- Exit codes: 0 success (maybe with warnings), 1 missing file / not a PDF / damaged, 2 invalid arguments, 3 encrypted (use `--password`), 4 no text in the selection (scans only: the Markdown and page images are still written; run OCR). Errors say what to do next.
+- Exit codes: 0 success (maybe with warnings), 1 missing file / not a PDF / damaged, 2 invalid arguments, 3 needs a password (use `--password`), 4 no text in the selection (scans only: the Markdown and page images are still written; run OCR). Errors say what to do next.
 - Output is deterministic: the same PDF always gives the same Markdown.
 
 ### For agents
@@ -81,6 +81,7 @@ pdfsift mcp                       # MCP server on stdio (pdf_info, pdf_toc, pdf_
 - **Block quotes**: `>` with nesting, from indentation or tags.
 - **Images**: JPEGs are copied unchanged, other images become PNG (with transparency when there is any); each distinct image is written once; ornaments, rules and repeated decorations are dropped; the figure caption becomes the alt text instead of a separate paragraph.
 - **Figures**: a chart or diagram drawn with vector graphics (or made of several images and labels) is rendered as one PNG, so its scattered labels do not end up as stray paragraphs.
+- **Encrypted PDFs** (RC4, AES-128, AES-256) open without a password when the user password is empty, which is the common case; otherwise pass `--password`. A file whose permissions forbid copying text is still converted, with a warning.
 - **Scanned pages**: a page that is only a picture of text is detected and saved as an image (the original JPEG when possible), with a warning to run OCR; a page with an invisible OCR layer keeps its text, marked as coming from OCR.
 - **Tables**: a table whose grid is certain becomes a GFM pipe table, with column alignment; merged cells are flattened (the value repeated in every covered cell, multi-level headers joined with ` / `) when tags or the header geometry make the grid certain; otherwise a fenced code block with the text laid out by position, so nothing is invented. Captions come right before their table. On the test corpus (five producers): every cell right in the simple tables, including those split across a page break (joined, header once), and no prose mistaken for a table.
 
@@ -111,7 +112,6 @@ Methodology and per-document results (in Portuguese): [text](docs/achados/011-pr
 - **Tables** with merged cells in the body come out as a laid-out code block when the PDF has no tags (LaTeX, untagged LibreOffice).
 - No OCR: scanned pages are saved as images and reported on stderr. Rotated pages are not handled yet.
 - A vector figure without any text label is not rendered; a rendered figure's rectangle can include nearby body text.
-- Encrypted PDFs are not supported.
 - The output format may still change before 1.0.
 
 ## Safety

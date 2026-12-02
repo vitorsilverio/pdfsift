@@ -265,7 +265,7 @@
       "description": "Output of `pdfsift info <file.pdf> --json`: one line of JSON.",
       "type": "object",
       "required": [
-        "schema", "file", "pages", "encrypted", "tagged", "outline_entries", "page_sizes",
+        "schema", "file", "pages", "encrypted", "password_required", "copy_restricted", "tagged", "outline_entries", "page_sizes",
         "text_pages", "scanned_pages", "ocr_pages", "blank_pages", "images", "figures",
         "markdown_chars", "markdown_tokens", "page_tokens", "suggestions"
       ],
@@ -289,6 +289,8 @@
           }
         },
         "encrypted": { "type": "boolean" },
+        "password_required": { "description": "Opens only with a user password; pass `--password` to every command.", "type": "boolean" },
+        "copy_restricted": { "description": "Its permissions forbid copying text; pdfsift converts it anyway and warns.", "type": "boolean" },
         "tagged": { "type": "boolean" },
         "outline_entries": { "type": "integer", "minimum": 0 },
         "page_sizes": {
