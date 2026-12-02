@@ -14,7 +14,7 @@ use crate::layout::Page;
 use crate::layout::table::{Align, Body};
 use crate::markdown::{self, Item, Nesting, OutlineEntry, Seg};
 
-/// Version of the conversion's JSON format (decision 0010; `docs/schema/convert-1.schema.json`).
+/// Version of the conversion's JSON format (decision 0010; `docs/schema/pdfsift.schema.json`).
 /// It goes up only on an incompatible change (a field removed, renamed or retyped); new
 /// fields and new item types are additive and keep it. `info --json` and `toc --json`
 /// have their own counters ([`crate::info::SCHEMA`], [`crate::toc::SCHEMA`]): the three

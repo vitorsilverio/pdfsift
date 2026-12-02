@@ -17,7 +17,7 @@ use serde::Serialize;
 
 use crate::{convert, engine, layout, markdown, tags};
 
-//// Version of the `toc --json` format (decision 0010; `docs/schema/toc-1.schema.json`),
+/// Version of the `toc --json` format (decision 0010; `docs/schema/pdfsift.schema.json#/$defs/toc`),
 /// written as its first key `schema`. Its own counter, separate from the conversion's
 /// ([`crate::json::SCHEMA`]): it goes up only on an incompatible change to this output.
 pub const SCHEMA: u32 = 1;

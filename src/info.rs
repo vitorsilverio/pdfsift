@@ -34,7 +34,7 @@ const FIRST_READ_TOKENS: usize = 10_000;
 /// write 595.28 × 841.89; 2 pt absorbs both and stays far from the next size.
 const PAPER_TOLERANCE: f32 = 2.0;
 
-/// Version of the `info --json` format (decision 0010; `docs/schema/info-1.schema.json`),
+/// Version of the `info --json` format (decision 0010; `docs/schema/pdfsift.schema.json#/$defs/info`),
 /// written as its first key `schema`. Its own counter, separate from the conversion's
 /// ([`crate::json::SCHEMA`]): it goes up only on an incompatible change to this output.
 pub const SCHEMA: u32 = 1;
