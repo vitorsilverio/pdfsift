@@ -13,6 +13,7 @@ A 1.0 congela o formato de saída: depois dela, mudar a forma do Markdown ou do 
 - **Metadados em comentário HTML** (questão 4): `<!-- pdfsift: source=x.pdf pages=1-3/3 -->` na primeira linha. Sem frontmatter YAML: alguns consumidores o mostram como texto, e concatenar saídas deixaria YAML no meio do documento.
 - **Figuras vetoriais** (questão 5): já resolvida na 0.2.0-h (achado 020): a figura com rótulos é renderizada como um PNG; sem imagens, `<!-- figure text: … -->`.
 - **`--no-images`** (questão 9l): `\[image: alt\]` quando há alt ou legenda; nada quando não há (uma marca vazia gasta tokens e não diz nada).
+- **Letras matemáticas do Unicode** (acréscimo de 2026-12-02, escolha do usuário): negrito, itálico, sem serifa e monoespaçado do bloco Mathematical Alphanumeric Symbols (U+1D400–1D7FF; latinas, gregas e dígitos) e o `ℎ` (U+210E) saem como letras e dígitos comuns (`𝑇𝑜𝑡𝑎𝑙` → `Total`). O estilo só diz "isto é uma variável", e a forma estilizada custa de 2 a 4 tokens por letra e não casa com uma busca pela palavra. Script, fraktur e double-struck (`ℒ`, `𝔤`, `𝔸`, `𝟙`) ficam como estão, porque ali o estilo tem significado. Visto numa equação do Google Docs (achado 039). O `dump` mostra o caractere original.
 - **Versão do JSON:** campo inteiro `"schema": 1` no topo. Ele só sobe numa mudança incompatível (campo removido, renomeado ou com tipo diferente); campos e tipos de item novos são aditivos e não o sobem. Um JSON Schema publicado em `docs/` descreve o formato, e o consumidor deve ignorar campos e tipos de item que não conhece.
 
 ## Consequências

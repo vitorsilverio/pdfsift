@@ -84,6 +84,66 @@ pub(crate) fn unicode_at(
     char::from_u32(v)
 }
 
+/// A Mathematical Alphanumeric Symbol whose style only says "this is a variable"
+/// (bold, italic, bold italic, sans-serif, monospace; Latin, Greek and digits) as the plain
+/// letter or digit: `𝑇𝑜𝑡𝑎𝑙` → `Total`. To an LLM the styled form costs 2-4 tokens per
+/// letter and does not match a search for the word (decisão 0010). Script, fraktur and
+/// double-struck are kept: there the style carries meaning (`ℒ`, `𝔤`, `𝔸`).
+fn fold_math_alnum(c: char) -> char {
+    const LATIN: [u32; 8] = [
+        0x1D400, // bold
+        0x1D434, // italic (its h is U+210E)
+        0x1D468, // bold italic
+        0x1D5A0, // sans-serif
+        0x1D5D4, // sans-serif bold
+        0x1D608, // sans-serif italic
+        0x1D63C, // sans-serif bold italic
+        0x1D670, // monospace
+    ];
+    const GREEK: [u32; 5] = [0x1D6A8, 0x1D6E2, 0x1D71C, 0x1D756, 0x1D790];
+    const DIGITS: [u32; 4] = [0x1D7CE, 0x1D7E2, 0x1D7EC, 0x1D7F6]; // not 0x1D7D8 (double-struck)
+    let v = u32::from(c);
+    if v == 0x210E {
+        return 'h';
+    }
+    let plain = |u: u32| char::from_u32(u).unwrap_or(c);
+    for start in LATIN {
+        if (start..start + 52).contains(&v) {
+            let k = v - start;
+            return plain(if k < 26 {
+                u32::from(b'A') + k
+            } else {
+                u32::from(b'a') + k - 26
+            });
+        }
+    }
+    for start in GREEK {
+        if (start..start + 58).contains(&v) {
+            const TAIL: [u32; 7] = [0x2202, 0x03F5, 0x03D1, 0x03F0, 0x03D5, 0x03F1, 0x03D6];
+            return plain(match v - start {
+                17 => 0x03F4,                   // capital theta symbol sits in the hole of U+03A2
+                k @ 0..=24 => 0x0391 + k,       // Α..Ω
+                25 => 0x2207,                   // ∇
+                k @ 26..=50 => 0x03B1 + k - 26, // α..ω (ς included)
+                k => TAIL[(k - 51) as usize],   // ∂ ϵ ϑ ϰ ϕ ϱ ϖ
+            });
+        }
+    }
+    match v {
+        0x1D6A4 => return 'ı',
+        0x1D6A5 => return 'ȷ',
+        0x1D7CA => return 'Ϝ',
+        0x1D7CB => return 'ϝ',
+        _ => {}
+    }
+    for start in DIGITS {
+        if (start..start + 10).contains(&v) {
+            return plain(u32::from(b'0') + v - start);
+        }
+    }
+    c
+}
+
 fn is_high_surrogate(v: u32) -> bool {
     (0xD800..0xDC00).contains(&v)
 }
@@ -114,7 +174,7 @@ fn chars_in(page: &PdfPage, text: &PdfPageText, raw: Option<&RawPage>, fr: &Fram
         let Ok(c) = chars.get(i as PdfPageTextCharIndex) else {
             continue;
         };
-        let Some(ch) = unicode_at(&chars, i, &c) else {
+        let Some(ch) = unicode_at(&chars, i, &c).map(fold_math_alnum) else {
             continue;
         };
         let Ok(r) = c.loose_bounds() else { continue };
@@ -1006,6 +1066,18 @@ fn form_content(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn math_letters_fold_only_where_the_style_is_not_meaning() {
+        let fold = |s: &str| s.chars().map(fold_math_alnum).collect::<String>();
+        assert_eq!(fold("𝑇𝑜𝑡𝑎𝑙 𝑑𝑒 𝑖𝑠𝑠𝑢𝑒𝑠"), "Total de issues");
+        assert_eq!(fold("𝑓𝑒𝑐ℎ𝑎𝑑𝑎𝑠"), "fechadas"); // italic h is U+210E
+        assert_eq!(fold("𝐀𝐳 𝑨𝒛 𝖠𝗓 𝗔𝘇 𝘈𝘻 𝘼𝙯 𝙰𝚣"), "Az Az Az Az Az Az Az");
+        assert_eq!(fold("𝛂𝛀 𝜋 𝜕 𝚹 𝜍"), "αΩ π ∂ ϴ ς");
+        assert_eq!(fold("𝟎𝟗 𝟢 𝟬 𝟶 𝚤𝚥"), "09 0 0 0 ıȷ");
+        // Kept: script, fraktur, double-struck letters and digits, and plain text.
+        assert_eq!(fold("𝒜 𝔤 𝔸 𝟙 ℝ ﬁ ²"), "𝒜 𝔤 𝔸 𝟙 ℝ ﬁ ²");
+    }
 
     #[test]
     fn surrogate_pairs_become_one_char() {
