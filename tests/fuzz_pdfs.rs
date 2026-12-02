@@ -638,6 +638,9 @@ fn mutate(rng: &mut Rng, src: &[u8]) -> Vec<u8> {
 const TIMEOUT: Duration = Duration::from_secs(60);
 /// Cases per `cargo test` run (each starts PDFium in a child process).
 const DEFAULT_CASES: u64 = 48;
+/// The children's stall watchdog (`src/watchdog.rs`), well under [`TIMEOUT`]: PDF bombs
+/// that stall PDFium end with its error instead of the test's timeout.
+const STALL_SECS: u64 = 10;
 const WORKERS: usize = 4;
 
 fn env_u64(key: &str) -> Option<u64> {
@@ -713,6 +716,7 @@ fn run_one(dir: &Path, seed: u64, corpus: &[PathBuf]) -> Outcome {
     let start = Instant::now();
     let mut child = Command::new(env!("CARGO_BIN_EXE_pdfsift"))
         .args(&args)
+        .env("PDFSIFT_STALL_SECS", STALL_SECS.to_string())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -745,6 +749,11 @@ fn run_one(dir: &Path, seed: u64, corpus: &[PathBuf]) -> Outcome {
         Some(s) => match s.code() {
             None => Some(format!("killed by a signal ({what})")),
             Some(_) if stderr.contains("panicked") => Some(format!("panicked ({what}): {stderr}")),
+            // The watchdog names the page when PDFium stalled loading or reading it; a
+            // stall without a page is in pdfsift's own stages, which must not happen.
+            Some(_) if stderr.contains("no progress for") && !stderr.contains(" on page ") => Some(
+                format!("stalled in pdfsift's own stages ({what}): {stderr}"),
+            ),
             Some(c) if !matches!(c, 0 | 1 | 3 | 4) => {
                 Some(format!("exit code {c:#x} ({what}): {stderr}"))
             }
@@ -839,5 +848,79 @@ fn fuzz_hostile_pdfs() {
         "{} failing case(s); replay one with PDFSIFT_FUZZ_PDF_SEED=<seed>:\n{}",
         failures.len(),
         failures.join("\n")
+    );
+}
+
+// ---------------------------------------------------------------- regressions
+
+/// A PDF whose page draws form X1, which draws itself twice (PDFium expands it 2^depth
+/// times), and whose outline is a cycle (/Next back to the first item).
+fn bomb_pdf() -> Vec<u8> {
+    let x1 = b"BT /F1 10 Tf 10 10 Td (abc) Tj ET\n/X1 Do\n/X1 Do\n";
+    let objs: Vec<Vec<u8>> = vec![
+        b"<< /Type /Catalog /Pages 2 0 R /Outlines 7 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R \
+          /Resources << /Font << /F1 5 0 R >> /XObject << /X1 6 0 R >> >> >>"
+            .to_vec(),
+        stream("", b"/X1 Do\n"),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
+        stream(
+            "/Type /XObject /Subtype /Form /BBox [0 0 100 100] \
+             /Resources << /Font << /F1 5 0 R >> /XObject << /X1 6 0 R >> >>",
+            x1,
+        ),
+        b"<< /Type /Outlines /First 8 0 R /Last 9 0 R /Count 2 >>".to_vec(),
+        b"<< /Title (One) /Parent 7 0 R /Next 9 0 R /Dest [3 0 R /Fit] >>".to_vec(),
+        b"<< /Title (Two) /Parent 7 0 R /Next 8 0 R /Dest [3 0 R /Fit] >>".to_vec(),
+    ];
+    // Rng(0) never fires the 1 % and 3 % xref corruptions on 9 objects.
+    assemble(&mut Rng(0), &objs, "")
+}
+
+#[test]
+fn form_bomb_ends_with_an_actionable_error() {
+    let corpus = corpus();
+    let probe = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    if !pdfium_available(corpus.first().map_or(probe.as_path(), |p| p.as_path())) {
+        eprintln!("SKIPPED: PDFium not found (set PDFSIFT_PDFIUM to run this test)");
+        return;
+    }
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("fuzz_pdfs");
+    std::fs::create_dir_all(&dir).expect("create fuzz dir");
+    let file = dir.join("bomb.pdf");
+    std::fs::write(&file, bomb_pdf()).expect("write bomb");
+    // `toc` succeeds: the outline gives it the sections without loading a page.
+    for args in [&[][..], &["--json"], &["info"], &["blocks"]] {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_pdfsift"));
+        match args.first() {
+            Some(&("info" | "blocks")) => cmd.arg(args[0]).arg(&file),
+            _ => cmd.arg(&file).args(args),
+        };
+        let start = Instant::now();
+        let out = cmd
+            .env("PDFSIFT_STALL_SECS", "2")
+            .output()
+            .expect("run pdfsift");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "{args:?}: {stderr}");
+        assert!(
+            stderr.starts_with("error: gave up on bomb.pdf: no progress for 2 s on page 1;"),
+            "{args:?}: {stderr}"
+        );
+        assert!(start.elapsed() < Duration::from_secs(30), "{args:?}");
+    }
+    // The cyclic outline alone (dump prints it before loading any page) overflowed the
+    // stack before the fix.
+    let out = Command::new(env!("CARGO_BIN_EXE_pdfsift"))
+        .args(["dump", "--pages", "1"])
+        .arg(&file)
+        .env("PDFSIFT_STALL_SECS", "2")
+        .output()
+        .expect("run pdfsift");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("- \"One\" (p1)\n  - \"Two\" (p1)\n"),
+        "{stdout}"
     );
 }

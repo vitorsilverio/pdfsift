@@ -121,6 +121,7 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
     };
     let mut seen: Vec<SeenImage> = Vec::new();
     for idx in indices {
+        crate::watchdog::tick(usize::try_from(idx).ok().map(|i| i + 1));
         let page = match doc.pages().get(idx) {
             Ok(p) => p,
             Err(_) => {

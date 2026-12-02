@@ -109,6 +109,7 @@ pub(crate) fn scan_notes(
         if selected.is_some_and(|s| !s.contains(&p.number)) {
             continue;
         }
+        crate::watchdog::tick(Some(p.number));
         let mut facts =
             scanned::PageFacts::new(p.width, p.height, scanned::page_images(&page), &p.chars);
         facts.content = scanned::content_area(pages, i);
@@ -182,6 +183,7 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
     let raw_doc =
         tags::RawDoc::open_with_password(doc.bindings(), &file.to_string_lossy(), password);
     let pages = layout::analyze_document(&doc, raw_doc.as_ref());
+    crate::watchdog::tick(None);
     let selected: Option<BTreeSet<usize>> = opts.pages.as_ref().map(|p| {
         p.iter()
             .filter_map(|&i| usize::try_from(i).ok())
@@ -415,6 +417,7 @@ pub(crate) fn collect_images(
     let mut per_page: Vec<Vec<images::Candidate>> = Vec::with_capacity(pages.len());
     let mut texts: Vec<decorative::PageText> = Vec::with_capacity(pages.len());
     for (i, lp) in pages.iter().enumerate() {
+        crate::watchdog::tick(Some(lp.number));
         let scanned = matches!(
             scans.get(&lp.number),
             Some(ScanNote::Scanned { .. } | ScanNote::OcrLayer)
@@ -457,6 +460,7 @@ pub(crate) fn collect_images(
     let mut written: BTreeMap<images::Key, String> = BTreeMap::new();
     for (i, (lp, all)) in pages.iter().zip(per_page).enumerate() {
         let number = lp.number;
+        crate::watchdog::tick(Some(number));
         let wanted = selected.is_none_or(|s| s.contains(&number));
         let mut found = Vec::new();
         for c in all {

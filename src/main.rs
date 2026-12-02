@@ -34,6 +34,7 @@ mod quotes;
 mod scanned;
 mod tags;
 mod toc;
+mod watchdog;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -230,7 +231,33 @@ fn pages(spec: Option<&str>) -> Result<Option<Vec<pdfium_render::prelude::PdfPag
     })
 }
 
+/// The input file named on the command line, for the watchdog's message.
+fn file_name(p: &std::path::Path) -> String {
+    p.file_name().map_or_else(
+        || p.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    )
+}
+
 fn run(cli: Cli) -> Result<()> {
+    // Every command that reads a PDF runs under the stall watchdog (achado 035).
+    match &cli.command {
+        None => {
+            if let Some(f) = &cli.file {
+                watchdog::arm(&file_name(f));
+            }
+        }
+        Some(
+            Command::Info { file, .. }
+            | Command::Toc { file, .. }
+            | Command::Dump { file, .. }
+            | Command::Blocks { file, .. },
+        ) => watchdog::arm(&file_name(file)),
+        Some(Command::Mcp) => {
+            watchdog::arm("the MCP request");
+            watchdog::idle();
+        }
+    }
     match cli.command {
         None => {
             let Some(file) = cli.file else {
