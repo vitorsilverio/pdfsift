@@ -59,7 +59,7 @@ Razão = pdfsift ms / pdftotext ms (quantas vezes mais lento).
 - **Total:** 154 páginas em 4,5 s com pdfsift contra 1,5 s com pdftotext. Razão de 3,1x no total e 3,0x na mediana por documento. O pdfsift ficou entre 1,8x e 8,1x mais lento que o pdftotext, na maioria dos casos entre 2,5x e 4x.
 - **Mais caros por página:** `third-party/usgs/fs20243057.pdf` (76 ms/página), `third-party/arxiv/2509.09931v1.pdf` (63 ms) e `hard-tables/libreoffice.pdf` (59 ms). O mais barato é `rotation/handmade.pdf` (4 ms/página, 10 páginas).
 - **Documentos curtos inflam o número por página:** em 1 a 3 páginas, o custo fixo (carregar o PDFium e iniciar o processo) pesa sobre poucas páginas. Esse custo fixo não foi medido separadamente; não é possível dizer quanto dele é inicialização e quanto é trabalho de layout.
-- **Maior razão:** `images/libreoffice-tagged.pdf` (8,1x) e `rich-text/chrome.pdf` e `two-columns/chrome.pdf` (6,0x). Onde o pdftotext é muito rápido, a razão sobe; o tempo absoluto do pdfsift nesses casos fica entre 50 e 330 ms.
+- **Maior razão:** `images/libreoffice-tagged.pdf` (8,1x) e `rich-text/chrome.pdf` e `two-columns/chrome.pdf` (6,0x). Onde o pdftotext é muito rápido, a razão sobe; o tempo absoluto do pdfsift nesses casos fica entre 150 e 330 ms.
 - **Limite do que foi medido:** os PDFs do corpus têm no máximo 8 páginas, sem `--no-images`, e não cobrem documentos longos (centenas de páginas). O custo por página em documentos longos continua sem medição.
 
 pdfsift faz bem mais trabalho que o pdftotext (layout, estrutura, tabelas, Markdown), então ser mais lento era esperado. O que importa é se o tempo por página é aceitável para um agente, que é menos de cerca de 1 segundo por página: aqui o pior caso ficou em 76 ms por página, com folga grande.
