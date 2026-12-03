@@ -1,0 +1,80 @@
+{
+ "pdf": "tests/corpus/third-party/zenodo/18880565-arborizacao-florestal.pdf",
+ "pages": 31,
+ "note": "Word 365 article in Portuguese with a 143-row species table across pages 5-8 (Nome científico, Nome popular, N.o de indivíduos, Frequência, Origem), figures with bilingual captions and a repeated note at the foot of each page.",
+ "paragraphs": [
+  {
+   "start": "O mapa da cidade foi dividido em 11",
+   "end": "São Geraldo e Palmeiras (Figura 1)."
+  },
+  {
+   "start": "A maioria das árvores encontra-se com condição radicular",
+   "end": "ruim (4,93%) representam parcelas muito pequenas."
+  }
+ ],
+ "headings": [
+  "1 INTRODUÇÃO",
+  "2 MATERIAL E MÉTODOS",
+  "3 RESULTADOS",
+  "3.1. Composição da arborização da área amostrada",
+  "3.2. Distribuição geográfica de árvores",
+  "4. DISCUSSÃO",
+  "5. CONCLUSÕES",
+  "6. REFERÊNCIAS"
+ ],
+ "rows": [
+  [
+   "Schinus molle",
+   "Aroeira-salsa",
+   "244",
+   "10,45%",
+   "E"
+  ],
+  [
+   "Murraya paniculata",
+   "Murta",
+   "240",
+   "10,28%",
+   "E"
+  ],
+  [
+   "Handroanthus spp.",
+   "Ipês",
+   "201",
+   "8,61%",
+   "N"
+  ],
+  [
+   "Tecoma stans",
+   "Ipê-mirim",
+   "137",
+   "5,87%",
+   "E"
+  ],
+  [
+   "Hibiscus spp.",
+   "Hibisco",
+   "1",
+   "0,04%",
+   "E"
+  ],
+  [
+   "Eugenia brasiliensis",
+   "Grumixama",
+   "1",
+   "0,04%",
+   "N"
+  ],
+  [
+   "Total Geral",
+   "2335",
+   "100,00%"
+  ]
+ ],
+ "compound": [
+  "Castanheira-do-maranhão"
+ ],
+ "furniture": [
+  "Este artigo é derivado do Trabalho de Conclusão de Curso"
+ ]
+}

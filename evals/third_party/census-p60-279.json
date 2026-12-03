@@ -1,0 +1,89 @@
+{
+ "pdf": "tests/corpus/third-party/census/p60-279.pdf",
+ "pages": 62,
+ "note": "Census report P60-279 (InDesign): prose in three columns with figures, then 40 pages of appendix tables with 15-20 columns, continued on the next page with a caption \"--Con.\". Running footer Income in the United States: 2022 with page numbers. Table rows checked against renderings of pages 40-41.",
+ "paragraphs": [
+  {
+   "start": "Households maintained by naturalized citizens had the highest",
+   "end": "individuals ($75,210) and then noncitizens ($62,030)."
+  },
+  {
+   "start": "Householders with more education had higher income. In",
+   "end": "had the lowest median income ($34,850)."
+  },
+  {
+   "start": "The Gini index is a statistical measure of",
+   "end": "Gini index between 2020 and 2021."
+  },
+  {
+   "start": "The quintile shares of aggregate household income provide",
+   "end": "23.5 percent of aggregate household income."
+  },
+  {
+   "start": "From 2021 to 2022, among householders aged 25 and over",
+   "end": "not statistically different from 2021."
+  }
+ ],
+ "headings": [
+  "INTRODUCTION",
+  "Highlights",
+  "INCOME INEQUALITY",
+  "EARNINGS AND WORK STATUS",
+  "SUMMARY",
+  "Suggested Citation",
+  "APPENDIX A. ESTIMATES OF INCOME"
+ ],
+ "rows": [
+  [
+   "2022",
+   "16,120",
+   "43,850",
+   "74,730",
+   "119,900",
+   "277,300",
+   "499,900"
+  ],
+  [
+   "2019",
+   "17,410",
+   "46,300",
+   "78,520",
+   "126,600",
+   "289,800",
+   "513,800"
+  ],
+  [
+   "2001",
+   "15,930",
+   "40,020",
+   "66,990",
+   "105,000",
+   "229,400",
+   "409,300"
+  ],
+  [
+   "2022",
+   "17,100",
+   "30,000",
+   "43,930",
+   "58,020",
+   "74,580",
+   "94,000",
+   "118,700"
+  ]
+ ],
+ "hyphenated": [
+  "thou-",
+  "loga-",
+  "catego-",
+  "sig-",
+  "dif-"
+ ],
+ "compound": [
+  "equivalence-adjusted",
+  "native-born"
+ ],
+ "furniture": [
+  "Income in the United States: 2022"
+ ]
+}

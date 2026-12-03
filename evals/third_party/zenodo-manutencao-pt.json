@@ -1,0 +1,37 @@
+{
+ "pdf": "tests/corpus/third-party/zenodo/18749492-manutencao-estrategica.pdf",
+ "pages": 16,
+ "note": "Word 2019 article in Portuguese: justified Arial 12 with 1.5 line spacing (21 pt pitch), numbered section headings, tagged. No running header. Paragraphs crossing page breaks.",
+ "paragraphs": [
+  {
+   "start": "As cadeias produtivas de energia renovável desempenham um papel central",
+   "end": "um desempenho mais robusto e eficaz."
+  },
+  {
+   "start": "Entre esses desafios, é possível citar as restrições",
+   "end": "energético em constante complexidade e mudança."
+  },
+  {
+   "start": "Em um aspecto mais técnico e operacional, a",
+   "end": "as políticas de apoio à manutenção."
+  },
+  {
+   "start": "Assim como em outras fontes de geração, a",
+   "end": "e confiabilidade no suprimento (Paula, 2021)."
+  },
+  {
+   "start": "A adoção dessas tecnologias também depende de condições",
+   "end": "nas cadeias produtivas de energias renováveis."
+  }
+ ],
+ "headings": [
+  "RESUMO",
+  "1 INTRODUÇÃO",
+  "2 METODOLOGIA",
+  "3 FUNDAMENTAÇÃO TEÓRICA",
+  "3.1 Desafios estruturais nas cadeias produtivas de energias renováveis",
+  "3.2 Manutenção estratégica em usinas de energias renováveis",
+  "4 CONSIDERAÇÕES FINAIS",
+  "REFERÊNCIAS"
+ ]
+}
