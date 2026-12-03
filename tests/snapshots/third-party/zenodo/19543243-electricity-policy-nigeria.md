@@ -24,19 +24,9 @@ Correspondence should be addressed to: adekunlemesole@gmail.com
 
 # 1.0 INTRODUCTION
 
-Electricity is a critical economic infrastructure usually generated through renewable (solar, wind, biomass, water) and non-renewable energy resources (gas, coal, nuclear). It is
-
-Copyright © 2026 by the authors https://doi.org/10.5281/zenodo.19543243
-
-990
+Electricity is a critical economic infrastructure usually generated through renewable (solar, wind, biomass, water) and non-renewable energy resources (gas, coal, nuclear). It is essential for sustainable economic growth and development, as most economic activities depend on affordable and adequate electric energy for effective operation, which is critical for reducing the cost of doing business and enhancing productivity and quality of life. Hence, good electricity policies are fundamental to progress in the economic and social spheres of any country. The formulation of electricity policy is a central function of government, and the quality of the policies, therefore, depends on the capacity of the government to manage policy-making processes. However, there has been no clear understanding of what constitutes this capacity or of what the policy formulation process really looks like. As a result, it has been difficult to know how to enhance it.
 
 <!-- page: 2 -->
-Journal of Contemporary Academic Research and Methodologies (JCARM)
-
-Volume 1 | Issue 2 | March 2026
-
-essential for sustainable economic growth and development, as most economic activities depend on affordable and adequate electric energy for effective operation, which is critical for reducing the cost of doing business and enhancing productivity and quality of life. Hence, good electricity policies are fundamental to progress in the economic and social spheres of any country. The formulation of electricity policy is a central function of government, and the quality of the policies, therefore, depends on the capacity of the government to manage policy-making processes. However, there has been no clear understanding of what constitutes this capacity or of what the policy formulation process really looks like. As a result, it has been difficult to know how to enhance it.
-
 # 1.1 Aim and Objectives
 
 This paper aims to describe the various electricity policies implemented in Nigeria. The specific objectives of the study are to:
@@ -49,21 +39,10 @@ This paper aims to describe the various electricity policies implemented in Nige
 
 # 1.2 Conceptual Issues
 
-- WHAT IS A POLICY: A policy, according to Wikipedia (2014), is a
-
-principle or protocol to guide decisions and achieve rational outcomes, implemented as a procedure or protocol. Policy may also refer to the process of making important organisational decisions, including the identification of different alternatives such as programmes or spending priorities, and choosing among them on the basis of the impact they will have. Policies may be classified in many different ways and are dynamic; they are not just static lists of goals or laws. The Oxford Dictionary (2014) also defines a policy as a course or principle of action adopted or proposed by an organisation or individual. Umar (2010) also defines policy as a deliberate plan of action to guide decisions and achieve rational outcome(s). It could apply to government, private sector organisations and groups, and individuals, including Presidential/Executive orders, corporate guidelines, or legislative rules of order and actions towards achieving a desired outcome.
-
+- WHAT IS A POLICY: A policy, according to Wikipedia (2014), is a principle or protocol to guide decisions and achieve rational outcomes, implemented as a procedure or protocol. Policy may also refer to the process of making important organisational decisions, including the identification of different alternatives such as programmes or spending priorities, and choosing among them on the basis of the impact they will have. Policies may be classified in many different ways and are dynamic; they are not just static lists of goals or laws. The Oxford Dictionary (2014) also defines a policy as a course or principle of action adopted or proposed by an organisation or individual. Umar (2010) also defines policy as a deliberate plan of action to guide decisions and achieve rational outcome(s). It could apply to government, private sector organisations and groups, and individuals, including Presidential/Executive orders, corporate guidelines, or legislative rules of order and actions towards achieving a desired outcome.
 - CONTENT OF A GOOD POLICY: A good policy will contain the following: a purpose statement, outlining why the policy is being issued and what its desired effect is; an applicability and scope statement, describing who the policy affects and
 
-Copyright © 2026 by the authors
-
-991
-
 <!-- page: 3 -->
-Journal of Contemporary Academic Research and Methodologies (JCARM)
-
-Volume 1 | Issue 2 | March 2026
-
 which actions are impacted by the policy; an effective date, which indicates when the policy comes into force; and a responsibilities section, indicating which parties and organisations are responsible for carrying out individual policy statements. These responsibilities may include identification of management structures and oversight.
 
 - HOW IS POLICY MADE (FORMULATED AND IMPLEMENTED)? There are two parts to policy formulation:
@@ -86,14 +65,6 @@ Policy Implementation: It is difficult to create a conceptual distinction betwee
 <!-- page: 4 -->
   Policy Cycle:
 
-Copyright © 2026 by the authors
-
-992
-
-Journal of Contemporary Academic Research and Methodologies (JCARM)
-
-Volume 1 | Issue 2 | March 2026
-
 ![](19543243-electricity-policy-nigeria_assets/p004-01.png)
 
 Source: Althaus et al. (2007). The Althaus, Bridgman, and Davis model identifies that a policy has a circle around which it revolves. This cycle is represented in the picture above. Features of Policy Making: There are nine features of modern policy making: the policy must be forward-looking, outward-looking, innovative, flexible and creative, evidence-based, inclusive, joined-up, and regularly reviewed.
@@ -106,14 +77,6 @@ Source: Althaus et al. (2007). The Althaus, Bridgman, and Davis model identifies
 - Ensure continuity and self-sufficiency in energy supply in the short, medium, and long term, at economically favourable costs.
 - Protect the quality of the environment and the population from the hazards of energy exploitation and use.
 - Improve the nation's technical capabilities in the energy sector for state security, self-reliance, and economic competitiveness.
-
-Copyright © 2026 by the authors
-
-993
-
-Journal of Contemporary Academic Research and Methodologies (JCARM)
-
-Volume 1 | Issue 2 | March 2026
 
 1.3 Electricity Policy in Nigeria
 
@@ -133,19 +96,9 @@ By 1968, Nigeria's total output through the Electric Corporation of Nigeria (ECN
 - Sapele Station - Gas Turbine Power Station (1,000 MW)
 - Afam Station - Gas Turbine Power Station (420 MW)
 
-In spite of its touted capacity, NEPA was never quite able to utilise its full potential and often generated at much lower outputs due in part to climatic unpredictability, a poor maintenance culture, inept technicians, poorly trained engineers, grand theft, pilferage, incompetent management, and a politicised and corrupt administration. Beyond water and
-
-Copyright © 2026 by the authors
-
-994
+In spite of its touted capacity, NEPA was never quite able to utilise its full potential and often generated at much lower outputs due in part to climatic unpredictability, a poor maintenance culture, inept technicians, poorly trained engineers, grand theft, pilferage, incompetent management, and a politicised and corrupt administration. Beyond water and petroleum resources, Nigeria also has abundant reserves of coal, water, natural gas, and lignite that have been abandoned and underutilised for decades (Amadi, 2012). In spite of the huge and diverse energy resources in the country, there are only two major resources that are exploited for electricity generation, namely gas, which contributes about 68%, and water, which generates about 31% of the supply (FGN, 2006). Below is the list of Electricity Policy in Nigeria to date. These enabling policy provisions provided the impetus for the Federal Ministry of Power and Steel to embark on the development of the National Policy Guideline for Renewable Electricity and the Renewable Electricity Action Programme. This document pertains to the National Policy Guidelines on Renewable Electricity.
 
 <!-- page: 6 -->
-Journal of Contemporary Academic Research and Methodologies (JCARM)
-
-Volume 1 | Issue 2 | March 2026
-
-petroleum resources, Nigeria also has abundant reserves of coal, water, natural gas, and lignite that have been abandoned and underutilised for decades (Amadi, 2012). In spite of the huge and diverse energy resources in the country, there are only two major resources that are exploited for electricity generation, namely gas, which contributes about 68%, and water, which generates about 31% of the supply (FGN, 2006). Below is the list of Electricity Policy in Nigeria to date. These enabling policy provisions provided the impetus for the Federal Ministry of Power and Steel to embark on the development of the National Policy Guideline for Renewable Electricity and the Renewable Electricity Action Programme. This document pertains to the National Policy Guidelines on Renewable Electricity.
-
 1999 Constitution of the Federal Republic of Nigeria
 
 The 1999 Constitution of the Federal Republic of Nigeria places electricity generation, transmission, and distribution on the Concurrent Legislative List. This allows all tiers of government to be involved in most aspects of the electricity supply industry.
@@ -171,14 +124,6 @@ Policies
 - The nation shall effectively harness non-fuel wood biomass energy resources and integrate them with other energy resources, and the nation shall promote the use of efficient biomass conversion technologies.
 - The nation shall commercially develop its wind energy resources and integrate these with other energy resources into a balanced energy mix. The nation shall take necessary measures to ensure that this form of energy is harnessed at sustainable costs to both suppliers and consumers in rural areas.
 
-Copyright © 2026 by the authors
-
-995
-
-Journal of Contemporary Academic Research and Methodologies (JCARM)
-
-Volume 1 | Issue 2 | March 2026
-
 Furthermore, the national policy guidelines aim to provide a coordinated framework for the implementation of energy policy issues. To this end, the Energy Commission of Nigeria was set up, in addition to the government-funded centres for energy research at Ahmadu Bello University, Zaria, the University of Nigeria, Nsukka, and Obafemi Awolowo University, Ile-Ife.
 
 National Electric Power Policy and Electric Power Sector Reform Act
@@ -195,15 +140,7 @@ Renewable Electricity Promotion and Regulatory Policies (2006)
 
 In growing the market for renewable electricity in Nigeria, the Federal Government has established the following policies and regulatory measures:
 
-Copyright © 2026 by the authors
-
-996
-
 <!-- page: 8 -->
-Journal of Contemporary Academic Research and Methodologies (JCARM)
-
-Volume 1 | Issue 2 | March 2026
-
 **Policy 1:** The Federal Government of Nigeria shall expand the market for renewable electricity to at least five per cent of total electricity generating capacity and a minimum of 5 TWh of electric power production, excluding large hydropower, by 2016.
 
 **Policy 2:** The Federal Government shall establish stable and long-term favourable pricing mechanisms and ensure unhindered access to the grid. Grid operators must guarantee the purchase and transmission of all available electricity from renewable electricity producers. While renewable electricity plant owners bear the cost of connection, grid operators must ensure the necessary system upgrades. All upgrade costs must be declared to ensure the necessary transparency.
@@ -216,30 +153,12 @@ Volume 1 | Issue 2 | March 2026
 
 Along this line, the National Electric Power Authority (NEPA) in January 2004 commenced its internal unbundling process by creating 11 semi-autonomous business units from its former distribution sector to facilitate the eventual corporatisation of the business units upon the enactment of the EPSR bill to achieve the government’s ultimate goal of divesting its interest in the Generation Companies (GENCOs) and Distribution Companies (Discos), while the Transmission Company (Transysco) was to remain state-owned and the others privatised. With the bill’s enactment into law, an independent Electricity Regulatory Commission (NERC) was created. The Electric Power Sector Reform Act of 2005 was enacted for the formation and review of electricity tariffs, transparent policies regarding subsidies, promotion of policies that are efficient and environmentally friendly, and also for the formation and enforcement of standards in the creation and use of electricity in Nigeria. Prior to the enactment of EPSR, the Federal Government of Nigeria (FGN) was solely responsible for the formulation of policy, regulation, operation, and investment in the Nigerian power sector. Regulation was conducted through the Federal Ministry of Power, with operations through the National Electric Power Authority (NEPA), a wholly owned state-owned enterprise responsible for power generation, transmission, and distribution.
 
-Copyright © 2026 by the authors
-
-997
-
 <!-- page: 9 -->
-Journal of Contemporary Academic Research and Methodologies (JCARM)
-
-Volume 1 | Issue 2 | March 2026
-
 The Electric Power Sector Reform Act of 2005 established NERC's authority to impose mandatory reliability standards on the transmission system and to impose penalties on companies that manipulate the electricity markets (NIPP, 2013). In October 2005, NERC commenced operations with its headquarters in Abuja, Nigeria. NERC developed and passed various regulations in its efforts to provide direction to industry operators and prepare the ground rules for public/private sector participation. These regulations can be categorised into commercial, technical, legal, and customer-related. The reforms focused on the development of a wholesale electricity market through the segmentation and licensing of each of the Power Holding Company of Nigeria (PHCN) Successor Companies (which are now CAC-registered entities), now including IBEDC (Ibadan Electricity Distribution Company). The reforms also provided for the establishment of a Power Consumer Assistance Fund and the establishment of the Rural Electrification Agency (REA) to create and manage the Rural Electrification Fund. These efforts are targeted at opening up the power sector for private sector participation. At present, nearly 40 private entities have been licensed by the commission to generate more than 12,000 MW, and many are already operational, with the nation having an installed generating capacity of 9,000 MW (FGN & NIPPs). The available useful capacity is about 4,500 MW (as of October 2011).
 
-Before the year 2009, the plan gave birth to the development of a five-year strategic plan derived from the objectives set out in the EPSR Act (2005). Successive administrations had consistently neglected to develop any meaningful national policy on energy and power. However, in 2009, Nigeria’s Vision 20:2020 policy on electricity incorporated the five-year plan, formulated to generate, transmit and distribute 35,000 MW by the year 2020. The policy plan is divided into three: long-term plan, short-term plan and middle-term plan. The policy thrust of the short-term goal was to generate, transmit and distribute 8,000 MW by 2010, while the policy thrust of the middle-term goal is to generate, transmit and distribute 16,000 MW of electricity by 2013 through the private sector, in order to create a competitive electric power sector that attracts foreign and local investments. The overall long-term goal is to increase electricity generation, transmission and distribution from a capacity of 3,700 MW as of December 2009 to 8,000 MW by 2010, 16,000 MW by 2013, and ultimately 35,000 MW by 2020. Access to electricity is expected to increase from the current 40% to 50%, while per capita consumption will rise from the current 125 kWh to 500 kWh over the plan period. This is expected to be achieved through significant investment in rural electrification programmes, harnessing alternative energy
-
-Copyright © 2026 by the authors
-
-998
+Before the year 2009, the plan gave birth to the development of a five-year strategic plan derived from the objectives set out in the EPSR Act (2005). Successive administrations had consistently neglected to develop any meaningful national policy on energy and power. However, in 2009, Nigeria’s Vision 20:2020 policy on electricity incorporated the five-year plan, formulated to generate, transmit and distribute 35,000 MW by the year 2020. The policy plan is divided into three: long-term plan, short-term plan and middle-term plan. The policy thrust of the short-term goal was to generate, transmit and distribute 8,000 MW by 2010, while the policy thrust of the middle-term goal is to generate, transmit and distribute 16,000 MW of electricity by 2013 through the private sector, in order to create a competitive electric power sector that attracts foreign and local investments. The overall long-term goal is to increase electricity generation, transmission and distribution from a capacity of 3,700 MW as of December 2009 to 8,000 MW by 2010, 16,000 MW by 2013, and ultimately 35,000 MW by 2020. Access to electricity is expected to increase from the current 40% to 50%, while per capita consumption will rise from the current 125 kWh to 500 kWh over the plan period. This is expected to be achieved through significant investment in rural electrification programmes, harnessing alternative energy technology from coal, gas, nuclear and other renewable energy sources such as solar, wind and biomass. Its strategic objective is to ensure that the sector can efficiently deliver sustainable, adequate, reliable and affordable power in a deregulated market, driven by the private sector, to reduce electrical wastage, encourage local production of inputs required for developing the sector, and improve the billing system. In this policy, the government will invest in direct electricity generation as well as provide an appropriate legal and regulatory environment for private sector participation. Presently, the Presidential Action Committee on Power (PACP), which is chaired by the President and includes the Vice-President and Ministers, has been formed to ensure a symbiotic relationship between the managers responsible for implementing various aspects of sector reforms and privatisation, evident in the concessioning of Kainji, Jebba and Shiroro Hydro Power Stations.
 
 <!-- page: 10 -->
-Journal of Contemporary Academic Research and Methodologies (JCARM)
-
-Volume 1 | Issue 2 | March 2026
-
-technology from coal, gas, nuclear and other renewable energy sources such as solar, wind and biomass. Its strategic objective is to ensure that the sector can efficiently deliver sustainable, adequate, reliable and affordable power in a deregulated market, driven by the private sector, to reduce electrical wastage, encourage local production of inputs required for developing the sector, and improve the billing system. In this policy, the government will invest in direct electricity generation as well as provide an appropriate legal and regulatory environment for private sector participation. Presently, the Presidential Action Committee on Power (PACP), which is chaired by the President and includes the Vice-President and Ministers, has been formed to ensure a symbiotic relationship between the managers responsible for implementing various aspects of sector reforms and privatisation, evident in the concessioning of Kainji, Jebba and Shiroro Hydro Power Stations.
-
 # 2.1 The Achievements of the Policy
 
 - Development of a five-year strategic plan derived from the objectives set out in the EPSR Act (2005). Activities are tailored towards four main goals: uninterrupted electricity supply, private sector participation, consumer protection, and fair regulation.
@@ -249,34 +168,19 @@ technology from coal, gas, nuclear and other renewable energy sources such as so
 - Monitoring the progress of licensed IPPs and launching the industry health and safety manual
 - Train-the-trainer workshops on the health and safety manual for industry operators are organised in different parts of the country.
 
-Copyright © 2026 by the authors
-
-999
-
 <!-- page: 11 -->
-Journal of Contemporary Academic Research and Methodologies (JCARM)
-
-Volume 1 | Issue 2 | March 2026
-
 # 2.2 Barriers to the Policy
 
-# 1. 1. Policy and regulatory barriers
+1. 1\. Policy and regulatory barriers
+2. 2\. Financing and investment barriers
+3. 3\. Technological Barrier
+4. 4\. Poor public awareness
+5. 5\. Standards and Quality Control
+6. 6\. Offtake problems
+7. 7\. Grid Instability
+8. 8\. Lack of Incentives
 
-# 2. 2. Financing and investment barriers
-
-# 3. 3. Technological Barrier
-
-# 4. 4. Poor public awareness
-
-# 5. 5. Standards and Quality Control
-
-# 6. 6. Offtake problems
-
-# 7. 7. Grid Instability
-
-# 8. 8. Lack of Incentives
-
-**1.0** Since electricity consumption is positively related to economic growth, it means that
+   **1.0** Since electricity consumption is positively related to economic growth, it means that
 
 Relevance of Electricity Policy to Planning electricity consumption has diverse impacts on a range of socio-economic activities and consequently the living standards of Nigerians. This shows that a well-planned electricity policy would directly and indirectly have implications for planning. This relationship and relevance are seen in the following strategies:
 
@@ -287,22 +191,12 @@ Relevance of Electricity Policy to Planning electricity consumption has diverse 
 - Reduction in self-generated electricity to decrease air and noise pollution from generating sets.
 - Energy policy shouldn’t be centred on urban centres; rural areas' energy demand and supply should also reach centre stage in order to reduce deforestation,
 
-Copyright © 2026 by the authors
-
-1000
-
 <!-- page: 12 -->
-Journal of Contemporary Academic Research and Methodologies (JCARM)
-
-Volume 1 | Issue 2 | March 2026
-
 emissions of greenhouse gases, and pollution caused by dependence on fuel wood and biomass.
 
 # 3.0 Conclusion
 
-The Energy and Power quest in Nigeria was never quite an accomplished objective.
-
-Neither could it have been considered remotely finished or adequate with regard to available demand. Rather, it was a process in development, one that could reasonably be considered to be well on its way to notable success if the earlier trend had continued. The present administration is desirous of leaving behind a commitment to a policy of integrated rural development as a key to national development. Basic to this is the provision of electric power in rural areas, an objective which the Rural Electrification Programme is designed to achieve. The faithful implementation of the goals of the National Energy and Power Policy is a building block process that will actually give wings to the underlying objectives that are being voiced. The real work and the fundamental role of government is to understand the long-term needs of its constituency and thus create and implement a useful policy by due process, one that is workable, viable and feasible; one that is scalable, durable and accomplishes the overall agenda, depending on the government.
+The Energy and Power quest in Nigeria was never quite an accomplished objective. Neither could it have been considered remotely finished or adequate with regard to available demand. Rather, it was a process in development, one that could reasonably be considered to be well on its way to notable success if the earlier trend had continued. The present administration is desirous of leaving behind a commitment to a policy of integrated rural development as a key to national development. Basic to this is the provision of electric power in rural areas, an objective which the Rural Electrification Programme is designed to achieve. The faithful implementation of the goals of the National Energy and Power Policy is a building block process that will actually give wings to the underlying objectives that are being voiced. The real work and the fundamental role of government is to understand the long-term needs of its constituency and thus create and implement a useful policy by due process, one that is workable, viable and feasible; one that is scalable, durable and accomplishes the overall agenda, depending on the government.
 
 References
 
@@ -315,16 +209,7 @@ References
 7. Joan Corkery et al, 1995< the process of policy formulation; study based on the introduction of cost sharing for education in 3 African countries. European centre for development policy management
 8. National Planning Commission (2004) National Economic Empowerment and Development Strategy (NEEDS)
 9. NIPP (National Integration of Power Project) Transactions, 2013 News Release on Nigerian Electricity Market
-
-Copyright © 2026 by the authors
-
-1001
-
 <!-- page: 13 -->
-Journal of Contemporary Academic Research and Methodologies (JCARM)
-
-Volume 1 | Issue 2 | March 2026
-
 10. Olumide Iluyomade (2012), Nigeria: Developing a Viable National Power & Energy Policy, Published byWordPress Blogspott, 2014
 11. Oxford Online Dictionary, 2014
 12. UmarAnwal 2010, Policy Formulation and the challenges of implementation: the case of the oil and gas sector. Nigeria.
@@ -333,7 +218,3 @@ Volume 1 | Issue 2 | March 2026
 ![copyRight](19543243-electricity-policy-nigeria_assets/p013-01.png)
 
 © 2026 by the authors. Submitted for possible open access publication under the terms and conditions of the Creative Commons Attribution (CC BY) license (https://creativecommons.org/licenses/by-nc-sa/4.0/).
-
-Copyright © 2026 by the authors
-
-1002

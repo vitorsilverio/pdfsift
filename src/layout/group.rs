@@ -559,8 +559,10 @@ pub const LEADING_GROWTH: f32 = 1.3;
 pub const ALIGN_TOL: f32 = 0.5;
 
 /// A first line may be indented by up to this many em relative to the continuation
-/// lines (paragraph first-line indent, typically 1–2 em).
-pub const MAX_FIRST_INDENT: f32 = 3.0;
+/// lines (paragraph first-line indent, typically 1–2 em). Google Docs' 0.5 in indent
+/// is 36.1 pt measured, which at 12 pt is 3.01 em (finding 049: a 3.0 limit cut the
+/// paragraph after its first line); Word's 0.5 in at 11 pt is 3.3 em.
+pub const MAX_FIRST_INDENT: f32 = 3.5;
 
 // ---------------------------------------------------------------- leading
 

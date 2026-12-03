@@ -76,3 +76,23 @@ fn acm_run_in_heading_is_unchanged() {
         &[],
     );
 }
+
+#[test]
+fn google_docs_furniture_list_items_and_indented_paragraph() {
+    // Finding 049: Skia/PDF article. Two-line header and a copyright line above the
+    // page number are removed; numbered list items tagged H1 and bookmarked stay a
+    // list; a 36 pt first-line indent does not cut the paragraph after its first line.
+    check(
+        "third-party/zenodo/19543243-electricity-policy-nigeria.pdf",
+        &[
+            "\n1. 1\\. Policy and regulatory barriers\n2. 2\\. Financing",
+            "# 2.2 Barriers to the Policy\n",
+            "never quite an accomplished objective. Neither could it",
+        ],
+        &[
+            "JCARM",
+            "Copyright © 2026",
+            "Volume 1 | Issue 2 | March 2026\n\nessential",
+        ],
+    );
+}

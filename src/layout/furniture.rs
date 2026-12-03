@@ -72,6 +72,16 @@ pub const ISOLATION: f32 = 1.8;
 /// (LibreOffice caption → paragraph) and 2.02 (LaTeX title → author).
 pub const SINGLE_PAGE_ISOLATION: f32 = 2.2;
 
+/// Edge rows chain into a stack (a two-line header, a footer with a notice above its
+/// page number) while their baseline step is at most this (em). Google Docs
+/// (finding 049): header lines 1.32 em apart, footer lines 1.19 em; body lines are at
+/// most `MAX_LEADING` 1.45 em apart, so a chain that reaches `MAX_STACK` rows and is
+/// still going is body text and gets no stack. The chosen 1.6 is below `ISOLATION`.
+pub const STACK_STEP: f32 = 1.6;
+
+/// Most rows of a header or footer stack.
+pub const MAX_STACK: usize = 3;
+
 /// Why a word was taken out of the reading order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Reason {
@@ -165,6 +175,8 @@ struct Edge {
     isolated: bool,
     /// Isolation in em of the larger size of the two rows (single-page rule).
     step_max_em: f32,
+    /// The edge row stands alone (no stack of rows around it).
+    single: bool,
     segments: Vec<usize>,
 }
 
@@ -180,30 +192,55 @@ pub fn detect(pages: &[PageWords]) -> Vec<Vec<Option<Reason>>> {
     for (pi, p) in pages.iter().enumerate() {
         let rows = columns::rows(p.words);
         let mut page_edges = Vec::new();
-        let ends: &[(usize, Option<usize>)] = match rows.len() {
-            0 => &[],
-            1 => &[(0, None)],
-            n => &[(0, Some(1)), (n - 1, Some(n - 2))],
-        };
-        for (e, &(ri, ni)) in ends.iter().enumerate() {
+        // Candidate rows: (row, inner row of its stack, row after the stack, stack
+        // depth). Isolation is judged at the stack's inner end, so a row of a
+        // two-line header is judged by what follows the whole header.
+        let mut cands: Vec<(usize, usize, Option<usize>, usize)> = Vec::new();
+        let n = rows.len();
+        if n == 1 {
+            cands.push((0, 0, None, 1));
+        } else if (2..=2 * MAX_STACK).contains(&n) {
+            cands.push((0, 0, Some(1), 1));
+            cands.push((n - 1, n - 1, Some(n - 2), 1));
+        } else if n > 2 * MAX_STACK {
+            for top in [true, false] {
+                let at = |k: usize| if top { k } else { n - 1 - k };
+                let linked =
+                    |k: usize| step_em(p.words, &rows[at(k)], &rows[at(k + 1)]) <= STACK_STEP;
+                let mut depth = 1;
+                while depth < MAX_STACK && linked(depth - 1) {
+                    depth += 1;
+                }
+                // A chain still going at the cap is body text, not a stack.
+                if depth == MAX_STACK && linked(depth - 1) {
+                    depth = 1;
+                }
+                for k in 0..depth {
+                    cands.push((at(k), at(depth - 1), Some(at(depth)), depth));
+                }
+            }
+        }
+        for (ri, inner, ni, depth) in cands {
             let row = &rows[ri];
-            let size = row_size(p.words, row);
-            let (isolated, step_max_em) = match ni.map(|n| &rows[n]) {
+            let (isolated, step_max_em) = match ni.map(|x| &rows[x]) {
                 None => (true, f32::INFINITY),
                 Some(nb) => {
-                    let step = (row.baseline - nb.baseline).abs();
-                    let max = size.max(row_size(p.words, nb));
-                    (step >= ISOLATION * size, step / max)
+                    let inner = &rows[inner];
+                    let isize = row_size(p.words, inner);
+                    let step = (inner.baseline - nb.baseline).abs();
+                    let max = isize.max(row_size(p.words, nb));
+                    (step >= ISOLATION * isize, step / max)
                 }
             };
             let mut ids = Vec::new();
             for words in segments(p.words, row) {
                 ids.push(segs.len());
-                segs.push(make_segment(pi, e, p.words, words));
+                segs.push(make_segment(pi, page_edges.len(), p.words, words));
             }
             page_edges.push(Edge {
                 isolated,
                 step_max_em,
+                single: depth == 1,
                 segments: ids,
             });
         }
@@ -243,6 +280,7 @@ pub fn detect(pages: &[PageWords]) -> Vec<Vec<Option<Reason>>> {
         // A single-page document has nothing to compare with: only a lone arabic `1`
         // alone in its row, far from the text.
         let single = n == 1
+            && edge.single
             && kind == Numeral::Arabic
             && value == 1
             && edge.segments.len() == 1
@@ -284,6 +322,16 @@ fn page_number(pages: &[PageWords], i: usize) -> i64 {
     pages
         .get(i)
         .map_or(0, |p| i64::try_from(p.number).unwrap_or(i64::MAX))
+}
+
+/// Baseline step between two rows in em of the larger row size.
+fn step_em(words: &[Word], a: &Row, b: &Row) -> f32 {
+    let size = row_size(words, a).max(row_size(words, b));
+    if size > 0.0 {
+        (a.baseline - b.baseline).abs() / size
+    } else {
+        f32::INFINITY
+    }
 }
 
 fn row_size(words: &[Word], row: &Row) -> f32 {
@@ -535,6 +583,38 @@ mod tests {
 
     fn none(r: &[Vec<Option<Reason>>]) -> bool {
         r.iter().flatten().all(Option::is_none)
+    }
+
+    #[test]
+    fn two_line_header_and_footer_with_a_notice_above_the_number_repeat() {
+        // Google Docs (finding 049): header lines 1.3 em apart, a copyright line
+        // 1.2 em above the page number; neither edge row is isolated alone.
+        let pages: Vec<Vec<Word>> = (1..=4)
+            .map(|p| {
+                let mut ws = line("Journal of Things", 150.0, 46.0, 11.0);
+                ws.extend(line("Volume 1 | Issue 2", 360.0, 60.0, 11.0));
+                ws.extend(body(100.0, 6, &format!("p{p}")));
+                ws.extend(line("Copyright by the authors", 72.0, 780.0, 10.0));
+                ws.extend(line(&format!("99{p}"), 500.0, 793.0, 11.0));
+                ws
+            })
+            .collect();
+        let r = run(&pages);
+        for (ws, r) in pages.iter().zip(&r) {
+            let f: Vec<String> = furniture(ws, r).into_iter().map(|(t, _)| t).collect();
+            assert!(f.contains(&"Journal".to_string()), "{f:?}");
+            assert!(f.contains(&"Issue".to_string()), "{f:?}");
+            assert!(f.contains(&"Copyright".to_string()), "{f:?}");
+            assert!(f.iter().any(|t| t.starts_with("99")), "{f:?}");
+            assert_eq!(f.len(), 3 + 5 + 4 + 1, "{f:?}");
+        }
+    }
+
+    #[test]
+    fn a_page_of_one_continuous_text_has_no_stack() {
+        // Lines 1.2 em apart from edge to edge are body text, repeated or not.
+        let pages: Vec<Vec<Word>> = (1..=4).map(|_| body(100.0, 40, "x")).collect();
+        assert!(none(&run(&pages)));
     }
 
     #[test]
