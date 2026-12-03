@@ -69,6 +69,9 @@ pdfsift mcp                       # MCP server on stdio (pdf_info, pdf_toc, pdf_
 ### For agents
 
 - **MCP:** `claude mcp add pdfsift -- npx -y @vitorsilverio/pdfsift mcp` (Claude Code), or `{"command": "npx", "args": ["-y", "@vitorsilverio/pdfsift", "mcp"]}` in other clients ([more](docs/usage.md#client-configuration)). Tools: `pdf_info`, `pdf_toc`, `pdf_to_markdown {path, pages?, images?, password?}`.
+- **Listed in** the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.vitorsilverio/pdfsift) (`io.github.vitorsilverio/pdfsift`) and on [Glama](https://glama.ai/mcp/servers/vitorsilverio/pdfsift), where you can browse the tools, see the quality score and try the server online in the MCP Inspector:
+
+  [![vitorsilverio/pdfsift MCP server](https://glama.ai/mcp/servers/vitorsilverio/pdfsift/badges/score.svg)](https://glama.ai/mcp/servers/vitorsilverio/pdfsift)
 - **Agent Skill and AGENTS.md snippet:** [`integrations/`](integrations/).
 - `pdfsift --help` is short and written so an agent can use the tool from it alone.
 
