@@ -357,6 +357,13 @@ when: no outline and a small document: convert it whole
 ---
 pdfsift doc.pdf
 
+## info-next-scanned
+where: stdout of `info` (`next` in JSON)
+exit: 0
+when: scanned pages without an OCR layer: run OCR, then convert the new file
+---
+run OCR on the scanned pages to get their text (e.g. ocrmypdf doc.pdf doc-ocr.pdf), then convert the new file
+
 ## mcp-no-path
 where: MCP tool result (isError)
 exit: -

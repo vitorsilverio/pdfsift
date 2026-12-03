@@ -525,3 +525,79 @@ fn scan_jpeg_is_copied_only_when_it_is_the_whole_page() {
         }
     }
 }
+
+#[test]
+fn json_scan_alt_matches_the_markdown_and_info_suggests_ocr() {
+    let pdf = write_pdf("alt-doc.pdf", &[Pg::Text, Pg::Scan, Pg::ScanOcr]);
+    let dir = pdf.parent().unwrap();
+    let json = dir.join("alt-doc.json");
+    let Some(_) = convert(&pdf, &["--json", "-o", json.to_str().unwrap()]) else {
+        return;
+    };
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&json).expect("json written"))
+            .expect("valid JSON");
+    let scans: Vec<&serde_json::Value> = v["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .filter(|n| n["type"] == "image" && n["kind"] == "scan")
+        .collect();
+    assert_eq!(scans.len(), 1, "{v}");
+    assert_eq!(scans[0]["alt"], "page 2 (scanned)");
+    assert_eq!(scans[0]["page"], 2);
+
+    // `info`: page 2 is a scan without a text layer, so OCR is suggested (text and JSON).
+    let run = |args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_pdfsift"))
+            .arg("info")
+            .arg(&pdf)
+            .args(args)
+            .output()
+            .expect("failed to run pdfsift");
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).expect("UTF-8")
+    };
+    let text = run(&[]);
+    let hint = text
+        .lines()
+        .find(|l| l.starts_with("next: run OCR"))
+        .unwrap_or_else(|| panic!("no OCR hint in:\n{text}"));
+    assert!(
+        hint.contains("to get their text (e.g. ocrmypdf ")
+            && hint.ends_with("-ocr.pdf), then convert the new file"),
+        "{hint}"
+    );
+    let info: serde_json::Value = serde_json::from_str(&run(&["--json"])).expect("valid JSON");
+    let last = info["suggestions"]
+        .as_array()
+        .expect("suggestions")
+        .last()
+        .unwrap();
+    assert!(
+        last.as_str()
+            .unwrap()
+            .starts_with("run OCR on the scanned pages"),
+        "{info}"
+    );
+}
+
+#[test]
+fn info_does_not_suggest_ocr_without_scanned_pages() {
+    let pdf = write_pdf("no-scan-doc.pdf", &[Pg::Text, Pg::ScanOcr]);
+    let out = Command::new(env!("CARGO_BIN_EXE_pdfsift"))
+        .arg("info")
+        .arg(&pdf)
+        .output()
+        .expect("failed to run pdfsift");
+    if !out.status.success() {
+        eprintln!("SKIPPED: PDFium not found (set PDFSIFT_PDFIUM to run this test)");
+        return;
+    }
+    let text = String::from_utf8(out.stdout).expect("UTF-8");
+    assert!(!text.contains("run OCR"), "{text}");
+}

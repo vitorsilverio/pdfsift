@@ -508,6 +508,23 @@ pub(crate) fn suggestions(info: &Info) -> Vec<String> {
     } else {
         out.push(format!("pdfsift {file}"));
     }
+    // Scanned pages with no OCR layer have no text to convert (decision 0010, achado
+    // 046). Prose, not a pdfsift command: the OCR tool is the user's choice.
+    if info
+        .scanned_pages
+        .iter()
+        .any(|p| !info.ocr_pages.contains(p))
+    {
+        let stem = match info.file.rsplit_once('.') {
+            Some((stem, ext)) if ext.eq_ignore_ascii_case("pdf") && !stem.is_empty() => stem,
+            _ => &info.file,
+        };
+        out.push(format!(
+            "run OCR on the scanned pages to get their text (e.g. ocrmypdf {} {}), then convert the new file",
+            shell_quote(&info.file),
+            shell_quote(&format!("{stem}-ocr.pdf"))
+        ));
+    }
     out
 }
 
@@ -682,7 +699,9 @@ mod tests {
              images: 2; figures: 1\n\
              markdown: ~25.0k tokens (100000 chars); largest page: 4 (~9.0k tokens)\n\
              next: pdfsift toc 'my doc.pdf'\n\
-             next: pdfsift 'my doc.pdf' --pages 1-2\n"
+             next: pdfsift 'my doc.pdf' --pages 1-2\n\
+             next: run OCR on the scanned pages to get their text (e.g. ocrmypdf \
+             'my doc.pdf' 'my doc-ocr.pdf'), then convert the new file\n"
         );
     }
 
@@ -696,7 +715,8 @@ mod tests {
         let text = i.to_text();
         assert!(text.contains("page sizes: 612 x 792 pt (Letter) on 1-2; 300 x 200 pt on 3\n"));
         assert!(text.contains("outline: none\n"));
-        assert!(text.ends_with("next: pdfsift 'my doc.pdf'\n"));
+        assert!(text.contains("next: pdfsift 'my doc.pdf'\n"));
+        assert!(text.ends_with("'my doc-ocr.pdf'), then convert the new file\n"));
     }
 
     #[test]
