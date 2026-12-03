@@ -403,7 +403,7 @@ fn no_text_is_4_and_the_markdown_is_still_written() {
     };
     assert_eq!(r.code, 4, "{}", r.stderr);
     assert!(
-        r.stderr.contains(": no extractable text, ")
+        r.stderr.contains(": no extractable text: ")
             && r.stderr.contains("its only page is a scanned image")
             && r.stderr.contains("run OCR"),
         "{}",

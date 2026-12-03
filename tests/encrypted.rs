@@ -185,7 +185,7 @@ fn copy_restriction_warns_but_converts() {
         let r = pdfsift(&[p, "--no-images", "--password", "dono"]).unwrap();
         assert!(r.stderr.is_empty(), "{}: {}", f.name, r.stderr);
         let r = pdfsift(&[p, "--json", "--no-images", "-q"]).unwrap();
-        assert!(r.stdout.contains("forbid copying text"), "{}", f.name);
+        assert!(r.stdout.contains("forbids copying text"), "{}", f.name);
     }
 }
 
