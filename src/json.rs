@@ -60,12 +60,22 @@ pub enum Node {
     /// (1 = quoted once, 2 = a quote inside the quote; achado 025).
     Quote {
         page: usize,
+        /// This quote continues the one that ended the previous page (decision 0010,
+        /// achado 046); omitted otherwise.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        continued: bool,
         paragraphs: Vec<QuoteParagraph>,
     },
     /// Consecutive list items of one page; nesting is each entry's `depth`.
     List {
         page: usize,
-        /// The first item is numbered.
+        /// This list continues the one that ended the previous page: the item keeps one
+        /// `page` an agent can cite. When the previous page's last item goes on with a
+        /// paragraph, the first entry here is that paragraph (its `depth` is the item's,
+        /// no `number`). Omitted otherwise.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        continued: bool,
+        /// The first item is numbered (a continued list takes the previous one's).
         ordered: bool,
         items: Vec<ListEntry>,
     },
@@ -224,11 +234,22 @@ fn nodes(built: &markdown::Built) -> Vec<Node> {
     let mut page = 0;
     // Same nesting as the Markdown: kept across a page break, reset by any other item.
     let mut nest = Nesting::default();
-    let mut prev_list = false;
-    let mut prev_quote = false;
+    // The open list / quote: index of its node and the page of its last item. Kept
+    // across page markers and footnotes (as the Markdown does), so the next page's
+    // items are recognised as a continuation; any other item closes it.
+    let mut open_list: Option<(usize, usize)> = None;
+    let mut open_quote: Option<(usize, usize)> = None;
     for it in &built.items {
         let is_list = matches!(it, Item::List { .. } | Item::ListPara { .. });
         let is_quote = matches!(it, Item::Paragraph { quote, .. } if *quote > 0);
+        if !matches!(it, Item::PageMarker(_) | Item::Footnote { .. }) {
+            if !is_list {
+                open_list = None;
+            }
+            if !is_quote {
+                open_quote = None;
+            }
+        }
         if !is_list && !matches!(it, Item::PageMarker(_) | Item::Footnote { .. }) {
             nest.clear();
         }
@@ -259,7 +280,8 @@ fn nodes(built: &markdown::Built) -> Vec<Node> {
                     out.push(Node::Image {
                         page: *n,
                         path: Some(path.clone()),
-                        alt: String::new(),
+                        // Same text as the Markdown's alt (decision 0010, achado 046).
+                        alt: format!("page {n} (scanned)"),
                         title: None,
                         kind: ImageKind::Scan,
                     });
@@ -276,12 +298,21 @@ fn nodes(built: &markdown::Built) -> Vec<Node> {
                     text: text(segs),
                     depth: *quote,
                 };
-                match out.last_mut() {
-                    Some(Node::Quote { paragraphs, .. }) if prev_quote => paragraphs.push(para),
-                    _ => out.push(Node::Quote {
-                        page: segs.first().map_or(page, |s| s.page.number),
-                        paragraphs: vec![para],
-                    }),
+                let qpage = segs.first().map_or(page, |s| s.page.number);
+                match open_quote {
+                    Some((i, last)) if i + 1 == out.len() && last == qpage => {
+                        if let Some(Node::Quote { paragraphs, .. }) = out.get_mut(i) {
+                            paragraphs.push(para);
+                        }
+                    }
+                    prev => {
+                        out.push(Node::Quote {
+                            page: qpage,
+                            continued: prev.is_some_and(|(_, last)| last != qpage),
+                            paragraphs: vec![para],
+                        });
+                        open_quote = Some((out.len() - 1, qpage));
+                    }
                 }
             }
             Item::Paragraph { segs, .. } => out.push(Node::Paragraph {
@@ -290,12 +321,35 @@ fn nodes(built: &markdown::Built) -> Vec<Node> {
             }),
             Item::ListPara { segs, .. } => {
                 let t = text(segs);
-                match out.last_mut() {
-                    Some(Node::List { items, .. }) if prev_list => {
-                        if let Some(e) = items.last_mut() {
+                match open_list {
+                    Some((i, last)) if i + 1 == out.len() && last == page => {
+                        if let Some(Node::List { items, .. }) = out.get_mut(i)
+                            && let Some(e) = items.last_mut()
+                        {
                             e.text.push_str("\n\n");
                             e.text.push_str(&t);
                         }
+                    }
+                    // The item started on the previous page: this page's list opens with
+                    // its continuation paragraph, still inside the item (achado 046).
+                    Some((i, last)) if last != page => {
+                        let (ordered, depth) = match out.get(i) {
+                            Some(Node::List { ordered, items, .. }) => {
+                                (*ordered, items.last().map_or(0, |e| e.depth))
+                            }
+                            _ => (false, 0),
+                        };
+                        out.push(Node::List {
+                            page,
+                            continued: true,
+                            ordered,
+                            items: vec![ListEntry {
+                                text: t,
+                                depth,
+                                number: None,
+                            }],
+                        });
+                        open_list = Some((out.len() - 1, page));
                     }
                     _ => out.push(Node::Paragraph { page, text: t }),
                 }
@@ -337,18 +391,24 @@ fn nodes(built: &markdown::Built) -> Vec<Node> {
                     depth,
                     number,
                 };
-                match out.last_mut() {
-                    Some(Node::List { items, .. }) if prev_list => items.push(entry),
-                    _ => out.push(Node::List {
-                        page,
-                        ordered: number.is_some(),
-                        items: vec![entry],
-                    }),
+                match open_list {
+                    Some((i, last)) if i + 1 == out.len() && last == page => {
+                        if let Some(Node::List { items, .. }) = out.get_mut(i) {
+                            items.push(entry);
+                        }
+                    }
+                    prev => {
+                        out.push(Node::List {
+                            page,
+                            continued: prev.is_some_and(|(_, last)| last != page),
+                            ordered: number.is_some(),
+                            items: vec![entry],
+                        });
+                        open_list = Some((out.len() - 1, page));
+                    }
                 }
             }
         }
-        prev_list = is_list;
-        prev_quote = is_quote;
     }
     out
 }
@@ -439,5 +499,147 @@ fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> No
             caption,
             text: markdown::layout_text(rows),
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::layout::frame::Frame;
+    use crate::layout::hyphen::DocEvidence;
+    use crate::markdown::{Built, HeadingSource};
+
+    fn page(number: usize) -> Page {
+        Page {
+            number,
+            width: 600.0,
+            height: 800.0,
+            regions: Vec::new(),
+            blocks: Vec::new(),
+            furniture: Vec::new(),
+            chars: Vec::new(),
+            rules: Vec::new(),
+            frame: Frame::upright(600.0, 800.0),
+        }
+    }
+
+    fn seg(p: &Page) -> Vec<Seg<'_>> {
+        vec![Seg {
+            page: p,
+            words: &[],
+        }]
+    }
+
+    fn built<'a>(items: Vec<Item<'a>>) -> Built<'a> {
+        Built {
+            items,
+            ev: DocEvidence::default(),
+            warnings: Vec::new(),
+            heading_source: HeadingSource::Auto,
+            shown: vec![1, 2],
+            total: 2,
+        }
+    }
+
+    fn item<'a>(p: &'a Page, marker: &str) -> Item<'a> {
+        Item::List {
+            marker: marker.into(),
+            x: 50.0,
+            size: 10.0,
+            segs: seg(p),
+            text_x: 64.0,
+        }
+    }
+
+    fn para<'a>(p: &'a Page) -> Item<'a> {
+        Item::ListPara {
+            segs: seg(p),
+            size: 10.0,
+            marker: "1.".into(),
+            x: 50.0,
+            text_x: 64.0,
+        }
+    }
+
+    #[test]
+    fn list_continued_on_the_next_page_keeps_one_item_per_page() {
+        let (p1, p2) = (page(1), page(2));
+        let b = built(vec![
+            Item::PageMarker(1),
+            item(&p1, "1."),
+            Item::PageMarker(2),
+            item(&p2, "2."),
+        ]);
+        let v = serde_json::to_value(nodes(&b)).unwrap();
+        assert_eq!(v[0]["page"], 1);
+        assert!(v[0].get("continued").is_none());
+        assert_eq!(
+            (v[1]["page"].as_u64(), &v[1]["continued"]),
+            (Some(2), &true.into())
+        );
+        assert_eq!(v[1]["ordered"], true);
+        assert_eq!(v[1]["items"][0]["number"], 2);
+    }
+
+    #[test]
+    fn item_paragraph_on_the_next_page_stays_in_the_list() {
+        let (p1, p2) = (page(1), page(2));
+        let b = built(vec![
+            Item::PageMarker(1),
+            item(&p1, "3."),
+            Item::PageMarker(2),
+            para(&p2),
+            item(&p2, "4."),
+            para(&p2),
+        ]);
+        let v = serde_json::to_value(nodes(&b)).unwrap();
+        assert_eq!(v.as_array().unwrap().len(), 2, "{v}");
+        assert_eq!(v[1]["type"], "list");
+        assert_eq!(v[1]["continued"], true);
+        assert_eq!(v[1]["ordered"], true);
+        let items = v[1]["items"].as_array().unwrap();
+        // The continuation, then item 4 with its own paragraph (two newlines).
+        assert_eq!(items.len(), 2, "{v}");
+        assert!(items[0].get("number").is_none());
+        assert_eq!(items[0]["depth"], 0);
+        assert_eq!(items[1]["number"], 4);
+        assert_eq!(items[1]["text"], "\n\n");
+    }
+
+    #[test]
+    fn other_items_close_the_list() {
+        let (p1, p2) = (page(1), page(2));
+        let b = built(vec![
+            Item::PageMarker(1),
+            item(&p1, "-"),
+            Item::Code("x".into()),
+            Item::PageMarker(2),
+            item(&p2, "-"),
+        ]);
+        let v = serde_json::to_value(nodes(&b)).unwrap();
+        assert!(v[2].get("continued").is_none(), "{v}");
+    }
+
+    #[test]
+    fn quote_continued_on_the_next_page() {
+        let (p1, p2) = (page(1), page(2));
+        let q = |p| Item::Paragraph {
+            segs: seg(p),
+            size: 10.0,
+            quote: 1,
+            full_last: false,
+        };
+        let b = built(vec![
+            Item::PageMarker(1),
+            q(&p1),
+            Item::PageMarker(2),
+            q(&p2),
+            q(&p2),
+        ]);
+        let v = serde_json::to_value(nodes(&b)).unwrap();
+        assert_eq!(v.as_array().unwrap().len(), 2, "{v}");
+        assert!(v[0].get("continued").is_none());
+        assert_eq!(v[1]["continued"], true);
+        assert_eq!(v[1]["paragraphs"].as_array().unwrap().len(), 2);
     }
 }

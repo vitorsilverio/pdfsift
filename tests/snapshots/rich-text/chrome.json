@@ -259,6 +259,7 @@
     {
       "type": "list",
       "page": 4,
+      "continued": true,
       "ordered": false,
       "items": [
         {
@@ -421,6 +422,7 @@
     {
       "type": "list",
       "page": 5,
+      "continued": true,
       "ordered": true,
       "items": [
         {

@@ -223,3 +223,59 @@ fn json_has_nested_quote_nodes() {
         .collect();
     assert_eq!(depths, [1, 2, 1]);
 }
+
+/// Decision 0010 (finding 046): a list or quote that goes on after a page break is
+/// one item per page, the later one marked `continued`; the field is absent elsewhere,
+/// and a list item's further paragraph is never a loose `paragraph`.
+#[test]
+fn json_marks_lists_and_quotes_continued_across_pages() {
+    for pdf in corpus("generated/rich-text/out") {
+        let Some(json) = convert(&pdf, &["--json"]) else {
+            return;
+        };
+        let name = pdf.display();
+        let v: serde_json::Value = serde_json::from_str(&json).expect("valid JSON");
+        let items = v["items"].as_array().expect("items");
+        let mut continued = 0;
+        for (i, n) in items.iter().enumerate() {
+            let ty = n["type"].as_str().unwrap_or_default();
+            if ty == "paragraph" {
+                let t = n["text"].as_str().unwrap_or_default();
+                assert!(
+                    !t.starts_with("E um segundo parágrafo")
+                        && !t.starts_with("O segundo parágrafo deste item"),
+                    "{name}: item paragraph came out loose: {t}"
+                );
+            }
+            if !matches!(ty, "list" | "quote") {
+                continue;
+            }
+            let Some(c) = n.get("continued") else {
+                continue;
+            };
+            assert_eq!(
+                c,
+                &serde_json::Value::Bool(true),
+                "{name}: only true is written"
+            );
+            continued += 1;
+            let prev = items[..i]
+                .iter()
+                .rev()
+                .find(|p| p["type"] != "footnote")
+                .unwrap_or_else(|| panic!("{name}: continued item {i} is the first"));
+            assert_eq!(prev["type"], n["type"], "{name}: item {i}");
+            assert!(
+                prev["page"].as_u64() < n["page"].as_u64(),
+                "{name}: item {i}"
+            );
+        }
+        assert!(continued >= 1, "{name}: no continued list or quote");
+        // Items of one page never carry the field.
+        for w in items.windows(2) {
+            if w[0]["type"] == w[1]["type"] && w[0]["page"] == w[1]["page"] {
+                assert!(w[1].get("continued").is_none(), "{name}: {w:?}");
+            }
+        }
+    }
+}
