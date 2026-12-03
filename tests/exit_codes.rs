@@ -261,7 +261,7 @@ fn not_a_pdf_is_1_and_shows_its_start() {
     assert_eq!(r.code, 1);
     assert!(
         r.stderr
-            .contains("is not a PDF (it starts with \"<html><head><tit\"); pass a PDF file"),
+            .contains(": not a PDF (it starts with \"<html><head><tit\"); pass a PDF file"),
         "{}",
         r.stderr
     );
@@ -270,7 +270,7 @@ fn not_a_pdf_is_1_and_shows_its_start() {
     let empty = write("empty.pdf", b"");
     let Some(r) = pdfsift(&[&empty]) else { return };
     assert_eq!(r.code, 1);
-    assert!(r.stderr.contains("is empty, not a PDF"), "{}", r.stderr);
+    assert!(r.stderr.contains(": empty file, not a PDF"), "{}", r.stderr);
 }
 
 #[test]
@@ -279,7 +279,11 @@ fn truncated_pdf_is_1() {
     let pdf = write("truncated.pdf", &full[..40]);
     let Some(r) = pdfsift(&[&pdf]) else { return };
     assert_eq!(r.code, 1, "{}", r.stderr);
-    assert!(r.stderr.contains("is a damaged PDF"), "{}", r.stderr);
+    assert!(
+        r.stderr.contains(": damaged PDF that cannot be repaired"),
+        "{}",
+        r.stderr
+    );
     assert!(r.stderr.contains("qpdf"), "{}", r.stderr);
     assert_one_line_each(&r.stderr);
 }
@@ -290,7 +294,11 @@ fn directory_is_1() {
         return;
     };
     assert_eq!(r.code, 1);
-    assert!(r.stderr.contains("it is a directory"), "{}", r.stderr);
+    assert!(
+        r.stderr.contains(": is a directory; pass a PDF file"),
+        "{}",
+        r.stderr
+    );
 }
 
 #[test]
@@ -301,8 +309,8 @@ fn usage_errors_are_2() {
     };
     assert_eq!(r.code, 2);
     assert!(
-        r.stderr.contains("--pages asks for page 3, but ")
-            && r.stderr.contains("has 1 page; choose pages within 1-1"),
+        r.stderr
+            .contains(": --pages asks for page 3, but it has 1 page; choose pages within 1-1"),
         "{}",
         r.stderr
     );
@@ -327,7 +335,7 @@ fn encrypted_is_3_and_password_opens_it() {
     assert_eq!(r.code, 3, "{}", r.stderr);
     assert!(
         r.stderr
-            .contains("is encrypted; rerun with --password <password>"),
+            .contains(": encrypted; rerun with --password <password>"),
         "{}",
         r.stderr
     );
@@ -335,7 +343,12 @@ fn encrypted_is_3_and_password_opens_it() {
 
     let r = pdfsift(&[&pdf, "--password", "wrong"]).unwrap();
     assert_eq!(r.code, 3);
-    assert!(r.stderr.contains("wrong password for"), "{}", r.stderr);
+    assert!(
+        r.stderr
+            .contains(": wrong password; rerun with the right --password"),
+        "{}",
+        r.stderr
+    );
 
     // The user password and the owner password both open it.
     for pw in ["user", "owner"] {
@@ -390,7 +403,7 @@ fn no_text_is_4_and_the_markdown_is_still_written() {
     };
     assert_eq!(r.code, 4, "{}", r.stderr);
     assert!(
-        r.stderr.contains("error: no extractable text in ")
+        r.stderr.contains(": no extractable text, ")
             && r.stderr.contains("its only page is a scanned image")
             && r.stderr.contains("run OCR"),
         "{}",
@@ -436,7 +449,7 @@ fn info_toc_dump_share_the_codes() {
     for cmd in ["info", "toc", "dump", "blocks"] {
         let r = pdfsift(&[cmd, &html]).unwrap();
         assert_eq!(r.code, 1, "{cmd}: {}", r.stderr);
-        assert!(r.stderr.contains("is not a PDF"), "{cmd}: {}", r.stderr);
+        assert!(r.stderr.contains(": not a PDF"), "{cmd}: {}", r.stderr);
     }
 }
 

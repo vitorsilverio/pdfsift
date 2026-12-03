@@ -131,7 +131,7 @@ fn out_has_no_scan_on_text_corpus(pdf: &str, out: &str) -> bool {
 fn missing_file_and_non_pdf_are_clear_errors() {
     for (file, msg) in [
         ("does-not-exist.pdf", "no such file"),
-        ("Cargo.toml", "is not a PDF (it starts with \"[package]\")"),
+        ("Cargo.toml", ": not a PDF (it starts with \"[package]\")"),
     ] {
         let out = Command::new(env!("CARGO_BIN_EXE_pdfsift"))
             .args(["info", file])

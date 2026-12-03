@@ -547,9 +547,9 @@ pub fn render_region_png(
 ) -> anyhow::Result<Vec<u8>> {
     use pdfium_render::prelude::*;
     let g = render_geometry((page.width().value, page.height().value), r)
-        .ok_or_else(|| anyhow::anyhow!("figure region has no area"))?;
+        .ok_or_else(|| anyhow::anyhow!("the figure has no area"))?;
     let mut bitmap = PdfBitmap::empty(g.w as Pixels, g.h as Pixels, PdfBitmapFormat::BGRA)
-        .map_err(|e| anyhow::anyhow!("cannot allocate the figure bitmap: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("not enough memory for the figure image: {e}"))?;
     // The page is laid out at its full pixel size and shifted so that the region's
     // corner lands on the bitmap's origin; PDFium clips to the bitmap.
     let config = PdfRenderConfig::new()
@@ -559,7 +559,7 @@ pub fn render_region_png(
         .set_clear_color(PdfColor::WHITE)
         .render_annotations(false);
     page.render_into_bitmap_with_config(&mut bitmap, &config)
-        .map_err(|e| anyhow::anyhow!("PDFium cannot render the figure: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("the PDF engine cannot draw the figure: {e}"))?;
     let (bw, bh) = (
         bitmap.width().max(0) as usize,
         bitmap.height().max(0) as usize,
@@ -567,7 +567,7 @@ pub fn render_region_png(
     let bytes = bitmap.as_raw_bytes();
     let stride = if bh > 0 { bytes.len() / bh } else { 0 };
     crate::images::png_from_bgra(&bytes, bw, bh, stride)
-        .ok_or_else(|| anyhow::anyhow!("cannot encode the rendered figure"))
+        .ok_or_else(|| anyhow::anyhow!("the figure image cannot be encoded as PNG"))
 }
 
 /// File name of a rendered figure: the image naming of ADR 0004 (`p003-02.png`); the

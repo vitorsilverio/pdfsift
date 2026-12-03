@@ -141,11 +141,7 @@ pub(crate) fn scan_notes(
             match image {
                 Ok(link) => ScanNote::Scanned { image: Some(link) },
                 Err(e) => {
-                    warnings.push(format!(
-                        "page {}: the scanned page could not be saved as an image ({e:#}); \
-                         view the PDF if needed",
-                        p.number
-                    ));
+                    warnings.push(scan_not_saved_warning(p.number, &format!("{e:#}")));
                     ScanNote::Scanned { image: None }
                 }
             }
@@ -165,8 +161,9 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         }
     }
     match &opts.output {
-        Some(path) => std::fs::write(path, out.text.as_bytes())
-            .with_context(|| format!("cannot write {}", path.display()))?,
+        Some(path) => {
+            std::fs::write(path, out.text.as_bytes()).with_context(|| output_not_writable(path))?
+        }
         None => write_stdout(out.text.as_bytes())?,
     }
     match out.no_text {
@@ -287,7 +284,7 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
 
 /// `--pages` must name pages that exist: a usage error with the page count, so the
 /// caller can fix the range in one step (decision 0007).
-fn check_selection(
+pub(crate) fn check_selection(
     file: &Path,
     count: usize,
     pages: Option<&[PdfPageIndex]>,
@@ -308,9 +305,10 @@ fn check_selection(
     if let Some(max) = max.filter(|&m| m >= count) {
         let pages = if count == 1 { "page" } else { "pages" };
         return Err(PdfError::Usage(format!(
-            "--pages asks for page {}, but {} has {count} {pages}; choose pages within 1-{count}",
-            max + 1,
+            "{}: --pages asks for page {}, but it has {count} {pages}; choose pages within \
+             1-{count}",
             file.display(),
+            max + 1,
         )));
     }
     Ok(())
@@ -334,8 +332,18 @@ fn no_text(
     let scanned = chosen
         .iter()
         .any(|p| matches!(scans.get(&p.number), Some(ScanNote::Scanned { .. })));
-    let one = chosen.len() == 1;
-    let what = match (selected.is_some(), one) {
+    Some(no_text_error(
+        file,
+        scanned,
+        chosen.len() == 1,
+        selected.is_some(),
+    ))
+}
+
+/// The exit-4 error: what the pages are (`scanned`: scanned images, else blank or images
+/// only), how many (`one`), and whether `--pages` chose them.
+pub(crate) fn no_text_error(file: &Path, scanned: bool, one: bool, selected: bool) -> PdfError {
+    let what = match (selected, one) {
         (true, true) => "the selected page is",
         (true, false) => "the selected pages are",
         (false, true) => "its only page is",
@@ -343,25 +351,25 @@ fn no_text(
     };
     // The output is written before this error, so the caller still gets the page
     // notes and images; the message says so to keep the output from being discarded.
-    Some(PdfError::NoText(if scanned {
+    PdfError::NoText(if scanned {
         let scans = if one {
             "a scanned image"
         } else {
             "scanned images"
         };
         format!(
-            "no extractable text in {}: {what} {scans} (the output written has only page \
+            "{}: no extractable text: {what} {scans} (the output written has only page \
              notes and images); run OCR, e.g. `ocrmypdf in.pdf out.pdf`, and convert its \
              output",
             file.display()
         )
     } else {
         format!(
-            "no extractable text in {}: {what} blank or images only (the output was \
-             written anyway); choose other pages with --pages, or run OCR if they show text",
+            "{}: no extractable text: {what} blank or images only (the output was written \
+             anyway); choose other pages with --pages, or run OCR if they show text",
             file.display()
         )
-    }))
+    })
 }
 
 /// What image export did, for `--image-stats` and the tests.
@@ -651,33 +659,45 @@ pub(crate) fn collect_images(
     }
     warnings.extend(failures.warnings());
     if budget == 0 {
-        warnings.push(format!(
-            "more than {} images: the rest were not written; use --pages to convert the \
-             document in parts",
-            images::MAX_IMAGES
-        ));
+        warnings.push(too_many_images_warning());
     }
     (out, labels, report)
+}
+
+pub(crate) fn too_many_images_warning() -> String {
+    format!(
+        "more than {} images: the rest were not written; use --pages to convert the \
+         document in parts",
+        images::MAX_IMAGES
+    )
+}
+
+/// The scanned page was found but its image file could not be written.
+pub(crate) fn scan_not_saved_warning(page: usize, why: &str) -> String {
+    format!(
+        "page {page}: the scanned page could not be saved as an image ({why}); view the PDF \
+         to see it"
+    )
 }
 
 /// Image failures, gathered so that a document with many broken images gets one
 /// warning per kind of failure instead of one per image.
 #[derive(Default)]
-struct ImageFailures {
+pub(crate) struct ImageFailures {
     /// Pages of the images that could not be decoded (one entry per image).
-    decode: Vec<usize>,
+    pub(crate) decode: Vec<usize>,
     /// Page and error of each image that could not be written.
-    write: Vec<(usize, String)>,
+    pub(crate) write: Vec<(usize, String)>,
     /// Page and error of each figure that could not be rendered.
-    figures: Vec<(usize, String)>,
+    pub(crate) figures: Vec<(usize, String)>,
 }
 
 impl ImageFailures {
-    fn warnings(&self) -> Vec<String> {
+    pub(crate) fn warnings(&self) -> Vec<String> {
         let mut out = Vec::new();
         if !self.decode.is_empty() {
             out.push(format!(
-                "{} on {} could not be decoded and {} left out; view the PDF if needed",
+                "{} on {} could not be decoded and {} left out; view the PDF to see {}",
                 count(self.decode.len(), "image"),
                 pages_of(&self.decode),
                 if self.decode.len() == 1 {
@@ -685,6 +705,7 @@ impl ImageFailures {
                 } else {
                     "were"
                 },
+                if self.decode.len() == 1 { "it" } else { "them" },
             ));
         }
         if let Some((_, e)) = self.write.first() {
@@ -700,7 +721,7 @@ impl ImageFailures {
             let pages: Vec<usize> = self.figures.iter().map(|(p, _)| *p).collect();
             out.push(format!(
                 "{} on {} could not be rendered ({e}); their labels are kept as text, \
-                 view the PDF if needed",
+                 view the PDF to see them",
                 count(pages.len(), "figure"),
                 pages_of(&pages),
             ));
@@ -726,6 +747,17 @@ fn pages_of(pages: &[usize]) -> String {
     format!("{word} {}", markdown::page_ranges(&list))
 }
 
+/// The `-o` file cannot be written.
+pub(crate) fn output_not_writable(path: &Path) -> String {
+    format!(
+        "{}: cannot write the output; check that the folder exists and is writable",
+        path.display()
+    )
+}
+
+/// Start of the error when stdout cannot be written (disk full, closed descriptor).
+pub(crate) const STDOUT_FAILED: &str = "cannot write to stdout";
+
 /// One line to stdout for the streaming debug commands (see the `outln!` macro). These
 /// write as they go (a `--chars` dump can be large), so instead of threading a `Result`
 /// through every printer, a closed pipe exits with status 0 (the reader is gone, which is
@@ -741,7 +773,7 @@ pub fn print_line(args: std::fmt::Arguments) {
         if e.kind() == io::ErrorKind::BrokenPipe {
             std::process::exit(0);
         }
-        eprintln!("error: cannot write to stdout: {e}");
+        eprintln!("error: {STDOUT_FAILED}: {e}");
         std::process::exit(1);
     }
 }
@@ -751,6 +783,6 @@ pub fn write_stdout(bytes: &[u8]) -> Result<()> {
     let mut so = io::stdout().lock();
     match so.write_all(bytes).and_then(|()| so.flush()) {
         Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(()),
-        r => r.context("cannot write to stdout"),
+        r => r.context(STDOUT_FAILED),
     }
 }

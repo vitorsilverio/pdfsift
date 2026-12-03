@@ -39,6 +39,31 @@ pub struct Assets {
     written: usize,
 }
 
+/// The error texts, in one place for the message catalogue (tests/messages).
+pub(crate) mod msg {
+    use std::path::Path;
+
+    pub fn bad_dir(dir: &Path) -> String {
+        format!(
+            "{}: cannot use it as the assets directory; pass --assets <dir> with another \
+             folder, or --no-images",
+            dir.display()
+        )
+    }
+
+    pub fn bad_name(name: &str) -> String {
+        format!("{name}: not a plain file name, so it was not written")
+    }
+
+    pub fn cannot_create(dir: &Path) -> String {
+        format!("{}: cannot create the folder", dir.display())
+    }
+
+    pub fn cannot_write(path: &Path) -> String {
+        format!("{}: cannot write the file", path.display())
+    }
+}
+
 impl Assets {
     /// Resolves the directory per ADR 0004. `pdf` is read once to hash its content (only
     /// for the stdout default). Nothing is created yet.
@@ -66,8 +91,7 @@ impl Assets {
                 ))
             }
         };
-        let abs = std::path::absolute(&dir)
-            .with_context(|| format!("cannot resolve the assets directory {}", dir.display()))?;
+        let abs = std::path::absolute(&dir).with_context(|| msg::bad_dir(&dir))?;
         let link_dir = match target {
             Target::Stdout => abs.clone(),
             Target::File(md) => {
@@ -119,15 +143,13 @@ impl Assets {
             return Ok(self.link(prev));
         }
         if !safe_name(name) {
-            bail!("refusing to write an asset named {name:?}");
+            bail!("{}", msg::bad_name(name));
         }
-        std::fs::create_dir_all(&self.dir)
-            .with_context(|| format!("cannot create {}", self.dir.display()))?;
+        std::fs::create_dir_all(&self.dir).with_context(|| msg::cannot_create(&self.dir))?;
         let path = self.dir.join(name);
         let same = std::fs::read(&path).is_ok_and(|old| old == bytes);
         if !same {
-            std::fs::write(&path, bytes)
-                .with_context(|| format!("cannot write {}", path.display()))?;
+            std::fs::write(&path, bytes).with_context(|| msg::cannot_write(&path))?;
         }
         self.by_hash
             .insert((fnv1a(bytes), bytes.len()), name.to_string());

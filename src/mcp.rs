@@ -43,22 +43,22 @@ have not seen, call pdf_info first; for long ones (more than ~20 pages) call pdf
 then pdf_to_markdown with \"pages\" to read only the sections you need. Paths are local \
 file paths, absolute or relative to the server's working directory.";
 
+/// Printed on stderr when the server is started by hand in a terminal.
+pub(crate) const TTY_NOTICE: &str = "pdfsift mcp: MCP server on stdio, waiting for JSON-RPC \
+messages. Configure it in an MCP client instead of running it by hand; Ctrl+C to quit.";
+
+/// Start of the error when the server cannot read its input.
+pub(crate) const STDIN_FAILED: &str = "cannot read stdin";
+
 pub fn run() -> Result<()> {
     if io::stdin().is_terminal() {
-        eprintln!(
-            "pdfsift mcp: MCP server on stdio, waiting for JSON-RPC messages. \
-             Configure it in an MCP client instead of running it by hand; Ctrl+C to quit."
-        );
+        eprintln!("{TTY_NOTICE}");
     }
     let mut input = io::stdin().lock();
     let mut line = Vec::new();
     loop {
         line.clear();
-        if input
-            .read_until(b'\n', &mut line)
-            .context("cannot read stdin")?
-            == 0
-        {
+        if input.read_until(b'\n', &mut line).context(STDIN_FAILED)? == 0 {
             return Ok(()); // the client closed the stream: shut down
         }
         // A stalled request ends the server (achado 035): PDFium cannot be interrupted
@@ -80,12 +80,12 @@ fn send(msg: &Value) -> Result<()> {
     match so.write_all(text.as_bytes()).and_then(|()| so.flush()) {
         // The client is gone: nothing left to serve.
         Err(e) if e.kind() == io::ErrorKind::BrokenPipe => std::process::exit(0),
-        r => r.context("cannot write to stdout"),
+        r => r.context(crate::convert::STDOUT_FAILED),
     }
 }
 
 /// One line of input to at most one line of output.
-fn handle_line(line: &[u8]) -> Option<Value> {
+pub(crate) fn handle_line(line: &[u8]) -> Option<Value> {
     let text = match std::str::from_utf8(line) {
         Ok(t) => t.trim(),
         Err(_) => return Some(error(Value::Null, PARSE_ERROR, "message is not UTF-8")),
@@ -270,9 +270,12 @@ fn tools() -> Value {
 
 type RpcResult = std::result::Result<Value, (i64, String)>;
 
-fn call_tool(params: Option<&Value>) -> RpcResult {
+pub(crate) fn call_tool(params: Option<&Value>) -> RpcResult {
     let Some(name) = params.and_then(|p| p.get("name")).and_then(Value::as_str) else {
-        return Err((INVALID_PARAMS, "missing tool \"name\"".into()));
+        return Err((
+            INVALID_PARAMS,
+            "missing tool \"name\"; use pdf_info, pdf_toc or pdf_to_markdown".into(),
+        ));
     };
     let empty = json!({});
     let args = params
@@ -286,7 +289,12 @@ fn call_tool(params: Option<&Value>) -> RpcResult {
         },
         "pdf_toc" => |a| Ok(vec![toc::text(&toc::toc(&pdf_path(a)?, password(a)?)?)]),
         "pdf_to_markdown" => to_markdown,
-        _ => return Err((INVALID_PARAMS, format!("unknown tool: {name}"))),
+        _ => {
+            return Err((
+                INVALID_PARAMS,
+                format!("unknown tool \"{name}\"; use pdf_info, pdf_toc or pdf_to_markdown"),
+            ));
+        }
     };
     // Bad arguments and failed conversions are tool errors (isError), not protocol
     // errors: the model reads them and can correct the call. A panic on a hostile PDF
@@ -294,14 +302,13 @@ fn call_tool(params: Option<&Value>) -> RpcResult {
     let texts = match catch_unwind(AssertUnwindSafe(|| run(args))) {
         Ok(Ok(texts)) => return Ok(tool_result(texts, false)),
         Ok(Err(e)) => vec![format!("error: {}", for_tools(&format!("{e:#}")))],
-        Err(_) => vec![
-            "error: pdfsift crashed on this file (a bug: please report it with the PDF \
-             at https://github.com/vitorsilverio/pdfsift/issues)"
-                .to_string(),
-        ],
+        Err(_) => vec![CRASHED.to_string()],
     };
     Ok(tool_result(texts, true))
 }
+
+pub(crate) const CRASHED: &str = "error: pdfsift crashed on this file (a bug); try other pages with \
+\"pages\", and report it with the PDF at https://github.com/vitorsilverio/pdfsift/issues";
 
 fn tool_result(texts: Vec<String>, is_error: bool) -> Value {
     let content: Vec<Value> = texts
@@ -313,12 +320,12 @@ fn tool_result(texts: Vec<String>, is_error: bool) -> Value {
 
 /// The `path` argument, checked so that a wrong path gets a message that says how
 /// paths are resolved.
-fn pdf_path(args: &Value) -> Result<PathBuf> {
+pub(crate) fn pdf_path(args: &Value) -> Result<PathBuf> {
     let Some(raw) = args.get("path").and_then(Value::as_str) else {
-        bail!("missing \"path\": pass the path of a PDF file");
+        bail!("missing \"path\"; pass the path of a PDF file");
     };
     if raw.trim().is_empty() {
-        bail!("\"path\" is empty: pass the path of a PDF file");
+        bail!("\"path\" is empty; pass the path of a PDF file");
     }
     let path = PathBuf::from(raw);
     if !path.exists() {
@@ -326,27 +333,27 @@ fn pdf_path(args: &Value) -> Result<PathBuf> {
             .map(|d| d.display().to_string())
             .unwrap_or_else(|_| "unknown".into());
         bail!(
-            "file not found: {raw} (relative paths are resolved against the server's \
-             working directory, {cwd}; pass an absolute path)"
+            "{raw}: no such file; relative paths are resolved against the server's working \
+             directory ({cwd}), so pass an absolute path"
         );
     }
     if path.is_dir() {
-        bail!("{raw} is a directory: pass the path of a PDF file");
+        bail!("{raw}: is a directory; pass the path of a PDF file");
     }
     Ok(path)
 }
 
-fn password(args: &Value) -> Result<Option<&str>> {
+pub(crate) fn password(args: &Value) -> Result<Option<&str>> {
     match args.get("password") {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) => Ok(Some(s.as_str())),
-        Some(_) => bail!("\"password\" must be a string"),
+        Some(_) => bail!("\"password\" must be a string; pass the password of the PDF"),
     }
 }
 
 /// The shared error messages name CLI flags (`rerun with --password <password>`); a
 /// model calling a tool needs the argument names instead.
-fn for_tools(msg: &str) -> String {
+pub(crate) fn for_tools(msg: &str) -> String {
     msg.replace(
         "rerun with --password <password>",
         "call again with the \"password\" argument",
@@ -365,7 +372,7 @@ fn for_tools(msg: &str) -> String {
 
 /// `pdfsift info` ends with `next: pdfsift …` command lines; over MCP the next step is
 /// a tool call, so they name the tool and its `pages` instead.
-fn next_steps_for_tools(text: &str) -> String {
+pub(crate) fn next_steps_for_tools(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for line in text.lines() {
         let Some(cmd) = line.strip_prefix("next: pdfsift ") else {
@@ -405,18 +412,19 @@ fn to_markdown(args: &Value) -> Result<Vec<String>> {
     let spec = match args.get("pages") {
         None | Some(Value::Null) => None,
         Some(Value::String(s)) => Some(s.as_str()),
-        Some(_) => bail!("\"pages\" must be a string like \"3\", \"2-4\" or \"1,5-7\""),
+        Some(_) => {
+            bail!("\"pages\" must be a string; use 1-based pages like \"3\", \"2-4\" or \"1,5-7\"")
+        }
     };
     let images = match args.get("images") {
         None | Some(Value::Null) => true,
         Some(Value::Bool(b)) => *b,
-        Some(_) => bail!("\"images\" must be true or false"),
+        Some(_) => bail!("\"images\" must be true or false; pass false to skip the image files"),
     };
     let path = pdf_path(args)?;
     let pages = dump::parse_pages(spec).map_err(|e| {
         anyhow::anyhow!(
-            "invalid \"pages\" {:?} ({e}): use 1-based pages like \"3\", \"2-4\" or \"1,5-7\"",
-            spec.unwrap_or_default()
+            "invalid \"pages\": {e}; use 1-based pages like \"3\", \"2-4\" or \"1,5-7\""
         )
     })?;
     let opts = convert::Options {
@@ -444,19 +452,25 @@ fn to_markdown(args: &Value) -> Result<Vec<String>> {
         .chain(out.warnings.iter().map(|w| for_tools(w)))
         .collect();
     if !notes.is_empty() {
-        let mut w = String::from("pdfsift warnings:");
-        for line in &notes {
-            w.push_str("\n- ");
-            w.push_str(line);
-        }
-        texts.push(w);
+        texts.push(warnings_block(&notes));
     }
     Ok(texts)
 }
 
+/// The second text block of a `pdf_to_markdown` result: the warnings and the exit-4
+/// note, one bullet each.
+pub(crate) fn warnings_block(notes: &[String]) -> String {
+    let mut w = String::from("pdfsift warnings:");
+    for line in notes {
+        w.push_str("\n- ");
+        w.push_str(line);
+    }
+    w
+}
+
 /// Cuts `md` to at most `max` characters, at a line end, and says what is missing and
 /// how to get it.
-fn cap(md: String, max: usize) -> String {
+pub(crate) fn cap(md: String, max: usize) -> String {
     let total = md.chars().count();
     if total <= max {
         return md;
@@ -602,8 +616,8 @@ mod tests {
     #[test]
     fn errors_name_tool_arguments() {
         assert_eq!(
-            for_tools("x.pdf is encrypted; rerun with --password <password>"),
-            "x.pdf is encrypted; call again with the \"password\" argument"
+            for_tools("x.pdf: encrypted; rerun with --password <password>"),
+            "x.pdf: encrypted; call again with the \"password\" argument"
         );
         assert_eq!(
             for_tools("--pages asks for page 9"),
@@ -611,9 +625,9 @@ mod tests {
         );
         assert_eq!(
             for_tools(
-                "the --password given is wrong, but x.pdf opens without one; omit --password"
+                "x.pdf: the --password given is wrong, but the file opens without one; omit --password"
             ),
-            "the \"password\" given is wrong, but x.pdf opens without one; omit \"password\""
+            "x.pdf: the \"password\" given is wrong, but the file opens without one; omit \"password\""
         );
     }
 

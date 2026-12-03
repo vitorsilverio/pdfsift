@@ -13,6 +13,8 @@ macro_rules! outln {
 mod assets;
 mod blocks;
 mod captions;
+#[cfg(test)]
+mod catalogue;
 mod convert;
 mod decorative;
 mod dump;
@@ -69,15 +71,15 @@ hyphens are removed. Comments the agent can use:
                                      absolute path on stdout, doc_assets/p004-01.png with -o
   <!-- pdfsift: page 5 has no text layer (scanned); ... -->   then the page as an image,
                                      ![page 5 (scanned)](/tmp/pdfsift/doc-1a2b3c4d/p005-page.png)
-Warnings and errors go to stderr, one line each, ending with what to do.
+Warnings and errors go to stderr as `warning: ...` / `error: ...`, ending with what to do.
 
 Exit codes:
   0  success (maybe with warnings)
-  1  error: file missing or unreadable, not a PDF, damaged
+  1  error: file missing or unreadable, not a PDF, damaged, PDFium library not found
   2  invalid arguments, e.g. --pages beyond the last page (the message gives the page count)
   3  encrypted: rerun with --password <password>
-  4  no text in the selected pages (scans): the Markdown and page images are still written;
-     look at the images or run OCR (e.g. ocrmypdf in.pdf out.pdf)";
+  4  no text in the selected pages (scans or blank): the Markdown and page images are still
+     written; look at the images or run OCR (e.g. ocrmypdf in.pdf out.pdf)";
 
 #[derive(Parser)]
 #[command(
@@ -230,27 +232,21 @@ fn main() -> ExitCode {
 fn pages(spec: Option<&str>) -> Result<Option<Vec<pdfium_render::prelude::PdfPageIndex>>> {
     dump::parse_pages(spec).map_err(|e| {
         PdfError::Usage(format!(
-            "invalid --pages {:?} ({e}); use 1-based pages like \"3\", \"2-4\" or \"1,5-7\"",
-            spec.unwrap_or_default()
+            "invalid --pages: {e}; use 1-based pages like \"3\", \"2-4\" or \"1,5-7\""
         ))
         .into()
     })
 }
 
-/// The input file named on the command line, for the watchdog's message.
-fn file_name(p: &std::path::Path) -> String {
-    p.file_name().map_or_else(
-        || p.display().to_string(),
-        |n| n.to_string_lossy().into_owned(),
-    )
-}
+/// Usage error (exit 2) when neither a file nor a subcommand is given.
+const NO_INPUT: &str = "no input file: run `pdfsift <file.pdf>` (see `pdfsift --help`)";
 
 fn run(cli: Cli) -> Result<()> {
     // Every command that reads a PDF runs under the stall watchdog (achado 035).
     match &cli.command {
         None => {
             if let Some(f) = &cli.file {
-                watchdog::arm(&file_name(f));
+                watchdog::arm(Some(&f.display().to_string()));
             }
         }
         Some(
@@ -258,19 +254,16 @@ fn run(cli: Cli) -> Result<()> {
             | Command::Toc { file, .. }
             | Command::Dump { file, .. }
             | Command::Blocks { file, .. },
-        ) => watchdog::arm(&file_name(file)),
+        ) => watchdog::arm(Some(&file.display().to_string())),
         Some(Command::Mcp) => {
-            watchdog::arm("the MCP request");
+            watchdog::arm(None);
             watchdog::idle();
         }
     }
     match cli.command {
         None => {
             let Some(file) = cli.file else {
-                return Err(PdfError::Usage(
-                    "no input file: run `pdfsift <file.pdf>` (see `pdfsift --help`)".into(),
-                )
-                .into());
+                return Err(PdfError::Usage(NO_INPUT.into()).into());
             };
             let opts = convert::Options {
                 pages: pages(cli.pages.as_deref())?,

@@ -104,7 +104,7 @@ fn mcp_session() {
 
     let (err, text) = s.call(4, "pdf_to_markdown", json!({ "path": "no/such/file.pdf" }));
     assert!(err, "{text}");
-    assert!(text.contains("file not found"), "{text}");
+    assert!(text.contains("no/such/file.pdf: no such file"), "{text}");
 
     let (err, text) = s.call(
         5,

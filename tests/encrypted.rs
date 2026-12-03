@@ -119,13 +119,13 @@ fn a_needed_password_is_asked_for() {
         assert!(r.stdout.is_empty(), "{}", f.name);
         assert_eq!(
             r.stderr.trim_end(),
-            format!("error: {p} is encrypted; rerun with --password <password>")
+            format!("error: {p}: encrypted; rerun with --password <password>")
         );
         let r = pdfsift(&[p, "--password", "errada"]).unwrap();
         assert_eq!(r.code, 3, "{}", f.name);
         assert_eq!(
             r.stderr.trim_end(),
-            format!("error: wrong password for {p}; rerun with the right --password")
+            format!("error: {p}: wrong password; rerun with the right --password")
         );
         for cmd in ["info", "toc", "dump", "blocks"] {
             let r = pdfsift(&[cmd, p]).unwrap();
@@ -152,7 +152,7 @@ fn a_wrong_password_on_a_file_that_needs_none_is_dropped() {
     assert_eq!(
         r.stderr.trim_end(),
         format!(
-            "warning: the --password given is wrong, but {p} opens without one; \
+            "warning: {p}: the --password given is wrong, but the file opens without one; \
              omit --password"
         )
     );
@@ -175,8 +175,8 @@ fn copy_restriction_warns_but_converts() {
         assert_eq!(
             r.stderr.trim_end(),
             format!(
-                "warning: {p}: its permissions forbid copying text; converted anyway, \
-                 so make sure you may use its content"
+                "warning: {p}: its owner forbids copying text; converted anyway, so check \
+                 that you may use the content"
             )
         );
         // -q silences it; the owner password lifts the restriction; JSON keeps it.

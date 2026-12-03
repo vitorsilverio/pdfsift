@@ -25,7 +25,7 @@ use pdfium_render::prelude::*;
 /// The PDFium build the releases ship and the code is tested against.
 pub const PDFIUM_BUILD: &str = "chromium/8179";
 
-fn platform_dir() -> &'static str {
+pub(crate) fn platform_dir() -> &'static str {
     match (std::env::consts::OS, std::env::consts::ARCH) {
         ("windows", "x86_64") => "win-x64",
         ("windows", "aarch64") => "win-arm64",
@@ -95,26 +95,29 @@ fn bind() -> Result<Pdfium> {
     let libs = candidates();
     for lib in &libs {
         if lib.is_file() {
-            let bindings = Pdfium::bind_to_library(lib).with_context(|| {
-                format!(
-                    "failed to load PDFium from {} (pdfsift needs the PDFium {PDFIUM_BUILD} \
-                     build for this platform from github.com/bblanchon/pdfium-binaries)",
-                    lib.display()
-                )
-            })?;
+            let bindings = Pdfium::bind_to_library(lib).with_context(|| load_failed(lib))?;
             return Ok(Pdfium::new(bindings));
         }
     }
     let system = if cfg!(windows) {
         Err("not searched on Windows".to_string())
     } else {
-        Pdfium::bind_to_system_library().map_err(|e| format!("{e:?}"))
+        Pdfium::bind_to_system_library().map_err(|_| "not found".to_string())
     };
     let bindings = system.map_err(|e| not_found(&libs, &e))?;
     Ok(Pdfium::new(bindings))
 }
 
-fn not_found(searched: &[PathBuf], system: &str) -> anyhow::Error {
+/// The error when a PDFium library file exists but does not load (wrong build or platform).
+pub(crate) fn load_failed(lib: &Path) -> String {
+    format!(
+        "{}: cannot load this PDFium library; pdfsift needs the PDFium {PDFIUM_BUILD} build \
+         for this platform from github.com/bblanchon/pdfium-binaries",
+        lib.display()
+    )
+}
+
+pub(crate) fn not_found(searched: &[PathBuf], system: &str) -> anyhow::Error {
     let mut msg = format!(
         "PDFium library not found. pdfsift loads {name} at runtime; the release archives \
          and the npm/PyPI packages ship it next to the executable, but `cargo install` \
@@ -144,7 +147,9 @@ pub enum PdfError {
     Usage(String),
     /// The file does not exist (exit 1).
     NotFound(PathBuf),
-    /// The file exists but cannot be read: a directory, no permission (exit 1).
+    /// The path is a directory (exit 1).
+    Directory(PathBuf),
+    /// The file exists but cannot be read: no permission, I/O error (exit 1).
     Unreadable(PathBuf, String),
     /// Not a PDF at all; `start` shows its first bytes (exit 1).
     NotPdf { path: PathBuf, start: String },
@@ -165,6 +170,7 @@ impl PdfError {
             PdfError::Encrypted { .. } | PdfError::UnsupportedSecurity(_) => 3,
             PdfError::NoText(_) => 4,
             PdfError::NotFound(_)
+            | PdfError::Directory(_)
             | PdfError::Unreadable(..)
             | PdfError::NotPdf { .. }
             | PdfError::Damaged(..) => 1,
@@ -177,18 +183,29 @@ impl std::fmt::Display for PdfError {
         match self {
             PdfError::Usage(m) | PdfError::NoText(m) => f.write_str(m),
             PdfError::NotFound(p) => write!(f, "{}: no such file; check the path", p.display()),
-            PdfError::Unreadable(p, why) => write!(f, "cannot read {}: {why}", p.display()),
+            PdfError::Directory(p) => {
+                write!(f, "{}: is a directory; pass a PDF file", p.display())
+            }
+            PdfError::Unreadable(p, why) => write!(
+                f,
+                "{}: cannot read it ({why}); check that you may read the file",
+                p.display()
+            ),
             PdfError::NotPdf { path, start } if start.is_empty() => {
-                write!(f, "{} is empty, not a PDF; pass a PDF file", path.display())
+                write!(
+                    f,
+                    "{}: empty file, not a PDF; pass a PDF file",
+                    path.display()
+                )
             }
             PdfError::NotPdf { path, start } => write!(
                 f,
-                "{} is not a PDF (it starts with {start:?}); pass a PDF file",
+                "{}: not a PDF (it starts with \"{start}\"); pass a PDF file",
                 path.display()
             ),
             PdfError::Damaged(p, why) => write!(
                 f,
-                "{} is a damaged PDF that cannot be repaired ({why}); try another copy, or \
+                "{}: damaged PDF that cannot be repaired ({why}); try another copy, or \
                  rewrite it with `qpdf in.pdf out.pdf` and convert the result",
                 p.display()
             ),
@@ -197,18 +214,18 @@ impl std::fmt::Display for PdfError {
                 password_given: false,
             } => write!(
                 f,
-                "{} is encrypted; rerun with --password <password>",
+                "{}: encrypted; rerun with --password <password>",
                 path.display()
             ),
             PdfError::Encrypted { path, .. } => write!(
                 f,
-                "wrong password for {}; rerun with the right --password",
+                "{}: wrong password; rerun with the right --password",
                 path.display()
             ),
             PdfError::UnsupportedSecurity(p) => write!(
                 f,
-                "{} uses an unsupported encryption (security handler); decrypt it first, \
-                 e.g. `qpdf --decrypt in.pdf out.pdf`, and convert the result",
+                "{}: uses an unsupported encryption; decrypt it first, e.g. \
+                 `qpdf --decrypt in.pdf out.pdf`, and convert the result",
                 p.display()
             ),
         }
@@ -259,10 +276,19 @@ impl Security {
 pub fn permission_warning(path: &Path, security: &Security) -> Option<String> {
     security.copy_restricted().then(|| {
         format!(
-            "{}: its permissions forbid copying text; converted anyway, so make sure you may use its content",
+            "{}: its owner forbids copying text; converted anyway, so check that you may use \
+             the content",
             path.display()
         )
     })
+}
+
+/// The `--password` given was wrong but the file needs none.
+pub(crate) fn wrong_password_warning(path: &Path) -> String {
+    format!(
+        "{}: the --password given is wrong, but the file opens without one; omit --password",
+        path.display()
+    )
 }
 
 /// A document opened by [`open`], with the raw handle the extraction needs.
@@ -299,13 +325,7 @@ pub fn open<'a>(
                 ..
             },
         ) => match load_file(pdfium, path, None) {
-            Ok(doc) => {
-                let warning = format!(
-                    "the --password given is wrong, but {} opens without one; omit --password",
-                    path.display()
-                );
-                (doc, None, vec![warning])
-            }
+            Ok(doc) => (doc, None, vec![wrong_password_warning(path)]),
             Err(_) => return Err(e),
         },
         Err(e) => return Err(e),
@@ -345,10 +365,7 @@ fn load_file<'a>(
         }
         Err(e) => return Err(PdfError::Unreadable(path.to_path_buf(), e.to_string())),
         Ok(m) if m.is_dir() => {
-            return Err(PdfError::Unreadable(
-                path.to_path_buf(),
-                "it is a directory; pass a PDF file".into(),
-            ));
+            return Err(PdfError::Directory(path.to_path_buf()));
         }
         Ok(_) => {}
     }
@@ -384,12 +401,12 @@ fn load_file<'a>(
             } else {
                 let why = match other {
                     PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::FormatError) => {
-                        "format error".to_string()
+                        "its structure is corrupted".to_string()
                     }
                     PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::PageError) => {
-                        "page error".to_string()
+                        "a page cannot be read".to_string()
                     }
-                    e => format!("{e:?}"),
+                    _ => "unknown error".to_string(),
                 };
                 PdfError::Damaged(path, why)
             }
@@ -454,7 +471,7 @@ mod tests {
         assert_eq!(permission_warning(p, &sec(None, 0)), None);
         let w = permission_warning(p, &sec(Some(2), 0xFFFF_FFC0)).expect("warning");
         assert!(
-            w.starts_with("x.pdf: its permissions forbid copying text;"),
+            w.starts_with("x.pdf: its owner forbids copying text;"),
             "{w}"
         );
         assert!(!w.contains('\n'));
