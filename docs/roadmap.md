@@ -193,6 +193,7 @@ Microtarefas, 1ª leva (agentes em paralelo; modelo escolhido pela complexidade,
 - [ ] Experimento com agentes reais (adocao.md, passos 2–3)
 
 ### Depois da 1.0 (melhorias compatíveis, sem mudar o formato)
+- [ ] Desempenho (achado 045: ~29 ms/página, 3× o `pdftotext`): medir com profiler (`samply`) antes de mexer. Medido em 2026-12-02: as heurísticas de layout custam menos de 3 ms/página; o gasto está na extração de caracteres (12–31 ms/página: muitas chamadas FFI por caractere, documento e camada de texto carregados duas vezes, passada extra de direções) e, em PDFs com figuras, na análise de imagens mesmo com `--no-images`. Ler o PDF em si não é o gargalo (`pdftotext`: 36 ms no PDF da USGS)
 - [ ] Tabelas: itens adiados da 0.5.0 (seção 0.5.0 acima)
 - [ ] Texto Type3 dentro de forms com coordenadas erradas (questão 15)
 - [ ] Mobília: cabeçalho de duas linhas, título corrente sem número, `twoside`, numeração romana → arábica
