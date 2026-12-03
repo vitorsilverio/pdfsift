@@ -68,3 +68,41 @@ fn subcommand_help_is_compact() {
         assert!(text.lines().count() <= 20, "{cmd} --help too long:\n{text}");
     }
 }
+
+/// Every `--help` text, pinned in `tests/messages/help.txt` so that a change to the help
+/// shows up in review (0.7.0-c, finding 042). After an intended change:
+/// `PDFSIFT_UPDATE_SNAPSHOTS=1 cargo test --test help`, then `git diff tests/messages`.
+#[test]
+fn help_texts_match_the_snapshot() {
+    let mut all = String::new();
+    for cmd in [
+        &[][..],
+        &["info"],
+        &["toc"],
+        &["mcp"],
+        &["dump"],
+        &["blocks"],
+    ] {
+        let mut args = cmd.to_vec();
+        args.push("--help");
+        all.push_str(&format!("$ pdfsift {}\n", args.join(" ")));
+        all.push_str(&help(&args).replace("\r\n", "\n"));
+        all.push('\n');
+    }
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/messages/help.txt");
+    let bless =
+        std::env::var_os("PDFSIFT_UPDATE_SNAPSHOTS").is_some_and(|v| v != "0" && !v.is_empty());
+    if bless {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, all).unwrap();
+        return;
+    }
+    let old = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
+    assert!(
+        old == all,
+        "--help changed; if intended run PDFSIFT_UPDATE_SNAPSHOTS=1 cargo test --test help and \
+         review `git diff tests/messages`.\nNow:\n{all}"
+    );
+}

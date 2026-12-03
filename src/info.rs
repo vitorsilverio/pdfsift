@@ -266,7 +266,7 @@ impl Info {
             encrypted.push_str("; needs a password");
         }
         if self.copy_restricted {
-            encrypted.push_str("; its permissions forbid copying text (pdfsift converts anyway)");
+            encrypted.push_str("; its owner forbids copying text (pdfsift converts it anyway)");
         }
         line("encrypted", &encrypted);
         line("tagged", yes_no(self.tagged));
@@ -479,7 +479,7 @@ fn shell_quote(s: &str) -> String {
     }
 }
 
-fn suggestions(info: &Info) -> Vec<String> {
+pub(crate) fn suggestions(info: &Info) -> Vec<String> {
     let mut file = shell_quote(&info.file);
     // A placeholder, never the password itself: the report may be logged or shared.
     if info.password_required {

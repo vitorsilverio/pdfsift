@@ -1,0 +1,551 @@
+# pdfsift message catalogue (src/catalogue.rs). Every user-facing message with where
+# it is emitted, its exit code and when it fires. Regenerate after an intended change:
+# PDFSIFT_UPDATE_SNAPSHOTS=1 cargo test --bin pdfsift catalogue
+
+## no-input
+where: stderr
+exit: 2
+when: no file and no subcommand
+---
+error: no input file: run `pdfsift <file.pdf>` (see `pdfsift --help`)
+
+## not-found
+where: stderr
+exit: 1
+when: the file does not exist (any command)
+---
+error: doc.pdf: no such file; check the path
+
+## directory
+where: stderr
+exit: 1
+when: the path is a directory
+---
+error: docs: is a directory; pass a PDF file
+
+## unreadable
+where: stderr
+exit: 1
+when: the file exists but cannot be read (permissions, I/O)
+---
+error: doc.pdf: cannot read it (Permission denied (os error 13)); check that you may read the file
+
+## not-pdf-empty
+where: stderr
+exit: 1
+when: a zero-byte file
+---
+error: doc.pdf: empty file, not a PDF; pass a PDF file
+
+## not-pdf
+where: stderr
+exit: 1
+when: no %PDF- header in the first 1024 bytes (HTML page, text, ZIP)
+---
+error: doc.pdf: not a PDF (it starts with "<html><head>"); pass a PDF file
+
+## damaged
+where: stderr
+exit: 1
+when: PDFium cannot open it even after its repair pass
+---
+error: doc.pdf: damaged PDF that cannot be repaired (its structure is corrupted); try another copy, or rewrite it with `qpdf in.pdf out.pdf` and convert the result
+
+## damaged-no-pages
+where: stderr
+exit: 1
+when: it opens but has no pages
+---
+error: doc.pdf: damaged PDF that cannot be repaired (it has no pages); try another copy, or rewrite it with `qpdf in.pdf out.pdf` and convert the result
+
+## encrypted
+where: stderr
+exit: 3
+when: a user password is needed and none was given
+---
+error: doc.pdf: encrypted; rerun with --password <password>
+
+## wrong-password
+where: stderr
+exit: 3
+when: the --password given opens neither as user nor as owner password
+---
+error: doc.pdf: wrong password; rerun with the right --password
+
+## unsupported-security
+where: stderr
+exit: 3
+when: a security handler PDFium does not implement
+---
+error: doc.pdf: uses an unsupported encryption; decrypt it first, e.g. `qpdf --decrypt in.pdf out.pdf`, and convert the result
+
+## pages-not-a-number
+where: stderr
+exit: 2
+when: --pages is not a number
+---
+error: invalid --pages: "abc" is not a page number or a range like 2-4; use 1-based pages like "3", "2-4" or "1,5-7"
+
+## pages-zero
+where: stderr
+exit: 2
+when: --pages starts below 1
+---
+error: invalid --pages: "0": pages start at 1; use 1-based pages like "3", "2-4" or "1,5-7"
+
+## pages-backwards
+where: stderr
+exit: 2
+when: --pages range runs backwards
+---
+error: invalid --pages: "3-1": the range runs backwards (write 1-3); use 1-based pages like "3", "2-4" or "1,5-7"
+
+## pages-empty-part
+where: stderr
+exit: 2
+when: --pages has an empty part
+---
+error: invalid --pages: "" is not a page number or a range like 2-4; use 1-based pages like "3", "2-4" or "1,5-7"
+
+## pages-beyond
+where: stderr
+exit: 2
+when: --pages names a page past the last one
+---
+error: doc.pdf: --pages asks for page 99, but it has 3 pages; choose pages within 1-3
+
+## pages-beyond-one
+where: stderr
+exit: 2
+when: the same, a one-page document
+---
+error: doc.pdf: --pages asks for page 99, but it has 1 page; choose pages within 1-1
+
+## no-text-scanned-all
+where: stderr
+exit: 4
+when: exit 4, no --pages, every page scanned
+---
+error: doc.pdf: no extractable text: all its pages are scanned images (the output written has only page notes and images); run OCR, e.g. `ocrmypdf in.pdf out.pdf`, and convert its output
+
+## no-text-scanned-one
+where: stderr
+exit: 4
+when: exit 4, one selected page, scanned
+---
+error: doc.pdf: no extractable text: the selected page is a scanned image (the output written has only page notes and images); run OCR, e.g. `ocrmypdf in.pdf out.pdf`, and convert its output
+
+## no-text-blank-all
+where: stderr
+exit: 4
+when: exit 4, every page blank or images only
+---
+error: doc.pdf: no extractable text: all its pages are blank or images only (the output was written anyway); choose other pages with --pages, or run OCR if they show text
+
+## no-text-blank-selected
+where: stderr
+exit: 4
+when: exit 4, several selected pages blank or images only
+---
+error: doc.pdf: no extractable text: the selected pages are blank or images only (the output was written anyway); choose other pages with --pages, or run OCR if they show text
+
+## output-not-writable
+where: stderr
+exit: 1
+when: -o names a file that cannot be written
+---
+error: out/doc.md: cannot write the output; check that the folder exists and is writable
+
+## assets-bad-dir
+where: stderr
+exit: 1
+when: the assets directory cannot be resolved to an absolute path
+---
+error: doc_assets: cannot use it as the assets directory; pass --assets <dir> with another folder, or --no-images
+
+## stdout-failed
+where: stderr
+exit: 1
+when: stdout cannot be written (not a closed pipe)
+---
+error: cannot write to stdout: <os error>
+
+## pdfium-not-found
+where: stderr
+exit: 1
+when: no PDFium library next to the executable, in PDFSIFT_PDFIUM or in the system path
+---
+error: PDFium library not found. pdfsift loads <library> at runtime; the release archives and the npm/PyPI packages ship it next to the executable, but `cargo install` does not.
+To fix it, download pdfium-<platform>.tgz from https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8179 and either copy <library> (in its bin/ or lib/ folder) next to the pdfsift executable, or set PDFSIFT_PDFIUM to its path.
+Searched:
+  <exe dir>/<library>
+  system library path: not found
+
+## pdfium-load-failed
+where: stderr
+exit: 1
+when: a PDFium library file was found but does not load
+---
+error: <library>: cannot load this PDFium library; pdfsift needs the PDFium chromium/8179 build for this platform from github.com/bblanchon/pdfium-binaries
+
+## watchdog-file
+where: stderr
+exit: 1
+when: no progress for 60 s (PDFSIFT_STALL_SECS) in a command that reads a PDF; the page is the one being processed
+---
+error: doc.pdf: no progress for 60 s on page 7; the PDF is damaged or built to hang readers (e.g. a form that draws itself repeatedly). Print it to a new PDF from a viewer and convert that, or convert the other pages with --pages
+
+## watchdog-file-no-page
+where: stderr
+exit: 1
+when: the same, before the first page is known
+---
+error: doc.pdf: no progress for 60 s; the PDF is damaged or built to hang readers (e.g. a form that draws itself repeatedly). Print it to a new PDF from a viewer and convert that, or convert the other pages with --pages
+
+## watchdog-mcp
+where: stderr (server log)
+exit: 1
+when: the same, in `pdfsift mcp`: the server ends with the request
+---
+error: no progress for 60 s on an MCP request (page 7); the PDF is damaged or built to hang readers, and the pdfsift server has stopped. Restart it, then ask for other pages of that PDF with "pages", or use another copy of the PDF
+
+## warn-copy-restricted
+where: stderr / JSON warnings
+exit: -
+when: the permissions forbid copying text (bit 5 of /P) and no owner password was given
+---
+warning: doc.pdf: its owner forbids copying text; converted anyway, so check that you may use the content
+
+## warn-password-not-needed
+where: stderr / JSON warnings
+exit: -
+when: --password was given but the file opens without it
+---
+warning: doc.pdf: the --password given is wrong, but the file opens without one; omit --password
+
+## warn-scanned-one
+where: stderr / JSON warnings
+exit: -
+when: one page without text layer, image saved
+---
+warning: page 3 has no text layer (scanned?): saved to /tmp/pdfsift/doc-1a2b3c4d/p003-page.png; run OCR if its text is needed
+
+## warn-scanned-one-unsaved
+where: stderr / JSON warnings
+exit: -
+when: one page without text layer, no image (--no-images)
+---
+warning: page 3 has no text layer (scanned?); run OCR if its text is needed
+
+## warn-scanned-many
+where: stderr / JSON warnings
+exit: -
+when: several pages without text layer: one warning with the first and last image
+---
+warning: pages 1-3 have no text layer (scanned?): saved to /tmp/pdfsift/doc-1a2b3c4d/p001-page.png … /tmp/pdfsift/doc-1a2b3c4d/p003-page.png; run OCR if their text is needed
+
+## warn-scanned-many-unsaved
+where: stderr / JSON warnings
+exit: -
+when: several pages without text layer, no images
+---
+warning: pages 1-2 have no text layer (scanned?); run OCR if their text is needed
+
+## warn-ocr-one
+where: stderr / JSON warnings
+exit: -
+when: one scanned page whose text is an OCR layer
+---
+warning: page 5 is a scan: its text comes from an OCR layer and may contain recognition errors; check names and numbers against the PDF
+
+## warn-ocr-many
+where: stderr / JSON warnings
+exit: -
+when: several scanned pages with an OCR layer
+---
+warning: pages 5-6,9 are scans: their text comes from an OCR layer and may contain recognition errors; check names and numbers against the PDF
+
+## warn-scan-not-saved
+where: stderr / JSON warnings
+exit: -
+when: the image of a scanned page could not be written
+---
+warning: page 4: the scanned page could not be saved as an image (doc_assets/p004-page.png: cannot write the file); view the PDF to see it
+
+## warn-images-undecoded-one
+where: stderr / JSON warnings
+exit: -
+when: one image could not be decoded
+---
+warning: 1 image on page 2 could not be decoded and was left out; view the PDF to see it
+
+## warn-images-undecoded-many
+where: stderr / JSON warnings
+exit: -
+when: several images could not be decoded
+---
+warning: 3 images on pages 2,7 could not be decoded and were left out; view the PDF to see them
+
+## warn-images-unwritten
+where: stderr / JSON warnings
+exit: -
+when: image files could not be written (assets directory not writable)
+---
+warning: 2 images on pages 3-4 could not be written (<reason>); check that the assets directory is writable, or pass --assets <dir> or --no-images
+
+## warn-figures-unrendered
+where: stderr / JSON warnings
+exit: -
+when: figures could not be rendered to an image
+---
+warning: 1 figure on page 5 could not be rendered (<reason>); their labels are kept as text, view the PDF to see them
+
+## warn-too-many-images
+where: stderr / JSON warnings
+exit: -
+when: more images than the cap: the rest are not written
+---
+warning: more than 2000 images: the rest were not written; use --pages to convert the document in parts
+
+## note-scanned
+where: Markdown comment / JSON page note
+exit: -
+when: a page without text layer that is a scan; an image link follows when saved
+---
+<!-- pdfsift: page 5 has no text layer (scanned); run OCR if its text is needed -->
+
+## note-ocr
+where: Markdown comment / JSON page note
+exit: -
+when: a scan whose text comes from an OCR layer (the text follows)
+---
+<!-- pdfsift: page 5 is a scan; its text comes from an OCR layer -->
+
+## note-no-text-layer
+where: Markdown comment / JSON page note
+exit: -
+when: a page with no text and no scan classification
+---
+<!-- pdfsift: page 5 has no text layer -->
+
+## note-blank
+where: Markdown comment / JSON page note
+exit: -
+when: a page with no text that is not a scan
+---
+<!-- pdfsift: page 5 has no text -->
+
+## info-encrypted-line
+where: stdout of `info`
+exit: 0
+when: the file is encrypted, needs a password and forbids copying
+---
+encrypted: yes; needs a password; its owner forbids copying text (pdfsift converts it anyway)
+
+## info-next-large
+where: stdout of `info` (`next` in JSON)
+exit: 0
+when: an outline exists and the Markdown is large: toc, then the first pages
+---
+pdfsift toc doc.pdf --password <password>
+pdfsift doc.pdf --password <password> --pages 1
+
+## info-next-small
+where: stdout of `info` (`next` in JSON)
+exit: 0
+when: no outline and a small document: convert it whole
+---
+pdfsift doc.pdf
+
+## mcp-no-path
+where: MCP tool result (isError)
+exit: -
+when: the call has no path
+---
+isError: error: missing "path"; pass the path of a PDF file
+
+## mcp-empty-path
+where: MCP tool result (isError)
+exit: -
+when: the path is empty
+---
+isError: error: "path" is empty; pass the path of a PDF file
+
+## mcp-not-found
+where: MCP tool result (isError)
+exit: -
+when: the file does not exist
+---
+isError: error: no/such/file.pdf: no such file; relative paths are resolved against the server's working directory (<cwd>), so pass an absolute path
+
+## mcp-directory
+where: MCP tool result (isError)
+exit: -
+when: the path is a directory
+---
+isError: error: <cwd>/src: is a directory; pass the path of a PDF file
+
+## mcp-password-type
+where: MCP tool result (isError)
+exit: -
+when: password is not a string
+---
+isError: error: "password" must be a string; pass the password of the PDF
+
+## mcp-pages-type
+where: MCP tool result (isError)
+exit: -
+when: pages is not a string
+---
+isError: error: "pages" must be a string; use 1-based pages like "3", "2-4" or "1,5-7"
+
+## mcp-images-type
+where: MCP tool result (isError)
+exit: -
+when: images is not a boolean
+---
+isError: error: "images" must be true or false; pass false to skip the image files
+
+## mcp-pages-invalid
+where: MCP tool result (isError)
+exit: -
+when: pages does not parse
+---
+isError: error: invalid "pages": "3-1": the range runs backwards (write 1-3); use 1-based pages like "3", "2-4" or "1,5-7"
+
+## mcp-crash
+where: MCP tool result (isError)
+exit: -
+when: a panic while handling a tool call
+---
+isError: error: pdfsift crashed on this file (a bug); try other pages with "pages", and report it with the PDF at https://github.com/vitorsilverio/pdfsift/issues
+
+## mcp-encrypted
+where: MCP tool result (isError)
+exit: -
+when: CLI errors are rewritten for tools: flags become argument names
+---
+isError: error: doc.pdf: encrypted; call again with the "password" argument
+
+## mcp-wrong-password
+where: MCP tool result (isError)
+exit: -
+when: the same, wrong password
+---
+isError: error: doc.pdf: wrong password; call again with the right "password"
+
+## mcp-pages-beyond
+where: MCP tool result (isError)
+exit: -
+when: the same, page out of range
+---
+isError: error: doc.pdf: "pages" asks for page 99, but it has 3 pages; choose pages within 1-3
+
+## mcp-warnings
+where: second text block of pdf_to_markdown
+exit: -
+when: warnings, or the no-text note, of a conversion (same wording as the CLI)
+---
+pdfsift warnings:
+- doc.pdf: the "password" given is wrong, but the file opens without one; omit "password"
+- doc.pdf: no extractable text: the selected pages are scanned images (the output written has only page notes and images); run OCR, e.g. `ocrmypdf in.pdf out.pdf`, and convert its output
+
+## mcp-next-steps
+where: text of pdf_info
+exit: -
+when: info's `next:` command lines, as tool calls
+---
+next: pdf_toc with the same "password"
+next: pdf_to_markdown with "pages": "1-4" and the same "password"
+next: pdf_to_markdown
+
+## mcp-truncated
+where: end of the pdf_to_markdown text
+exit: -
+when: the Markdown exceeds MAX_CHARS; the cut falls inside page 1
+---
+<!-- pdfsift: output truncated: showing 117 of 234 characters; page 1 is cut short and the pages after it are missing. Call pdf_to_markdown again with "pages" (e.g. "1-10"), or call pdf_toc to find the sections you need. -->
+
+## mcp-truncated-no-page
+where: end of the pdf_to_markdown text
+exit: -
+when: the same, before any page marker
+---
+<!-- pdfsift: output truncated: showing 40 of 200 characters; call pdf_toc to find the sections you need, then pdf_to_markdown with "pages". -->
+
+## mcp-tty-notice
+where: stderr
+exit: -
+when: `pdfsift mcp` started in a terminal
+---
+pdfsift mcp: MCP server on stdio, waiting for JSON-RPC messages. Configure it in an MCP client instead of running it by hand; Ctrl+C to quit.
+
+## mcp-stdin-failed
+where: stderr
+exit: 1
+when: the server cannot read its input
+---
+error: cannot read stdin: <os error>
+
+## rpc-parse-error
+where: MCP JSON-RPC error (code message)
+exit: -
+when: the line is not JSON
+---
+-32700 parse error: key must be a string at line 1 column 2
+
+## rpc-empty-batch
+where: MCP JSON-RPC error (code message)
+exit: -
+when: an empty batch
+---
+-32600 empty batch
+
+## rpc-not-object
+where: MCP JSON-RPC error (code message)
+exit: -
+when: the message is not an object
+---
+-32600 expected a JSON object
+
+## rpc-no-method
+where: MCP JSON-RPC error (code message)
+exit: -
+when: a request without method
+---
+-32600 missing "method"
+
+## rpc-bad-id
+where: MCP JSON-RPC error (code message)
+exit: -
+when: id is not a string or number
+---
+-32600 "id" must be a string or a number
+
+## rpc-bad-version
+where: MCP JSON-RPC error (code message)
+exit: -
+when: jsonrpc is not 2.0
+---
+-32600 "jsonrpc" must be "2.0"
+
+## rpc-unknown-method
+where: MCP JSON-RPC error (code message)
+exit: -
+when: a method the server does not implement
+---
+-32601 method not found: resources/list
+
+## rpc-unknown-tool
+where: MCP JSON-RPC error (code message)
+exit: -
+when: tools/call names an unknown tool
+---
+-32602 unknown tool "pdf_x"; use pdf_info, pdf_toc or pdf_to_markdown
+
+## rpc-no-tool-name
+where: MCP JSON-RPC error (code message)
+exit: -
+when: tools/call without a name
+---
+-32602 missing tool "name"; use pdf_info, pdf_toc or pdf_to_markdown

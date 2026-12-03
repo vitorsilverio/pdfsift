@@ -918,7 +918,8 @@ fn form_bomb_ends_with_an_actionable_error() {
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert_eq!(out.status.code(), Some(1), "{args:?}: {stderr}");
         assert!(
-            stderr.starts_with("error: gave up on bomb.pdf: no progress for 2 s on page 1;"),
+            stderr.starts_with("error: ")
+                && stderr.contains("bomb.pdf: no progress for 2 s on page 1;"),
             "{args:?}: {stderr}"
         );
         assert!(start.elapsed() < Duration::from_secs(30), "{args:?}");

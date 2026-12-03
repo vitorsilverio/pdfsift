@@ -40,16 +40,45 @@ fn limit() -> Option<Duration> {
     }
 }
 
-/// Starts the watchdog thread (once per process; later calls do nothing). `what` names
-/// the work in the error message (`x.pdf`, `the MCP request`).
-pub fn arm(what: &str) {
+/// The error printed when the work stalls (exit 1). `file` is the input as given on the
+/// command line, like every other message names it; `None` is the MCP server, which ends
+/// with the stalled request, so its message tells the client to restart it. Both say
+/// what to do next; the stall is not the caller's mistake, so no flag is blamed.
+pub fn stall_message(file: Option<&str>, secs: u64, page: usize) -> String {
+    let on_page = if page == 0 {
+        String::new()
+    } else {
+        format!(" on page {page}")
+    };
+    let at_page = if page == 0 {
+        String::new()
+    } else {
+        format!(" (page {page})")
+    };
+    match file {
+        Some(f) => format!(
+            "{f}: no progress for {secs} s{on_page}; the PDF is damaged or built to hang \
+             readers (e.g. a form that draws itself repeatedly). Print it to a new PDF from \
+             a viewer and convert that, or convert the other pages with --pages"
+        ),
+        None => format!(
+            "no progress for {secs} s on an MCP request{at_page}; the PDF is damaged or built \
+             to hang readers, and the pdfsift server has stopped. Restart it, then ask for \
+             other pages of that PDF with \"pages\", or use another copy of the PDF"
+        ),
+    }
+}
+
+/// Starts the watchdog thread (once per process; later calls do nothing). `file` is the
+/// input path as given (`None`: the MCP server, which has no single file).
+pub fn arm(file: Option<&str>) {
     static ARMED: OnceLock<()> = OnceLock::new();
     let Some(limit) = limit() else { return };
     if ARMED.set(()).is_err() {
         return;
     }
     tick(None);
-    let what = what.to_string();
+    let file = file.map(str::to_string);
     let limit_ms = u64::try_from(limit.as_millis()).unwrap_or(u64::MAX);
     let check = (limit / 10).clamp(Duration::from_millis(50), Duration::from_secs(1));
     // If the thread cannot be spawned, the work just runs without a watchdog.
@@ -62,15 +91,10 @@ pub fn arm(what: &str) {
                 if last == IDLE || now_ms().saturating_sub(last) < limit_ms {
                     continue;
                 }
-                let page = match PAGE.load(Ordering::SeqCst) {
-                    0 => String::new(),
-                    p => format!(" on page {p}"),
-                };
+                let page = PAGE.load(Ordering::SeqCst);
                 eprintln!(
-                    "error: gave up on {what}: no progress for {} s{page}; the PDF is damaged \
-                     or built to stall PDF readers (e.g. a form that draws itself repeatedly); \
-                     open it in a PDF viewer, or print it to a new PDF and convert that",
-                    limit.as_secs()
+                    "error: {}",
+                    stall_message(file.as_deref(), limit.as_secs(), page)
                 );
                 // Exit code 1: a damaged PDF (decision 0007).
                 std::process::exit(1);

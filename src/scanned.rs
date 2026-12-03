@@ -273,14 +273,14 @@ pub fn render_size(width_pt: f32, height_pt: f32) -> Option<(u32, u32)> {
 /// for one PDFium build: fixed size, no timestamps in the file.
 pub fn render_page_png(page: &PdfPage) -> anyhow::Result<Vec<u8>> {
     let (w, h) = render_size(page.width().value, page.height().value)
-        .ok_or_else(|| anyhow::anyhow!("page has no area"))?;
+        .ok_or_else(|| anyhow::anyhow!("the page has no area"))?;
     let config = PdfRenderConfig::new()
         .set_fixed_size(w as Pixels, h as Pixels)
         .set_format(PdfBitmapFormat::BGRA)
         .set_clear_color(PdfColor::WHITE);
     let bitmap = page
         .render_with_config(&config)
-        .map_err(|e| anyhow::anyhow!("PDFium cannot render the page: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("the PDF engine cannot draw the page: {e}"))?;
     let (bw, bh) = (
         bitmap.width().max(0) as usize,
         bitmap.height().max(0) as usize,
@@ -288,10 +288,10 @@ pub fn render_page_png(page: &PdfPage) -> anyhow::Result<Vec<u8>> {
     let bytes = bitmap.as_raw_bytes();
     let stride = if bh > 0 { bytes.len() / bh } else { 0 };
     if bw == 0 || stride < bw * 4 {
-        anyhow::bail!("PDFium returned an empty bitmap");
+        anyhow::bail!("the PDF engine drew an empty image");
     }
     crate::images::png_from_bgra(&bytes, bw, bh, stride)
-        .ok_or_else(|| anyhow::anyhow!("cannot encode the rendered page"))
+        .ok_or_else(|| anyhow::anyhow!("the page image cannot be encoded as PNG"))
 }
 
 // ---------------------------------------------------------------- writing

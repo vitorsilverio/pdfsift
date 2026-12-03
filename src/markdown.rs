@@ -1851,15 +1851,10 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
             Item::Image(dest, alt, desc, _) => {
                 out.push_str(&image_text(dest.as_deref(), alt, desc.as_deref()))
             }
-            Item::NoText(n) => {
-                out.push_str(&format!("<!-- pdfsift: page {n} has no text layer -->\n"))
-            }
-            Item::Blank(n) => out.push_str(&format!("<!-- pdfsift: page {n} has no text -->\n")),
+            Item::NoText(n) => out.push_str(&page_note(PageNote::NoTextLayer, *n)),
+            Item::Blank(n) => out.push_str(&page_note(PageNote::Blank, *n)),
             Item::Scanned(n, image) => {
-                out.push_str(&format!(
-                    "<!-- pdfsift: page {n} has no text layer (scanned); run OCR if its text \
-                     is needed -->\n"
-                ));
+                out.push_str(&page_note(PageNote::Scanned, *n));
                 if let Some(path) = image {
                     out.push_str(&format!(
                         "![page {n} (scanned)]({})\n",
@@ -1867,9 +1862,7 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
                     ));
                 }
             }
-            Item::OcrLayer(n) => out.push_str(&format!(
-                "<!-- pdfsift: page {n} is a scan; its text comes from an OCR layer -->\n"
-            )),
+            Item::OcrLayer(n) => out.push_str(&page_note(PageNote::OcrLayer, *n)),
             Item::Heading(l, segs, _) => {
                 let mut t = rich_text(segs, ev, &opts.links, Context::Heading);
                 if t.ends_with('#') {
@@ -1971,9 +1964,32 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
     footnotes::resolve(&out)
 }
 
+/// The comments that mark a page without ordinary text in the Markdown.
+#[derive(Clone, Copy)]
+pub(crate) enum PageNote {
+    NoTextLayer,
+    Blank,
+    Scanned,
+    OcrLayer,
+}
+
+pub(crate) fn page_note(note: PageNote, n: usize) -> String {
+    match note {
+        PageNote::NoTextLayer => format!("<!-- pdfsift: page {n} has no text layer -->\n"),
+        PageNote::Blank => format!("<!-- pdfsift: page {n} has no text -->\n"),
+        PageNote::Scanned => format!(
+            "<!-- pdfsift: page {n} has no text layer (scanned); run OCR if its text is \
+             needed -->\n"
+        ),
+        PageNote::OcrLayer => {
+            format!("<!-- pdfsift: page {n} is a scan; its text comes from an OCR layer -->\n")
+        }
+    }
+}
+
 /// One warning for the pages without a text layer and one for the OCR pages, each
 /// listing its pages as ranges and ending with what to do.
-fn scan_warnings(no_layer: &[(usize, Option<String>)], ocr: &[usize]) -> Vec<String> {
+pub(crate) fn scan_warnings(no_layer: &[(usize, Option<String>)], ocr: &[usize]) -> Vec<String> {
     let mut out = Vec::new();
     match no_layer {
         [] => {}

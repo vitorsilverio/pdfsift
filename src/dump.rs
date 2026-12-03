@@ -64,22 +64,31 @@ pub fn parse_region(spec: Option<&str>) -> Result<Option<Region>> {
     }
 }
 
+/// Parses `"3"`, `"2-4"`, `"1,5-7"` into 0-based page indices. The error is the plain
+/// reason (what is wrong with which part), for the caller to put after its own prefix
+/// (`--pages` on the command line, `"pages"` over MCP); no parser internals.
 pub fn parse_pages(spec: Option<&str>) -> Result<Option<Vec<PdfPageIndex>>> {
     let Some(spec) = spec else { return Ok(None) };
     let mut out = Vec::new();
     for part in spec.split(',') {
+        let part = part.trim();
+        let number = |s: &str| {
+            s.trim()
+                .parse::<PdfPageIndex>()
+                .map_err(|_| anyhow::anyhow!("\"{part}\" is not a page number or a range like 2-4"))
+        };
         let (a, b) = match part.split_once('-') {
-            Some((a, b)) => (
-                a.trim().parse::<PdfPageIndex>()?,
-                b.trim().parse::<PdfPageIndex>()?,
-            ),
+            Some((a, b)) => (number(a)?, number(b)?),
             None => {
-                let n = part.trim().parse::<PdfPageIndex>()?;
+                let n = number(part)?;
                 (n, n)
             }
         };
-        if a < 1 || b < a {
-            bail!("invalid page range: {part}");
+        if a < 1 {
+            bail!("\"{part}\": pages start at 1");
+        }
+        if b < a {
+            bail!("\"{part}\": the range runs backwards (write {b}-{a})");
         }
         out.extend((a - 1)..b);
     }

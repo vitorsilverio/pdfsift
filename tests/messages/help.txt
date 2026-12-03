@@ -1,0 +1,125 @@
+$ pdfsift --help
+PDF to structured Markdown for LLM agents. Heuristics only: no AI model, no network.
+
+Examples:
+  pdfsift doc.pdf                  whole PDF as Markdown on stdout
+  pdfsift info doc.pdf             run first: pages, scans, size in tokens, what to run next
+  pdfsift toc doc.pdf              sections with page ranges, e.g. "- 3 Methods (pp. 4-7)"
+  pdfsift doc.pdf --pages 4-7      only those pages (PDF page order from 1, not printed numbers)
+  pdfsift doc.pdf -o doc.md        write doc.md; images go to doc_assets/ (relative links)
+  pdfsift doc.pdf --json           the same content as JSON items, each with its page
+  pdfsift mcp                      MCP server on stdio: claude mcp add pdfsift -- pdfsift mcp
+
+Usage: pdfsift [OPTIONS] [FILE]
+       pdfsift <COMMAND>
+
+Commands:
+  info    Run first: pages, text layer, scans, outline, size in tokens, next command
+  toc     Table of contents with the page range of each section, for `--pages`
+  dump    Debug: what the PDF engine sees (text objects, fonts, images, paths, tags)
+  blocks  Debug: the layout blocks (characters grouped into words, lines, blocks)
+  mcp     MCP server on stdio (tools pdf_info, pdf_toc, pdf_to_markdown); logs go to stderr
+  help    Print this message or the help of the given subcommand(s)
+
+Arguments:
+  [FILE]  Local PDF file to convert (download URLs first)
+
+Options:
+  -o, --output <FILE>        Write to this file instead of stdout (images in <name>_assets/)
+      --pages <PAGES>        Pages to convert: "3", "2-4", "1,5-7" (numbers as in toc). Default: all
+      --no-page-markers      Omit the `<!-- page: N -->` comments
+      --assets <DIR>         Write the images to DIR instead of the default
+      --no-images            Write no image files; keep only their alt text
+      --json                 JSON instead of Markdown: {source, pages, warnings, items: [{type, page}]}
+  -q, --quiet                No warnings on stderr (errors are still printed)
+      --password <PASSWORD>  Password of an encrypted PDF
+  -h, --help                 Print help
+  -V, --version              Print version
+
+Output: Markdown in reading order (# headings, lists, | tables |; an uncertain table is a
+fenced block laid out by column). Running headers/footers, page numbers and line-end
+hyphens are removed. Comments the agent can use:
+  <!-- pdfsift: source=doc.pdf pages=1-9/9 images=/tmp/pdfsift/doc-1a2b3c4d/ -->   first line
+  <!-- page: 4 -->                   page 4 starts here (cite it; --pages 4 gets it back)
+  ![Figure 2: caption](/tmp/pdfsift/doc-1a2b3c4d/p004-01.png)   image file written to disk:
+                                     absolute path on stdout, doc_assets/p004-01.png with -o
+  <!-- pdfsift: page 5 has no text layer (scanned); ... -->   then the page as an image,
+                                     ![page 5 (scanned)](/tmp/pdfsift/doc-1a2b3c4d/p005-page.png)
+Warnings and errors go to stderr as `warning: ...` / `error: ...`, ending with what to do.
+
+Exit codes:
+  0  success (maybe with warnings)
+  1  error: file missing or unreadable, not a PDF, damaged, PDFium library not found
+  2  invalid arguments, e.g. --pages beyond the last page (the message gives the page count)
+  3  encrypted: rerun with --password <password>
+  4  no text in the selected pages (scans or blank): the Markdown and page images are still
+     written; look at the images or run OCR (e.g. ocrmypdf in.pdf out.pdf)
+
+$ pdfsift info --help
+Run first: pages, text layer, scans, outline, size in tokens, next command
+
+Usage: pdfsift info [OPTIONS] <FILE>
+
+Arguments:
+  <FILE>  PDF file to inspect
+
+Options:
+      --json                 Print the same data as a JSON object (one line)
+      --password <PASSWORD>  Password of an encrypted PDF
+  -h, --help                 Print help
+
+$ pdfsift toc --help
+Table of contents with the page range of each section, for `--pages`
+
+Usage: pdfsift toc [OPTIONS] <FILE>
+
+Arguments:
+  <FILE>  PDF file to read
+
+Options:
+      --json                 Print JSON: {source, pages, entries: [{level, title, page, end_page}]}
+      --password <PASSWORD>  Password of an encrypted PDF
+  -h, --help                 Print help
+
+$ pdfsift mcp --help
+MCP server on stdio (tools pdf_info, pdf_toc, pdf_to_markdown); logs go to stderr
+
+Usage: pdfsift mcp
+
+Options:
+  -h, --help  Print help
+
+$ pdfsift dump --help
+Debug: what the PDF engine sees (text objects, fonts, images, paths, tags)
+
+Usage: pdfsift dump [OPTIONS] <FILE>
+
+Arguments:
+  <FILE>  PDF file to inspect
+
+Options:
+      --pages <PAGES>        Pages to dump, 1-based (e.g. "1", "2-4"). Default: all
+      --paths                List every vector path object instead of a per-page summary
+      --no-tags              Skip the structure tree (tagged PDF) section
+      --chars                Also print every character (bounds, origin, font, generated flag, gap to previous)
+      --region <REGION>      Restrict --chars to a region "x,y,w,h" in points, y measured from the top
+      --marks                Show marked-content marks (MCID, ActualText, Alt, E) per object; with --chars, also the object and ActualText of each char
+      --images               List every image object (also inside forms): pixels, dpi, filters, data hash, mask, MCID and its structure element; then the images repeated in the document
+      --password <PASSWORD>  Password of an encrypted PDF
+  -h, --help                 Print help
+
+$ pdfsift blocks --help
+Debug: the layout blocks (characters grouped into words, lines, blocks)
+
+Usage: pdfsift blocks [OPTIONS] <FILE>
+
+Arguments:
+  <FILE>  PDF file to inspect
+
+Options:
+      --pages <PAGES>        Pages to show, 1-based (e.g. "1", "2-4"). Default: all
+      --words                Also print each line with its words, positions and style changes
+      --chars                Print the raw characters (as PDFium reports them) instead of blocks
+      --password <PASSWORD>  Password of an encrypted PDF
+  -h, --help                 Print help
+
