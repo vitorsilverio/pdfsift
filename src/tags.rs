@@ -130,8 +130,8 @@ impl<'a> RawDoc<'a> {
         let user_permissions = unsafe { b.FPDF_GetDocUserPermissions(doc) };
         crate::engine::Security {
             revision: u8::try_from(revision).ok(),
-            permissions,
-            user_permissions,
+            permissions: low32(permissions),
+            user_permissions: low32(user_permissions),
         }
     }
 
@@ -1224,6 +1224,14 @@ fn utf16_out(f: impl Fn(*mut u16, c_ulong, *mut c_ulong) -> FPDF_BOOL) -> Option
         buf.pop();
     }
     Some(String::from_utf16_lossy(&buf))
+}
+
+/// The low 32 bits of a C `unsigned long`, which is 32 bits on Windows and 64 on Unix
+/// (`FPDF_GetDocPermissions`): `/P` is a 32-bit field. Generic over `Into<u64>` so it
+/// compiles, without a lint, for both sizes.
+#[allow(clippy::cast_possible_truncation)] // masked to 32 bits first
+fn low32(v: impl Into<u64>) -> u32 {
+    (v.into() & 0xFFFF_FFFF) as u32
 }
 
 #[cfg(test)]
