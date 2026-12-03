@@ -56,3 +56,4 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 19. **Limite do watchdog:** 60 s sem progresso numa página é suficiente em máquinas muito lentas? (Achado 035.)
 20. **Entrelinha folgada:** validar `MAX_WRAP_PITCH` (2,6 em) e `PITCH_SLACK` (1,15) em documentos reais com espaço duplo (Word, ABNT) e em HTML com `line-height: 1.5`. (Achado 039.)
 21. **Tabelas entre páginas com tags:** a grade das tags deve vencer a geometria ao juntar as partes? Hoje `table::join` refaz a geometria e, no PDF do Google Docs, a continuação vira outra tabela com a primeira linha de dados como cabeçalho. (Achado 039.)
+22. **Erros do clap** (argumento desconhecido, flags em conflito) saem em várias linhas, no formato do clap, fora do padrão `error: …; o que fazer`. Vale um formatador próprio? (Achado 042.)

@@ -12,9 +12,9 @@ A 0.6.0 foi publicada em 2026-12-02 (a tag foi movida para d4d1977 depois de uma
 |---|---|---|---|
 | ~~`agent/contrato`~~ | 0.7.0-a: contrato (merge 2026-12-02) | 040 | Sonnet |
 | `agent/corpus-terceiros` | 0.7.0-b: corpus de terceiros e comparação com pdftotext | 041 | Sonnet |
-| `agent/mensagens` | 0.7.0-c: avisos, erros e `--help` | 042 | Sonnet |
+| ~~`agent/mensagens`~~ | 0.7.0-c: mensagens (merge 2026-12-02) | 042 | Sonnet |
 | `agent/tabelas-paginas` | 0.7.0-d: tabelas entre páginas pelas tags | 043 | Sonnet |
-| `agent/ci` | 0.7.0-e: CI em Linux, macOS e Windows | 044 | Sonnet |
+| ~~`agent/ci`~~ | 0.7.0-e: CI (merge 2026-12-02; MSRV subiu para 1.88) | 044 | Sonnet |
 | ~~`agent/benchmark`~~ | 0.7.0-f: velocidade (merge 2026-12-02; 29 ms/página, 3,1× o pdftotext) | 045 | Haiku |
 
 No merge: d muda a saída (regravar e revisar os snapshots); a e c se cruzam em uso.md ("Avisos e erros"), por isso c não edita uso.md e o coordenador integra.

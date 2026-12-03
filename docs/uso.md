@@ -315,16 +315,28 @@ Decisão 0004 (aceita):
 
 ## Avisos e erros
 
-- **Avisos** vão para stderr, uma linha cada, começando com `warning:` e terminando com a ação. Páginas e imagens com o mesmo problema viram um aviso só, com intervalos:
-  `warning: pages 3-5 have no text layer (scanned?): saved to x_assets/p003-page.png … x_assets/p005-page.png; run OCR if their text is needed`
-- **Erros** são uma linha `error: …` que diz o que fazer: `error: x.pdf is encrypted; rerun with --password <password>`, `error: x.pdf is not a PDF (it starts with "<html>"); pass a PDF file`, `error: --pages asks for page 12, but x.pdf has 10 pages; choose pages within 1-10`.
-- **PDF criptografado** ([achado 036](achados/036-criptografados.md)): com senha de usuário vazia abre sem `--password` (RC4, AES-128, AES-256); se pede senha, exit 3 com o erro acima. Uma `--password` errada num arquivo que abre sem senha é descartada com `warning: the --password given is wrong, but x.pdf opens without one; omit --password`. Permissões que proíbem copiar texto não impedem a conversão: `warning: x.pdf: its permissions forbid copying text; converted anyway, so make sure you may use its content` (sem aviso se aberto com a senha de dono). `info` mostra `encrypted: yes; needs a password` / `…; its permissions forbid copying text` e, no JSON, `password_required` e `copy_restricted`.
+O catálogo completo, com o texto exato de cada uma das 77 mensagens, onde aparece, o código de saída e quando dispara, está em [`tests/messages/catalogue.txt`](../tests/messages/catalogue.txt). Um teste o fixa, então qualquer mudança de texto aparece no diff ([achado 042](achados/042-mensagens.md)). O `--help` de cada comando está fixado do mesmo jeito em [`tests/messages/help.txt`](../tests/messages/help.txt).
+
+- **Forma:** um prefixo por canal (`error:` ou `warning:`), depois o caminho do arquivo como foi passado, o que aconteceu e, após `;`, o que fazer. Uma linha cada. A exceção é o erro "PDFium library not found", que lista os caminhos procurados.
+- **Avisos** vão para stderr. Páginas e imagens com o mesmo problema viram um aviso só, com intervalos:
+  `warning: pages 1-3 have no text layer (scanned?): saved to /tmp/pdfsift/doc-1a2b3c4d/p001-page.png … /tmp/pdfsift/doc-1a2b3c4d/p003-page.png; run OCR if their text is needed`
+- **Erros**, por exemplo:
+  - `error: doc.pdf: encrypted; rerun with --password <password>`
+  - `error: doc.pdf: not a PDF (it starts with "<html><head>"); pass a PDF file`
+  - `error: doc.pdf: --pages asks for page 99, but it has 3 pages; choose pages within 1-3`
+  - `error: doc.pdf: no progress for 60 s on page 7; the PDF is damaged or built to hang readers (…). Print it to a new PDF from a viewer and convert that, or convert the other pages with --pages` ([achado 035](achados/035-fuzzing.md))
+- **PDF criptografado** ([achado 036](achados/036-criptografados.md)):
+  - Com senha de usuário vazia, abre sem `--password` (RC4, AES-128, AES-256). Se pede senha, sai com código 3 e o erro acima.
+  - Uma `--password` errada num arquivo que abre sem senha é descartada: `warning: doc.pdf: the --password given is wrong, but the file opens without one; omit --password`.
+  - Permissões que proíbem copiar texto não impedem a conversão: `warning: doc.pdf: its owner forbids copying text; converted anyway, so check that you may use the content`. Não há aviso quando o arquivo foi aberto com a senha de dono.
+  - `info` mostra a mesma informação na linha `encrypted:` e, no JSON, em `password_required` e `copy_restricted`.
 - `-q` suprime os avisos, nunca os erros.
-- Com `--json`, os avisos também aparecem na estrutura de saída.
+- Com `--json`, os avisos também aparecem em `warnings`.
+- O texto do sistema operacional dentro de alguns erros (arquivo ilegível, falha ao gravar) vem no idioma do sistema e varia entre máquinas.
 
 ### Códigos de saída
 
-[Decisão 0007](decisoes/0007-codigos-de-saida.md) (proposta):
+[Decisão 0007](decisoes/0007-codigos-de-saida.md):
 
 | Código | Significado |
 |---|---|
