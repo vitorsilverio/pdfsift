@@ -193,6 +193,8 @@ Achados da 2ª leva (achado 041, corpus de terceiros; o merge com d já juntou a
 - Tabelas SE/ENTÃO de duas colunas (W-9) e caixas com rótulo (TIP do 1040-ES)
 - Determinismo entre plataformas: a tabela de cabeçalho girado (rotação, p. 8) sai GFM no Linux e bloco no Windows/macOS (limite de 0,5 pt)
 
+- [ ] **0.7.0-h** (`agent/determinismo`, achado 047, Sonnet): mesma saída em todas as plataformas (a CI achou a p. 8 da rotação diferente no Linux)
+
 2ª leva: **0.7.0-z** (coordenador): benchmarks e contrato no README, CHANGELOG, release.
 
 ### 1.0.0: estável

@@ -15,6 +15,7 @@ A 0.6.0 foi publicada em 2026-12-02 (a tag foi movida para d4d1977 depois de uma
 | ~~`agent/mensagens`~~ | 0.7.0-c: mensagens (merge 2026-12-02) | 042 | Sonnet |
 | ~~`agent/tabelas-paginas`~~ | 0.7.0-d: tabelas entre páginas (merge 2026-12-02) | 043 | Sonnet |
 | ~~`agent/json-paginas`~~ | 0.7.0-g: JSON entre páginas (merge 2026-12-02) | 046 | Sonnet |
+| `agent/determinismo` | 0.7.0-h: mesma saída no Linux, Windows e macOS (tabela de cabeçalho girado) | 047 | Sonnet |
 | ~~`agent/ci`~~ | 0.7.0-e: CI (merge 2026-12-02; MSRV subiu para 1.88) | 044 | Sonnet |
 | ~~`agent/benchmark`~~ | 0.7.0-f: velocidade (merge 2026-12-02; 29 ms/página, 3,1× o pdftotext) | 045 | Haiku |
 
