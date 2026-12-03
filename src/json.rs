@@ -520,6 +520,7 @@ mod tests {
             chars: Vec::new(),
             rules: Vec::new(),
             frame: Frame::upright(600.0, 800.0),
+            tag_cells: Vec::new(),
         }
     }
 
