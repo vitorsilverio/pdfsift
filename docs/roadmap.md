@@ -176,6 +176,16 @@ Relato de um colega (PDF do Google Docs, fora do repositório):
 - [ ] Corpus de terceiros maior com comparação automática contra o `pdftotext`; benchmarks (qualidade e velocidade) no README
 - [ ] Revisar mensagens de erro/aviso e `--help` como parte do contrato
 
+Microtarefas, 1ª leva (agentes em paralelo; modelo escolhido pela complexidade, para economizar tokens):
+- [ ] **0.7.0-a** (`agent/contrato`, achado 040, Sonnet): contrato de saída completo em `uso.md`, cada construção de Markdown e cada campo do JSON, conferido contra os snapshots e o JSON Schema
+- [ ] **0.7.0-b** (`agent/corpus-terceiros`, achado 041, Sonnet): mais PDFs de terceiros com licença livre (Word, Google Docs, relatórios do governo, espaço duplo) e comparação automática com o `pdftotext` (`evals/`)
+- [ ] **0.7.0-c** (`agent/mensagens`, achado 042, Sonnet): revisar avisos, erros e `--help` como contrato (texto, códigos de saída, consistência entre CLI, JSON e MCP)
+- [ ] **0.7.0-d** (`agent/tabelas-paginas`, achado 043, Sonnet): juntar pelas tags as tabelas que atravessam páginas; grades de tags com células vazias (questão 21)
+- [ ] **0.7.0-e** (`agent/ci`, achado 044, Sonnet): CI a cada push e PR em Linux, macOS e Windows (fmt, clippy, testes com PDFium)
+- [ ] **0.7.0-f** (`agent/benchmark`, achado 045, Haiku): script de velocidade (pdfsift × `pdftotext`, build release) e tabela de tempos do corpus
+
+2ª leva: **0.7.0-z** (coordenador): benchmarks e contrato no README, CHANGELOG, release.
+
 ### 1.0.0: estável
 - [ ] Congelar o formato de saída ([uso.md](uso.md), decisão 0010)
 - [ ] Benchmarks no README

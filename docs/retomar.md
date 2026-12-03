@@ -5,22 +5,19 @@ Estado atual para retomar uma sessão interrompida. Atualize ao fim de cada roda
 ## Prioridade (definida pelo usuário em 2026-11-29)
 Não precisamos ser perfeitos: **bom o bastante para ser a melhor opção**. Primeiro, ser claramente melhor que `pdftotext` e publicar rápido (alfa 0.1.0); depois, subir versões com melhorias.
 
-## Rodada atual (2026-12-01): 0.6.0 robustez e contrato. 1ª leva integrada em 2026-12-02; falta a 0.6.0-z (CHANGELOG, versão, release)
-Cinco agentes em worktrees manuais (`.worktrees/<nome>`, branch `agent/<nome>`):
+## Rodada atual (2026-12-02, em andamento): 0.7.0, 1.0 candidata
+A 0.6.0 foi publicada em 2026-12-02 (a tag foi movida para d4d1977 depois de uma falha de build no Unix). Seis agentes em worktrees manuais (`.worktrees/<nome>`, branch `agent/<nome>`), com o modelo escolhido pela complexidade:
 
-| Branch | Microtarefa | Achado |
-|---|---|---|
-| ~~`agent/snapshots`~~ | 0.6.0-a: snapshots (merge 2026-12-02) | 034 |
-| ~~`agent/fuzz`~~ | 0.6.0-b: fuzzing e watchdog (merge 2026-12-02) | 035 |
-| ~~`agent/criptografados`~~ | 0.6.0-c: criptografados (merge 2026-12-02) | 036 |
-| ~~`agent/rotacao`~~ | 0.6.0-d: rotação (merge 2026-12-02) | 037 |
-| ~~`agent/schema-json`~~ | 0.6.0-e: schema (merge 2026-12-02) | 038 |
+| Branch | Microtarefa | Achado | Modelo |
+|---|---|---|---|
+| `agent/contrato` | 0.7.0-a: contrato em uso.md | 040 | Sonnet |
+| `agent/corpus-terceiros` | 0.7.0-b: corpus de terceiros e comparação com pdftotext | 041 | Sonnet |
+| `agent/mensagens` | 0.7.0-c: avisos, erros e `--help` | 042 | Sonnet |
+| `agent/tabelas-paginas` | 0.7.0-d: tabelas entre páginas pelas tags | 043 | Sonnet |
+| `agent/ci` | 0.7.0-e: CI em Linux, macOS e Windows | 044 | Sonnet |
+| `agent/benchmark` | 0.7.0-f: velocidade × pdftotext | 045 | Haiku |
 
-Integrado em 2026-12-02: `agent/gdocs` (achado 039), relato de um colega sobre PDF do Google Docs. O PDF é da empresa e fica fora do repositório (`../problema-relatado/`). 0.6.0-z preparada (versão, CHANGELOG); falta tag e publicação.
-
-Retomada em 2026-12-02 após o rename da pasta `pdf2md` → `pdfsift` (worktrees reparados com `git worktree repair`); os cinco agentes foram relançados nas mesmas worktrees.
-
-Caminho combinado: 0.6.0 (robustez e contrato) → 0.7.0 (contrato escrito em uso.md, benchmarks) → 1.0.0 (formato congelado, divulgação). Decisão 0010 fecha as questões de formato 2, 4, 5 e 9l. Os snapshots (a) vão mudar quando c, d e e entrarem: no merge, regravar e revisar o diff.
+No merge: d muda a saída (regravar e revisar os snapshots); a e c se cruzam em uso.md ("Avisos e erros"), por isso c não edita uso.md e o coordenador integra.
 
 ## Estado (2026-11-29)
 
