@@ -184,6 +184,8 @@ Microtarefas, 1ª leva (agentes em paralelo; modelo escolhido pela complexidade,
 - [x] **0.7.0-e** (`agent/ci`, achado 044, Sonnet): CI a cada push e PR em Linux, macOS e Windows (fmt, clippy, testes com PDFium)
 - [x] **0.7.0-f** (`agent/benchmark`, achado 045, Haiku): script de velocidade (pdfsift × `pdftotext`, build release) e tabela de tempos do corpus
 
+- [ ] **0.7.0-g** (`agent/json-paginas`, achado 046, Sonnet): decisões do usuário sobre o achado 040: no JSON, lista e citação continuam divididas por página com `"continued": true`, e o parágrafo de continuação de um item de lista fica no item; `alt` da página escaneada igual ao Markdown; `info` sugere OCR quando há páginas escaneadas
+
 2ª leva: **0.7.0-z** (coordenador): benchmarks e contrato no README, CHANGELOG, release.
 
 ### 1.0.0: estável
