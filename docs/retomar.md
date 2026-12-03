@@ -10,7 +10,7 @@ A 0.6.0 foi publicada em 2026-12-02 (a tag foi movida para d4d1977 depois de uma
 
 | Branch | Microtarefa | Achado | Modelo |
 |---|---|---|---|
-| `agent/contrato` | 0.7.0-a: contrato em uso.md | 040 | Sonnet |
+| ~~`agent/contrato`~~ | 0.7.0-a: contrato (merge 2026-12-02) | 040 | Sonnet |
 | `agent/corpus-terceiros` | 0.7.0-b: corpus de terceiros e comparação com pdftotext | 041 | Sonnet |
 | `agent/mensagens` | 0.7.0-c: avisos, erros e `--help` | 042 | Sonnet |
 | `agent/tabelas-paginas` | 0.7.0-d: tabelas entre páginas pelas tags | 043 | Sonnet |

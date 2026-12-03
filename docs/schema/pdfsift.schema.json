@@ -205,7 +205,7 @@
     },
 
     "image": {
-      "description": "An image, a figure rendered as one picture, or a scanned page. With `--no-images` `path` is null, and an image with an empty `alt` produces no item.",
+      "description": "An image, a recognised vector figure (`kind: figure`, written as one rendered picture), or a scanned page. With `--no-images` nothing is rendered and `path` is null, and an image with an empty `alt` produces no item.",
       "type": "object",
       "required": ["type", "page", "path", "alt", "kind"],
       "properties": {

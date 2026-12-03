@@ -172,12 +172,12 @@ Relato de um colega (PDF do Google Docs, fora do repositório):
 - [x] **0.6.0-z** (coordenador): README, CHANGELOG, release.
 
 ### 0.7.0: 1.0 candidata (contrato escrito e benchmarks)
-- [ ] Contrato de saída completo em [uso.md](uso.md) (cada construção de Markdown e cada campo do JSON), revisado contra os snapshots
+- [x] Contrato de saída completo em [uso.md](uso.md) (cada construção de Markdown e cada campo do JSON), revisado contra os snapshots
 - [ ] Corpus de terceiros maior com comparação automática contra o `pdftotext`; benchmarks (qualidade e velocidade) no README
 - [ ] Revisar mensagens de erro/aviso e `--help` como parte do contrato
 
 Microtarefas, 1ª leva (agentes em paralelo; modelo escolhido pela complexidade, para economizar tokens):
-- [ ] **0.7.0-a** (`agent/contrato`, achado 040, Sonnet): contrato de saída completo em `uso.md`, cada construção de Markdown e cada campo do JSON, conferido contra os snapshots e o JSON Schema
+- [x] **0.7.0-a** (`agent/contrato`, achado 040, Sonnet): contrato de saída completo em `uso.md`, cada construção de Markdown e cada campo do JSON, conferido contra os snapshots e o JSON Schema
 - [ ] **0.7.0-b** (`agent/corpus-terceiros`, achado 041, Sonnet): mais PDFs de terceiros com licença livre (Word, Google Docs, relatórios do governo, espaço duplo) e comparação automática com o `pdftotext` (`evals/`)
 - [ ] **0.7.0-c** (`agent/mensagens`, achado 042, Sonnet): revisar avisos, erros e `--help` como contrato (texto, códigos de saída, consistência entre CLI, JSON e MCP)
 - [ ] **0.7.0-d** (`agent/tabelas-paginas`, achado 043, Sonnet): juntar pelas tags as tabelas que atravessam páginas; grades de tags com células vazias (questão 21)
