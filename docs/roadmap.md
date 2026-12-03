@@ -217,3 +217,5 @@ Microtarefas para a 1.0 (2026-12-03; modelo pela complexidade):
 - [ ] Mobília: cabeçalho de duas linhas, título corrente sem número, `twoside`, numeração romana → arábica
 - [ ] Colunas: grade de autores (ACM), barra lateral, colunas de larguras diferentes; réguas/marcadores dentro de forms; ordem das tags × geométrica (questão 9h)
 - [ ] `cargo binstall` com PDFium; Scoop, winget, AUR, Docker; npm com pacotes por plataforma
+- [ ] Instalador npm exige `xz` (arquivos `.tar.xz` do cargo-dist): falha em imagens mínimas como `node:22-slim` (visto em 2026-12-03 ao montar o Dockerfile do Glama). Publicar também `.tar.gz` ou documentar; o PyPI (`uv tool install pdfsift`) não tem o problema
+- [ ] Logo da ferramenta (README, Glama, registros), pedido do usuário em 2026-12-03
