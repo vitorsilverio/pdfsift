@@ -580,6 +580,7 @@ mod tests {
             len: t.chars().count(),
             chars: 0..0,
             figure: None,
+            flat: false,
         }
     }
 

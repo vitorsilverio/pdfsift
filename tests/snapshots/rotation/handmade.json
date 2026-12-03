@@ -160,9 +160,40 @@
       "text": "Os cabeçalhos das colunas numéricas estão girados de noventa graus."
     },
     {
-      "type": "table_layout",
+      "type": "table",
       "page": 8,
-      "text": "Método                         Precisão  Revocação  Medida F\nLexical                        0,71      0,65      0,68\nPosição                        0,80      0,73      0,76\nFaixas                         0,90      0,86      0,88"
+      "header": [
+        "Método",
+        "Precisão",
+        "Revocação",
+        "Medida F"
+      ],
+      "rows": [
+        [
+          "Lexical",
+          "0,71",
+          "0,65",
+          "0,68"
+        ],
+        [
+          "Posição",
+          "0,80",
+          "0,73",
+          "0,76"
+        ],
+        [
+          "Faixas",
+          "0,90",
+          "0,86",
+          "0,88"
+        ]
+      ],
+      "align": [
+        "left",
+        "right",
+        "right",
+        "right"
+      ]
     },
     {
       "type": "paragraph",
