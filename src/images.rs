@@ -163,10 +163,11 @@ pub fn encode(raw: &RawDoc, page: &RawPage, c: &Candidate) -> Option<(Format, Ve
     // DCT + SMask, achado 014) is decoded and written as PNG with the alpha.
     let rendered = raw.image_rendered_native(page, &c.path, MAX_PIXELS);
     let alpha = rendered.as_ref().and_then(translucent_alpha);
-    if c.jpeg && alpha.is_none() {
-        if let Some(data) = copyable_jpeg(raw, page, c) {
-            return Some((Format::Jpeg, data));
-        }
+    if c.jpeg
+        && alpha.is_none()
+        && let Some(data) = copyable_jpeg(raw, page, c)
+    {
+        return Some((Format::Jpeg, data));
     }
     let px = raw.image_pixels(page, &c.path, MAX_PIXELS)?;
     let px = match alpha {

@@ -249,12 +249,12 @@ fn source_notes(src: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut open = false;
     for l in src.lines() {
-        if l.starts_with("[^") {
-            if let Some(i) = l.find("]: ") {
-                out.push(l[i + 3..].to_string());
-                open = true;
-                continue;
-            }
+        if l.starts_with("[^")
+            && let Some(i) = l.find("]: ")
+        {
+            out.push(l[i + 3..].to_string());
+            open = true;
+            continue;
         }
         if open && l.starts_with("    ") {
             if let Some(last) = out.last_mut() {

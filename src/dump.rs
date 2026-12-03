@@ -157,16 +157,16 @@ pub fn run(file: &Path, opts: &Options) -> Result<()> {
         };
         let raw_page = raw.as_ref().and_then(|r| r.page(idx));
         dump_page(&page, idx, raw_page.as_ref(), opts);
-        if opts.images {
-            if let (Some(r), Some(rp)) = (raw.as_ref(), raw_page.as_ref()) {
-                dump_images(
-                    r,
-                    rp,
-                    idx,
-                    &layout::extract::reading_frame(&page),
-                    &mut seen,
-                );
-            }
+        if opts.images
+            && let (Some(r), Some(rp)) = (raw.as_ref(), raw_page.as_ref())
+        {
+            dump_images(
+                r,
+                rp,
+                idx,
+                &layout::extract::reading_frame(&page),
+                &mut seen,
+            );
         }
     }
     if opts.images {
@@ -303,14 +303,14 @@ fn dump_page(page: &PdfPage, idx: PdfPageIndex, raw: Option<&tags::RawPage>, opt
         dump_chars(page, &ctx.frame, opts.region, char_marks);
     }
 
-    if opts.tags {
-        if let Some(raw) = raw {
-            let tree = raw.structure();
-            if !tree.is_empty() {
-                outln!("-- structure tree");
-                for e in &tree {
-                    print_elem(e, 1);
-                }
+    if opts.tags
+        && let Some(raw) = raw
+    {
+        let tree = raw.structure();
+        if !tree.is_empty() {
+            outln!("-- structure tree");
+            for e in &tree {
+                print_elem(e, 1);
             }
         }
     }
@@ -577,21 +577,22 @@ fn dump_chars(page: &PdfPage, fr: &Frame, region: Option<Region>, marks: Option<
         let blank =
             crate::layout::extract::unicode_at(&chars, i, &c).is_none_or(char::is_whitespace);
         let mut gap = None;
-        if !generated && !blank {
-            if let (Some(l), Some(b)) = (loose, baseline) {
-                if let Some(p) = &prev {
-                    if (p.baseline - b).abs() <= SAME_BASELINE_TOL * size.max(1.0) {
-                        let gl = l.left - p.loose_right;
-                        let gt = tight.map(|t| t.left - p.tight_right);
-                        gap = Some((gl, gt));
-                    }
-                }
-                prev = Some(PrevChar {
-                    baseline: b,
-                    loose_right: l.right,
-                    tight_right: tight.map_or(l.right, |t| t.right),
-                });
+        if !generated
+            && !blank
+            && let (Some(l), Some(b)) = (loose, baseline)
+        {
+            if let Some(p) = &prev
+                && (p.baseline - b).abs() <= SAME_BASELINE_TOL * size.max(1.0)
+            {
+                let gl = l.left - p.loose_right;
+                let gt = tight.map(|t| t.left - p.tight_right);
+                gap = Some((gl, gt));
             }
+            prev = Some(PrevChar {
+                baseline: b,
+                loose_right: l.right,
+                tight_right: tight.map_or(l.right, |t| t.right),
+            });
         }
 
         if let Some(r) = region {
@@ -630,10 +631,10 @@ fn dump_chars(page: &PdfPage, fr: &Frame, region: Option<Region>, marks: Option<
             None => String::new(),
         };
         let mut extra = Vec::new();
-        if let Ok(a) = c.angle_degrees() {
-            if a.abs() > 0.01 {
-                extra.push(format!("angle={a:.1}"));
-            }
+        if let Ok(a) = c.angle_degrees()
+            && a.abs() > 0.01
+        {
+            extra.push(format!("angle={a:.1}"));
         }
         if let Some((objs, obj_marks)) = &marks {
             match objs.get(i).and_then(|p| p.as_ref()) {

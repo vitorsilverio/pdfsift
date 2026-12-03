@@ -2,7 +2,7 @@
 name = "pdfsift"
 version = "0.6.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.88"
 description = "PDF to structured Markdown for LLM agents. Heuristics only: no AI model, no network."
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/vitorsilverio/pdfsift"

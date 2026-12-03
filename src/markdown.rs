@@ -1001,11 +1001,11 @@ fn block_start(t: String) -> String {
     let digits = t.chars().take_while(char::is_ascii_digit).count();
     if digits > 0 && digits <= 9 {
         let rest = &t[digits..];
-        if let Some(r) = rest.strip_prefix(['.', ')']) {
-            if r.is_empty() || r.starts_with(' ') {
-                let (n, d) = t.split_at(digits);
-                return format!("{n}\\{d}");
-            }
+        if let Some(r) = rest.strip_prefix(['.', ')'])
+            && (r.is_empty() || r.starts_with(' '))
+        {
+            let (n, d) = t.split_at(digits);
+            return format!("{n}\\{d}");
         }
     }
     t
