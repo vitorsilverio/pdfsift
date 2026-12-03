@@ -1,0 +1,544 @@
+[
+ {
+  "id": "census-a4a-p90-2015",
+  "pdf": "tests/corpus/third-party/census/p60-279.pdf",
+  "pages": 62,
+  "question": "In Table A-4a (Selected Measures of Household Income Dispersion), what was the household income limit at the 90th percentile in 2015? Give the number as printed (income in 2022 dollars).",
+  "gold": "196,300",
+  "score": {
+   "type": "number",
+   "value": 196300,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "196,300"
+  ],
+  "evidence_page": 38,
+  "long": true
+ },
+ {
+  "id": "census-a4b-gini-1996",
+  "pdf": "tests/corpus/third-party/census/p60-279.pdf",
+  "pages": 62,
+  "question": "In Table A-4b (Selected Measures of Household Income Dispersion), what is the value of the Gini index of income inequality for the year 1996?",
+  "gold": "0.455",
+  "score": {
+   "type": "number",
+   "value": 0.455,
+   "tol": 0.0005,
+   "locale": "en"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "0.455"
+  ],
+  "evidence_page": 40,
+  "long": true
+ },
+ {
+  "id": "census-heading-income-inequality",
+  "pdf": "tests/corpus/third-party/census/p60-279.pdf",
+  "pages": 62,
+  "question": "On which PDF page (counting from 1 at the first page of the file, not the printed page number) does the body section titled INCOME INEQUALITY begin? The table of contents near the start also mentions it; I want the page where the section itself starts.",
+  "gold": "11",
+  "score": {
+   "type": "number",
+   "value": 11,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "heading-page",
+  "evidence": [
+   "INCOME INEQUALITY"
+  ],
+  "evidence_page": 11,
+  "long": true
+ },
+ {
+  "id": "census-nativity-second",
+  "pdf": "tests/corpus/third-party/census/p60-279.pdf",
+  "pages": 62,
+  "question": "Among householders by nativity (naturalized citizens, native-born, noncitizens), which group had the second-highest median household income in 2022, and what was that median?",
+  "gold": "Native-born, $75,210",
+  "score": {
+   "type": "contains",
+   "all": [
+    "native",
+    "75,210"
+   ]
+  },
+  "tests": "prose",
+  "evidence": [
+   "75,210"
+  ],
+  "long": true
+ },
+ {
+  "id": "census-endnote-native",
+  "pdf": "tests/corpus/third-party/census/p60-279.pdf",
+  "pages": 62,
+  "question": "According to the report's endnotes, what percent of all householders were native-born?",
+  "gold": "83.9 percent",
+  "score": {
+   "type": "number",
+   "value": 83.9,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "footnote",
+  "evidence": [
+   "83.9 percent were native"
+  ],
+  "long": true,
+  "evidence_page": 17
+ },
+ {
+  "id": "arbor-dypsis-decaryi",
+  "pdf": "tests/corpus/third-party/zenodo/18880565-arborizacao-florestal.pdf",
+  "pages": 31,
+  "question": "In the species table of the Florestal urban-tree inventory (Tabela 1), how many individuals (N. INDIVIDUOS) of Dypsis decaryi are listed?",
+  "gold": "31",
+  "score": {
+   "type": "number",
+   "value": 31,
+   "tol": 0,
+   "locale": "pt"
+  },
+  "tests": "table-cell-multipage",
+  "evidence": [
+   "Dypsis decaryi"
+  ],
+  "long": true
+ },
+ {
+  "id": "arbor-dracaena-freq",
+  "pdf": "tests/corpus/third-party/zenodo/18880565-arborizacao-florestal.pdf",
+  "pages": 31,
+  "question": "In the species table of the Florestal urban-tree inventory (Tabela 1), what is the relative frequency (FREQUENCIA) of Dracaena spp.?",
+  "gold": "0,26%",
+  "score": {
+   "type": "contains",
+   "all": [
+    "0,26"
+   ]
+  },
+  "tests": "table-cell-multipage",
+  "evidence": [
+   "Dracaena spp."
+  ],
+  "long": true
+ },
+ {
+  "id": "arbor-roystonea",
+  "pdf": "tests/corpus/third-party/zenodo/18880565-arborizacao-florestal.pdf",
+  "pages": 31,
+  "question": "In the species table of the Florestal urban-tree inventory (Tabela 1), how many individuals of Roystonea oleracea (palmeira-imperial) are listed?",
+  "gold": "75",
+  "score": {
+   "type": "number",
+   "value": 75,
+   "tol": 0,
+   "locale": "pt"
+  },
+  "tests": "table-cell-multipage",
+  "evidence": [
+   "Roystonea oleracea"
+  ],
+  "long": true
+ },
+ {
+  "id": "arbor-heading-conclusoes",
+  "pdf": "tests/corpus/third-party/zenodo/18880565-arborizacao-florestal.pdf",
+  "pages": 31,
+  "question": "On which PDF page (counting from 1 at the first page of the file) does section 5. CONCLUSOES begin?",
+  "gold": "27",
+  "score": {
+   "type": "number",
+   "value": 27,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "heading-page",
+  "evidence": [
+   "5. CONCLUS"
+  ],
+  "evidence_page": 27,
+  "long": true
+ },
+ {
+  "id": "arbor-footnote-doi",
+  "pdf": "tests/corpus/third-party/zenodo/18880565-arborizacao-florestal.pdf",
+  "pages": 31,
+  "question": "A footnote repeated at the bottom of the pages says the article derives from the author's course-conclusion thesis (TCC) and that the data are in a public repository. What Zenodo DOI does that footnote give?",
+  "gold": "10.5281/zenodo.17939557",
+  "score": {
+   "type": "contains",
+   "all": [
+    "10.5281/zenodo.17939557"
+   ]
+  },
+  "tests": "footnote",
+  "evidence": [
+   "10.5281/zenodo.17939557"
+  ],
+  "long": true
+ },
+ {
+  "id": "elec-barrier-6",
+  "pdf": "tests/corpus/third-party/zenodo/19543243-electricity-policy-nigeria.pdf",
+  "pages": 13,
+  "question": "In section 2.2 (Barriers to the Policy), what is barrier number 6?",
+  "gold": "Offtake problems",
+  "score": {
+   "type": "contains",
+   "all": [
+    "offtake"
+   ]
+  },
+  "tests": "list-item",
+  "evidence": [
+   "Offtake problems"
+  ],
+  "evidence_page": 11,
+  "long": false
+ },
+ {
+  "id": "elec-objective-3",
+  "pdf": "tests/corpus/third-party/zenodo/19543243-electricity-policy-nigeria.pdf",
+  "pages": 13,
+  "question": "In section 1.1 (Aim and Objectives), what is the third listed objective?",
+  "gold": "Identify their achievements.",
+  "score": {
+   "type": "contains",
+   "all": [
+    "identify their achievements"
+   ]
+  },
+  "tests": "list-item",
+  "evidence": [
+   "Identify their achievements"
+  ],
+  "evidence_page": 2,
+  "long": false
+ },
+ {
+  "id": "elec-heading-barriers",
+  "pdf": "tests/corpus/third-party/zenodo/19543243-electricity-policy-nigeria.pdf",
+  "pages": 13,
+  "question": "On which PDF page (counting from 1 at the first page of the file) does section 2.2 Barriers to the Policy begin?",
+  "gold": "11",
+  "score": {
+   "type": "number",
+   "value": 11,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "heading-page",
+  "evidence": [
+   "Barriers to the Policy"
+  ],
+  "evidence_page": 11,
+  "long": false
+ },
+ {
+  "id": "manut-heading-33",
+  "pdf": "tests/corpus/third-party/zenodo/18749492-manutencao-estrategica.pdf",
+  "pages": 16,
+  "question": "On which PDF page (counting from 1 at the first page of the file) does section 3.3 begin (Inovacao tecnologica aplicada a manutencao e a resiliencia estrutural)?",
+  "gold": "9",
+  "score": {
+   "type": "number",
+   "value": 9,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "heading-page",
+  "evidence": [
+   "3.3 Inova"
+  ],
+  "evidence_page": 9,
+  "long": true
+ },
+ {
+  "id": "fw9-cert-item-3",
+  "pdf": "tests/corpus/third-party/irs/fw9-2024-03.pdf",
+  "pages": 6,
+  "question": "In Form W-9, Part II Certification, what does numbered item 3 say the person certifies?",
+  "gold": "I am a U.S. citizen or other U.S. person",
+  "score": {
+   "type": "contains",
+   "all": [
+    "u.s. citizen or other u.s. person"
+   ]
+  },
+  "tests": "list-item",
+  "evidence": [
+   "U.S. citizen or other U.S. person"
+  ],
+  "evidence_page": 1,
+  "long": false
+ },
+ {
+  "id": "f1040es-3rd-payment",
+  "pdf": "tests/corpus/third-party/irs/f1040es-2026.pdf",
+  "pages": 16,
+  "question": "According to the Form 1040-ES instructions, what is the due date of the 3rd estimated tax payment?",
+  "gold": "Sept. 15, 2026",
+  "score": {
+   "type": "regex",
+   "pattern": "sept(ember|\\.)?\\s*15,?\\s*2026"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "Sept. 15, 2026"
+  ],
+  "evidence_page": 5,
+  "long": true
+ },
+ {
+  "id": "f1040es-std-deduction",
+  "pdf": "tests/corpus/third-party/irs/f1040es-2026.pdf",
+  "pages": 16,
+  "question": "In the standard-deduction list of the 1040-ES worksheet instructions, for a married individual (or qualifying surviving spouse) where both spouses are 65 or older and blind, what is the amount?",
+  "gold": "$6,600",
+  "score": {
+   "type": "number",
+   "value": 6600,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "$6,600"
+  ],
+  "evidence_page": 2,
+  "long": true
+ },
+ {
+  "id": "slides-en-94pct",
+  "pdf": "tests/corpus/third-party/commons/training-of-trainers-slides.pdf",
+  "pages": 8,
+  "question": "In the Training of Trainers evaluation deck, under which slide title does the statement that 94% of participants intended to lead a training appear?",
+  "gold": "Intent to Apply Skills",
+  "score": {
+   "type": "contains",
+   "all": [
+    "intent to apply skills"
+   ]
+  },
+  "tests": "heading-association",
+  "evidence": [
+   "Almost all [94%]"
+  ],
+  "evidence_page": 5,
+  "long": false
+ },
+ {
+  "id": "slides-es-apoyo-2",
+  "pdf": "tests/corpus/third-party/commons/material-didactico-16-diapositivas.pdf",
+  "pages": 13,
+  "question": "The Spanish deck has two consecutive slides titled 'Apoyo psicosocial basico'. What is the second bullet on the second of those two slides?",
+  "gold": "Realizar intervenciones que apunten a fortalecer su autonomía.",
+  "score": {
+   "type": "contains",
+   "all": [
+    "fortalecer su autonomia"
+   ]
+  },
+  "tests": "list-item",
+  "evidence": [
+   "fortalecer su autonom"
+  ],
+  "evidence_page": 5,
+  "long": false
+ },
+ {
+  "id": "slides-es-centros",
+  "pdf": "tests/corpus/third-party/commons/material-didactico-16-diapositivas.pdf",
+  "pages": 13,
+  "question": "In the Spanish deck, on which PDF page (counting from 1) is the list of social-support resources that includes 'Centros comunitarios'?",
+  "gold": "9",
+  "score": {
+   "type": "number",
+   "value": 9,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "heading-page",
+  "evidence": [
+   "Centros comunitarios"
+  ],
+  "evidence_page": 9,
+  "long": false
+ },
+ {
+  "id": "arxiv-meanflowse-wer",
+  "pdf": "tests/corpus/third-party/arxiv/2509.23299v2.pdf",
+  "pages": 5,
+  "question": "In Table 2, what WER does MeanFlowSE obtain?",
+  "gold": "8.5",
+  "score": {
+   "type": "number",
+   "value": 8.5,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "MeanFlowSE"
+  ],
+  "evidence_page": 3,
+  "long": false
+ },
+ {
+  "id": "arxiv-dewey-third",
+  "pdf": "tests/corpus/third-party/arxiv/2502.12447v3.pdf",
+  "pages": 6,
+  "question": "According to the paper, Dewey describes several prerequisites for reflective thinking. What is the third prerequisite in the list?",
+  "gold": "Active, persistent consideration of ideas",
+  "score": {
+   "type": "contains",
+   "all": [
+    "active, persistent consideration of ideas"
+   ]
+  },
+  "tests": "list-item",
+  "evidence": [
+   "Active, persistent consideration of ideas"
+  ],
+  "long": false
+ },
+ {
+  "id": "arxiv-dcase-park",
+  "pdf": "tests/corpus/third-party/arxiv/2509.09931v1.pdf",
+  "pages": 3,
+  "question": "In Table I, what accuracy does the model named 'Device' reach on the Park scene?",
+  "gold": "72.75",
+  "score": {
+   "type": "number",
+   "value": 72.75,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "72.75"
+  ],
+  "evidence_page": 3,
+  "long": false
+ },
+ {
+  "id": "arxiv-dcase-constraint",
+  "pdf": "tests/corpus/third-party/arxiv/2509.09931v1.pdf",
+  "pages": 3,
+  "question": "What is the second DCASE system complexity constraint listed in the paper?",
+  "gold": "Maximum number of MACs per inference: 30 MMAC",
+  "score": {
+   "type": "contains",
+   "all": [
+    "30 mmac"
+   ]
+  },
+  "tests": "list-item",
+  "evidence": [
+   "30 MMAC"
+  ],
+  "evidence_page": 1,
+  "long": false
+ },
+ {
+  "id": "usgs-criterion-3",
+  "pdf": "tests/corpus/third-party/usgs/fs20243057.pdf",
+  "pages": 2,
+  "question": "What is the third criterion for including a well in the Climate Response Network?",
+  "gold": "Known well construction",
+  "score": {
+   "type": "contains",
+   "all": [
+    "known well construction"
+   ]
+  },
+  "tests": "list-item",
+  "evidence": [
+   "Known well construction"
+  ],
+  "evidence_page": 2,
+  "long": false
+ },
+ {
+  "id": "gen-ks-step-3",
+  "pdf": "tests/corpus/generated/kitchen-sink/out/libreoffice.pdf",
+  "pages": 3,
+  "question": "In the section Listas, what is the third step of the ordered (numbered) list?",
+  "gold": "Comparar a extração com o original",
+  "score": {
+   "type": "contains",
+   "all": [
+    "comparar a extracao com o original"
+   ]
+  },
+  "tests": "list-item",
+  "evidence": [
+   "Comparar a extração com o original"
+  ],
+  "long": false
+ },
+ {
+  "id": "gen-recife-july",
+  "pdf": "tests/corpus/generated/hard-tables/out/libreoffice.pdf",
+  "pages": 3,
+  "question": "What is the mean temperature of Recife in July, according to the monthly temperature table?",
+  "gold": "24,8",
+  "score": {
+   "type": "number",
+   "value": 24.8,
+   "tol": 0,
+   "locale": "pt"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "24,8"
+  ],
+  "long": false
+ },
+ {
+  "id": "gen-margem-s2-2024",
+  "pdf": "tests/corpus/generated/hard-tables/out/libreoffice.pdf",
+  "pages": 3,
+  "question": "In the table with merged cells, what is the net margin (margem liquida) of the 2nd semester (2o semestre) of 2024?",
+  "gold": "22,1",
+  "score": {
+   "type": "number",
+   "value": 22.1,
+   "tol": 0,
+   "locale": "pt"
+  },
+  "tests": "table-merged",
+  "evidence": [
+   "22,1"
+  ],
+  "long": false
+ },
+ {
+  "id": "gen-two-col-continuation",
+  "pdf": "tests/corpus/generated/two-columns/out/libreoffice.pdf",
+  "pages": 5,
+  "question": "In the long paragraph of the section Ordem de leitura, the first column ends mid-sentence. What does the continuation in the second column go on to describe?",
+  "gold": "authentication, authorization and auditing mechanisms",
+  "score": {
+   "type": "contains",
+   "all": [
+    "autentica",
+    "autoriza",
+    "auditoria"
+   ]
+  },
+  "tests": "cross-column",
+  "evidence": [
+   "mecanismos de autenticação"
+  ],
+  "long": false
+ }
+]
