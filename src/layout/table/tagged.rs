@@ -31,6 +31,10 @@ struct Found {
 }
 
 impl Found {
+    /// A cell of the tree with no word on the page (achado 043).
+    fn is_empty(&self) -> bool {
+        self.words.is_empty()
+    }
     fn left(&self) -> f32 {
         self.words
             .iter()
@@ -91,6 +95,41 @@ pub(super) fn rebuild(
     geo: &Body,
     joinable: impl Fn(usize) -> bool,
 ) -> Option<(Vec<usize>, Body)> {
+    let (all, rows) = collect(page, blocks, joinable)?;
+    let placed = place(&rows)?;
+    let nrows = rows.len();
+    let ncols = placed.ncols;
+    if nrows < 2 || ncols < 2 {
+        return None;
+    }
+    let consistent = match geo {
+        // Same columns. Rows may differ: geometry counts the physical lines of a wrapped
+        // or two-level header as rows of their own (tables-ii: Chrome T1 8 rows against
+        // 7 `TR`, LibreOffice tagged T9 7 against 6), and puts two cells of a rowspan
+        // in one (LibreOffice tagged T3: 6 against 7), achado 029.
+        Body::Grid { align, .. } => align.len() == ncols,
+        // A layout block, or a grid the tags fill completely: every row has a cell in
+        // every column. Google Docs (achado 039) wraps cells at a pitch (1.72 em) close to
+        // the padded row pitch, so the geometry cannot tell wrapped lines from rows; its
+        // tags hold every cell, and since achado 043 the empty ones too (a colour column).
+        Body::Layout { .. } => merged(&rows) || rows.iter().all(|row| row.len() == ncols),
+    };
+    if !consistent || !reads_in_order(&rows, &placed.cols) {
+        return None;
+    }
+    Some((all, grid(&rows, &placed)?))
+}
+
+/// The cells of the tag table that holds the words of `blocks`, and the blocks of the
+/// table (`blocks` plus the joinable ones outside), ascending. Rows are in tree order,
+/// renumbered over the rows seen on this page; a cell the tree has without words on the
+/// page is kept, empty (achado 043). `None` when a word of `blocks` is in no cell or in
+/// several tables, or a block outside has only some of its words in the table.
+fn collect(
+    page: &Page,
+    blocks: &[usize],
+    joinable: impl Fn(usize) -> bool,
+) -> Option<(Vec<usize>, Vec<Vec<Found>>)> {
     let words_of = |b: usize| {
         page.blocks
             .get(b)
@@ -145,7 +184,24 @@ pub(super) fn rebuild(
                 .push(w.clone());
         }
     }
-    // Rows in tree order, renumbered over the rows seen on this page.
+    // The cells with no word on the page. Only those of rows that have words: a row the
+    // tree lists without any word (every cell empty) is a row of the table too, but the
+    // tree is trusted for it only between rows that have text, so a stray empty `TR` at
+    // either end (a spacer) does not become a row of blanks.
+    let (first, last) = (
+        by_cell.keys().next().map(|k| k.0)?,
+        by_cell.keys().next_back().map(|k| k.0)?,
+    );
+    for tag in page
+        .tag_cells
+        .iter()
+        .filter(|t| t.table == table && (first..=last).contains(&t.row))
+    {
+        by_cell.entry((tag.row, tag.cell)).or_insert_with(|| Found {
+            tag: *tag,
+            words: Vec::new(),
+        });
+    }
     let mut rows: Vec<Vec<Found>> = Vec::new();
     let mut last_row = None;
     for ((row, _), f) in by_cell {
@@ -157,34 +213,31 @@ pub(super) fn rebuild(
             r.push(f);
         }
     }
-    let placed = place(&rows)?;
+    Some((all, rows))
+}
+
+/// Whether any cell of the rows spans more than one row or column.
+fn merged(rows: &[Vec<Found>]) -> bool {
+    let nrows = rows.len();
+    rows.iter()
+        .enumerate()
+        .flat_map(|(r, row)| row.iter().map(move |f| (r, f)))
+        .any(|(r, f)| spans(f, r, nrows) != (1, 1))
+}
+
+/// Row and column span of a cell of row `r` among `nrows`: the row span never passes
+/// the last row.
+fn spans(f: &Found, r: usize, nrows: usize) -> (usize, usize) {
+    let rs = (f.tag.row_span as usize).clamp(1, nrows.saturating_sub(r).max(1));
+    (rs, f.tag.col_span as usize)
+}
+
+/// The grid of placed tag rows: header rows, cells with their spans flattened, column
+/// alignment. `None` when the cells do not make a grid.
+fn grid(rows: &[Vec<Found>], placed: &Placed) -> Option<Body> {
     let nrows = rows.len();
     let ncols = placed.ncols;
     if nrows < 2 || ncols < 2 {
-        return None;
-    }
-    let spans = |f: &Found, r: usize| -> (usize, usize) {
-        let rs = (f.tag.row_span as usize).clamp(1, nrows - r);
-        (rs, f.tag.col_span as usize)
-    };
-    let merged = rows
-        .iter()
-        .enumerate()
-        .flat_map(|(r, row)| row.iter().map(move |f| (r, f)))
-        .any(|(r, f)| spans(f, r) != (1, 1));
-    let consistent = match geo {
-        // Same columns. Rows may differ: geometry counts the physical lines of a wrapped
-        // or two-level header as rows of their own (tables-ii: Chrome T1 8 rows against
-        // 7 `TR`, LibreOffice tagged T9 7 against 6), and puts two cells of a rowspan
-        // in one (LibreOffice tagged T3: 6 against 7), achado 029.
-        Body::Grid { align, .. } => align.len() == ncols,
-        // A layout block, or a grid the tags fill completely: every row has a cell in
-        // every column. Google Docs (achado 039) wraps cells at a pitch (1.72 em) close to
-        // the padded row pitch, so the geometry cannot tell wrapped lines from rows; its
-        // tags hold every cell, empty ones included.
-        Body::Layout { .. } => merged || rows.iter().all(|row| row.len() == ncols),
-    };
-    if !consistent || !reads_in_order(&rows, &placed.cols) {
         return None;
     }
     let head = rows
@@ -193,7 +246,7 @@ pub(super) fn rebuild(
         .count()
         .clamp(1, nrows - 1);
 
-    let size = median_size(&rows)?;
+    let size = median_size(rows)?;
     let tol = (ALIGN_EM * size).max(ALIGN_MIN_PT);
     let mut cells = Vec::new();
     // Alignment is measured on the cells of one column only (spanning cells would mix
@@ -201,7 +254,7 @@ pub(super) fn rebuild(
     let mut sparse: Vec<Vec<Cell>> = vec![vec![Cell::new(); ncols]; nrows];
     for (r, row) in rows.iter().enumerate() {
         for (f, &col) in row.iter().zip(&placed.cols[r]) {
-            let (row_span, col_span) = spans(f, r);
+            let (row_span, col_span) = spans(f, r, nrows);
             let content = cell_lines(&f.words, size);
             if col_span == 1 {
                 sparse[r][col] = content.clone();
@@ -217,14 +270,11 @@ pub(super) fn rebuild(
     }
     let flat = flatten(nrows, ncols, head, &cells)?;
     let align = column_aligns(&sparse, ncols, head, tol);
-    Some((
-        all,
-        Body::Grid {
-            align,
-            rows: flat,
-            header: head,
-        },
-    ))
+    Some(Body::Grid {
+        align,
+        rows: flat,
+        header: head,
+    })
 }
 
 /// Column of each cell, row by row, and the number of columns.
@@ -301,7 +351,7 @@ fn place(rows: &[Vec<Found>]) -> Option<Placed> {
     let mut range: Vec<Option<(f32, f32)>> = vec![None; ncols];
     for (r, row) in rows.iter().enumerate().filter(|(r, _)| complete[*r]) {
         for (f, &c) in row.iter().zip(&cols[r]) {
-            if cs(f) == 1 {
+            if cs(f) == 1 && !f.is_empty() {
                 let e = range[c].get_or_insert((f.left(), f.right()));
                 *e = (e.0.min(f.left()), e.1.max(f.right()));
             }
@@ -316,7 +366,7 @@ fn place(rows: &[Vec<Found>]) -> Option<Placed> {
         let mut rc = Vec::with_capacity(row.len());
         for f in row {
             let (h, w) = (rs(f, r), cs(f));
-            let col = if complete[r] {
+            let col = if complete[r] || f.is_empty() {
                 while !occ.free(r, at, 1, 1) {
                     at += 1;
                 }
@@ -354,8 +404,12 @@ fn place(rows: &[Vec<Found>]) -> Option<Placed> {
 fn reads_in_order(rows: &[Vec<Found>], cols: &[Vec<usize>]) -> bool {
     let mut prev_top = f32::NEG_INFINITY;
     for (row, rc) in rows.iter().zip(cols) {
-        let mut order: Vec<(usize, f32)> =
-            row.iter().zip(rc).map(|(f, &c)| (c, f.centre())).collect();
+        let mut order: Vec<(usize, f32)> = row
+            .iter()
+            .zip(rc)
+            .filter(|(f, _)| !f.is_empty())
+            .map(|(f, &c)| (c, f.centre()))
+            .collect();
         order.sort_by_key(|x| x.0);
         if order.windows(2).any(|p| p[0].1 >= p[1].1) {
             return false;

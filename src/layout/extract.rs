@@ -451,7 +451,7 @@ impl PageSignals {
         let mut struct_cell = BTreeMap::new();
         let mut tables = 0;
         for e in tree {
-            collect_struct_cells(e, &mut tables, &mut struct_cell, 0);
+            collect_struct_cells(e, &mut tables, &mut struct_cell, &mut Vec::new(), 0);
         }
         PageSignals {
             char_obj,
@@ -649,6 +649,7 @@ fn collect_struct_cells(
     e: &Elem,
     tables: &mut u32,
     out: &mut BTreeMap<i32, TagCell>,
+    all: &mut Vec<TagCell>,
     depth: usize,
 ) {
     if depth >= MAX_DEPTH {
@@ -656,7 +657,7 @@ fn collect_struct_cells(
     }
     if e.kind != "Table" {
         for c in &e.children {
-            collect_struct_cells(c, tables, out, depth + 1);
+            collect_struct_cells(c, tables, out, all, depth + 1);
         }
         return;
     }
@@ -673,7 +674,7 @@ fn collect_struct_cells(
                     .map(|r| (r, c.kind == "THead")),
             ),
             // Caption and anything else: may hold a nested table, never a cell.
-            _ => collect_struct_cells(c, tables, out, depth + 1),
+            _ => collect_struct_cells(c, tables, out, all, depth + 1),
         }
     }
     for (ri, (row, head)) in rows.iter().enumerate() {
@@ -684,7 +685,7 @@ fn collect_struct_cells(
         for (ci, cell) in cells.enumerate() {
             // Nested tables first, so their cells keep their MCIDs.
             for c in &cell.children {
-                collect_struct_cells(c, tables, out, depth + 3);
+                collect_struct_cells(c, tables, out, all, depth + 3);
             }
             let tc = TagCell {
                 table,
@@ -694,6 +695,7 @@ fn collect_struct_cells(
                 row_span: span(cell.num_attr("Table", "RowSpan")),
                 header: *head || cell.kind == "TH",
             };
+            all.push(tc);
             let mut mcids = Vec::new();
             subtree_mcids(cell, &mut mcids, 0);
             for m in mcids {
@@ -701,6 +703,17 @@ fn collect_struct_cells(
             }
         }
     }
+}
+
+/// Every cell of every `Table` in the tree, in tree order, including cells with no content
+/// on the page (achado 043). Google Docs writes a `TD > P` with an empty text object for a
+/// colour column; its MCID has no char, so no word carries the cell.
+pub fn tag_cells(tree: &[Elem]) -> Vec<TagCell> {
+    let (mut tables, mut all) = (0, Vec::new());
+    for e in tree {
+        collect_struct_cells(e, &mut tables, &mut BTreeMap::new(), &mut all, 0);
+    }
+    all
 }
 
 /// A `/ColSpan` or `/RowSpan` value: a positive integer, 1 otherwise. Capped, since a

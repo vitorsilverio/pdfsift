@@ -816,12 +816,15 @@ fn column_aligns(grid: &[Vec<Cell>], ncols: usize, head: usize, tol: f32) -> Vec
     (0..ncols)
         .map(|c| {
             let a = alignment(grid, c, tol);
-            let numeric = grid
+            // A column with nothing below the header has no numbers to lean on (achado
+            // 043: a colour column of empty cells).
+            let body: Vec<&Cell> = grid
                 .iter()
                 .skip(head)
                 .filter_map(|row| row.get(c))
                 .filter(|x| !x.is_empty())
-                .all(|x| x.iter().all(|l| is_numeric(l)));
+                .collect();
+            let numeric = !body.is_empty() && body.iter().all(|x| x.iter().all(|l| is_numeric(l)));
             match (a.left, a.right, a.center) {
                 (_, true, _) if numeric => Align::Right,
                 (true, _, _) => Align::Left,

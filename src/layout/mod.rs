@@ -52,6 +52,10 @@ pub fn analyze_document(doc: &PdfDocument, raw: Option<&RawDoc>) -> Vec<Page> {
                 chars,
                 path_marks: extract::page_path_marks(&page, &fr),
                 rules: extract::page_rules(&page, &fr),
+                tag_cells: rp
+                    .as_ref()
+                    .map(|r| extract::tag_cells(&r.structure()))
+                    .unwrap_or_default(),
             };
             // The iterator loads the next page (where PDFium can stall) before the
             // closure runs, so the page named is the one after this.
@@ -360,4 +364,8 @@ pub struct Page {
     /// gutters with them (achado 012) and table detection reads them as confirmation
     /// of column boundaries and header spans (achado 030).
     pub rules: Vec<Rect>,
+    /// Every cell of the structure tree's tables on this page, empty ones included
+    /// (achado 043): a `TD` with no text (a colour column) has no word to carry its
+    /// [`TagCell`], so the cells found through words alone miss it.
+    pub tag_cells: Vec<TagCell>,
 }

@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::columns::{self, Region};
 use super::furniture;
-use super::{Block, Char, Line, Page, Rect, Style, Word, frame, math, turned};
+use super::{Block, Char, Line, Page, Rect, Style, TagCell, Word, frame, math, turned};
 
 // ---------------------------------------------------------------- words
 
@@ -992,6 +992,8 @@ pub struct PagePrimitives {
     pub path_marks: Vec<Rect>,
     /// Thin horizontal vector lines ([`super::extract::page_rules`]).
     pub rules: Vec<Rect>,
+    /// Cells of the structure tree's tables, empty ones included (achado 043).
+    pub tag_cells: Vec<TagCell>,
 }
 
 /// Layout of a whole document: characters → words per page; page furniture
@@ -1108,6 +1110,7 @@ pub fn layout_document(mut pages: Vec<PagePrimitives>) -> Vec<Page> {
                 furniture,
                 chars: p.chars,
                 rules: p.rules,
+                tag_cells: p.tag_cells,
             };
             math::linear_fractions(&mut page);
             page
