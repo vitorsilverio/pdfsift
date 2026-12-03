@@ -1177,7 +1177,9 @@ fn blob(f: impl Fn(*mut u8, c_ulong, *mut c_ulong) -> FPDF_BOOL) -> Option<Vec<u
 pub fn decode_text_string(raw: &[u8]) -> String {
     if let Some(rest) = raw.strip_prefix(&[0xFE, 0xFF]) {
         let units: Vec<u16> = rest
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|p| u16::from_be_bytes([p[0], p[1]]))
             .collect();
         return String::from_utf16_lossy(&units);

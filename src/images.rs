@@ -276,7 +276,13 @@ pub fn translucent_alpha(rendered: &NativePixels) -> Option<Vec<u8>> {
     if rendered.channels != 4 {
         return None;
     }
-    let alpha: Vec<u8> = rendered.data.chunks_exact(4).map(|p| p[3]).collect();
+    let alpha: Vec<u8> = rendered
+        .data
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|p| p[3])
+        .collect();
     alpha.iter().any(|&a| a < 255).then_some(alpha)
 }
 
@@ -313,7 +319,7 @@ pub fn png_from_pixels(px: &NativePixels) -> Option<Vec<u8>> {
     if n == 0 || !matches!(ch, 1 | 3 | 4) || px.data.len() != n * ch {
         return None;
     }
-    let opaque = ch != 4 || px.data.chunks_exact(4).all(|p| p[3] == 255);
+    let opaque = ch != 4 || px.data.as_chunks::<4>().0.iter().all(|p| p[3] == 255);
     let grey = ch == 1
         || px
             .data
@@ -334,7 +340,12 @@ pub fn png_from_pixels(px: &NativePixels) -> Option<Vec<u8>> {
         ),
         (_, false, true) => (
             png::ColorType::GrayscaleAlpha,
-            px.data.chunks_exact(4).flat_map(|p| [p[0], p[3]]).collect(),
+            px.data
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(|p| [p[0], p[3]])
+                .collect(),
         ),
         (_, false, false) => (png::ColorType::Rgba, px.data.clone()),
     };
@@ -362,7 +373,10 @@ pub fn png_from_bgra(bgra: &[u8], width: usize, height: usize, stride: usize) ->
     }
     let mut data = Vec::with_capacity(width * height * 3);
     for row in 0..height {
-        for p in bgra[row * stride..row * stride + width * 4].chunks_exact(4) {
+        for p in bgra[row * stride..row * stride + width * 4]
+            .as_chunks::<4>()
+            .0
+        {
             data.extend_from_slice(&[p[2], p[1], p[0]]);
         }
     }

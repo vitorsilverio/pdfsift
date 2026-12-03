@@ -756,7 +756,7 @@ fn run_one(dir: &Path, seed: u64, corpus: &[PathBuf]) -> Outcome {
     };
     let elapsed = start.elapsed();
     let stderr = reader.join().unwrap_or_default();
-    let what = format!("{origin}, args {:?}", &args);
+    let what = format!("{origin}, args {:?}", args);
     let failure = match status {
         None => Some(format!("timed out after {TIMEOUT:?} ({what})")),
         Some(s) => match s.code() {

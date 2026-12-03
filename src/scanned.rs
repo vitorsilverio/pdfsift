@@ -286,7 +286,7 @@ pub fn render_page_png(page: &PdfPage) -> anyhow::Result<Vec<u8>> {
         bitmap.height().max(0) as usize,
     );
     let bytes = bitmap.as_raw_bytes();
-    let stride = if bh > 0 { bytes.len() / bh } else { 0 };
+    let stride = bytes.len().checked_div(bh).unwrap_or(0);
     if bw == 0 || stride < bw * 4 {
         anyhow::bail!("the PDF engine drew an empty image");
     }

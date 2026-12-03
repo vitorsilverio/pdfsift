@@ -565,7 +565,7 @@ pub fn render_region_png(
         bitmap.height().max(0) as usize,
     );
     let bytes = bitmap.as_raw_bytes();
-    let stride = if bh > 0 { bytes.len() / bh } else { 0 };
+    let stride = bytes.len().checked_div(bh).unwrap_or(0);
     crate::images::png_from_bgra(&bytes, bw, bh, stride)
         .ok_or_else(|| anyhow::anyhow!("the figure image cannot be encoded as PNG"))
 }
