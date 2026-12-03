@@ -1,0 +1,24 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.vitorsilverio/pdfsift",
+  "title": "pdfsift",
+  "description": "Converts PDF to structured Markdown or JSON for LLM agents. Offline, heuristics only.",
+  "repository": {
+    "url": "https://github.com/vitorsilverio/pdfsift",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/vitorsilverio/pdfsift",
+  "version": "0.7.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@vitorsilverio/pdfsift",
+      "version": "0.7.0",
+      "runtimeHint": "npx",
+      "transport": { "type": "stdio" },
+      "packageArguments": [
+        { "type": "positional", "value": "mcp" }
+      ]
+    }
+  ]
+}
