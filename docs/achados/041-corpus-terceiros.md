@@ -140,7 +140,7 @@ e a tabela "What Name and Number To Give the Requester" (duas metades em página
 
 ### 7. Slide de título com texto sombreado (`commons-material-es`, p. 1)
 
-O slide 1 do PowerPoint desenha o texto duas vezes (sombra). Saída do pdfsift: `Atención integral de la` / `Atención integral de la salud` / `salud ante situaciones de` / `ante situaciones de violencias`… (cada linha duplicada, parcialmente). O `pdftotext` interleava as letras (`Atención integral de la apAnotetrenmgsvcsaoii…`), então aqui os dois falham; o pdfsift só falha de forma menos grave. Os outros 12 slides: 5/5 parágrafos e 5/5 títulos.
+O slide 1 do PowerPoint desenha o texto duas vezes (sombra). Saída do pdfsift: `Atención integral de la` / `Atención integral de la salud` / `salud ante situaciones de` / `ante situaciones de violencias`… (cada linha duplicada, parcialmente). O `pdftotext` interleava as letras (`Atención integral de la apAnotetrenmgsvcsaoii…`), então aqui os dois falham; o pdfsift só falha de forma menos grave. Os outros 12 slides: 5/5 parágrafos e 5/5 títulos. O slide 13 (encerramento só com logotipos, texto em curvas) sai com `<!-- pdfsift: page 13 has no text -->`; é correto e inofensivo, mas `tests/scanned_pages.rs` ("nenhum PDF do corpus gera aviso de página sem texto") precisou de uma exceção para ele.
 
 ## Limitações
 
@@ -162,5 +162,5 @@ O slide 1 do PowerPoint desenha o texto duas vezes (sombra). Saída do pdfsift: 
 
 - `evals/third_party.py`, `evals/third_party/*.json` (8 gabaritos), este achado.
 - `tests/corpus/third-party/{irs,census,zenodo,commons}/*.pdf` (8 PDFs, 5,6 MB no total), `tests/corpus/MANIFEST.toml`, `THIRD_PARTY_LICENSES`, `docs/corpus.md`.
-- `tests/footnotes.rs`: contagens esperadas (W-9: 2/1; Census: 3/1) com comentário.
+- `tests/footnotes.rs`: contagens esperadas (W-9: 2/1; Census: 3/1) com comentário; `tests/scanned_pages.rs`: exceção para o slide 13 do deck em espanhol.
 - `tests/snapshots/third-party/{irs,census,zenodo,commons}/*`.
