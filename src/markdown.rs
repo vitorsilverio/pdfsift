@@ -257,6 +257,16 @@ fn tag_level(page: &Page, b: &Block) -> Option<u8> {
     (*n * 2 > total).then(|| u8::try_from(level).unwrap_or(6))
 }
 
+/// A block that starts with a list marker (`1.`, `•`) and is neither bold nor larger
+/// than the body text. An outline entry or a heading tag on it does not make it a
+/// heading: Google Docs gives numbered list items the heading style and tags them
+/// `H1` and bookmarks them (finding 049), while the page shows them as body-size
+/// regular text. A numbered heading that is typographically a heading (bold or
+/// bigger) keeps the source's verdict.
+fn plain_list_item(b: &Block, body: f32) -> bool {
+    starts_with_list_marker(b) && !b.style.bold && b.size <= body * (1.0 + SIZE_TOL)
+}
+
 /// Short, not a sentence, not a list item or code.
 fn heading_shaped(b: &Block, max_lines: usize) -> bool {
     let text = block_text(b);
@@ -455,6 +465,17 @@ fn headings(
         // else (or the titles were rewritten): do not trust it.
         !found.is_empty() && found.len() * 2 >= outline.len()
     };
+    // The outline and the tags can both be wrong about a list item (finding 049).
+    let not_list_item = |hs: Vec<(BlockId, u8)>| -> Vec<(BlockId, u8)> {
+        hs.into_iter()
+            .filter(|&((pi, bi), _)| {
+                !pages
+                    .get(pi)
+                    .and_then(|p| p.blocks.get(bi))
+                    .is_some_and(|b| plain_list_item(b, body))
+            })
+            .collect()
+    };
     let tagged = || -> Vec<(BlockId, u8)> {
         pages
             .iter()
@@ -475,10 +496,10 @@ fn headings(
     };
     match source {
         HeadingSource::Outline => (
-            with_title(outline_levels(pages, outline, body)),
+            with_title(not_list_item(outline_levels(pages, outline, body))),
             HeadingSource::Outline,
         ),
-        HeadingSource::Tags => (with_title(tagged()), HeadingSource::Tags),
+        HeadingSource::Tags => (with_title(not_list_item(tagged())), HeadingSource::Tags),
         HeadingSource::Typography => (
             typo_levels(&typo_candidates(pages, body)),
             HeadingSource::Typography,
@@ -486,9 +507,9 @@ fn headings(
         HeadingSource::Auto => {
             let o = outline_levels(pages, outline, body);
             if use_outline(&o) {
-                return (with_title(o), HeadingSource::Outline);
+                return (with_title(not_list_item(o)), HeadingSource::Outline);
             }
-            let t = tagged();
+            let t = not_list_item(tagged());
             if !t.is_empty() {
                 return (with_title(t), HeadingSource::Tags);
             }
