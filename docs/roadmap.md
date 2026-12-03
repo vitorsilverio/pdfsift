@@ -164,6 +164,11 @@ Microtarefas, 1ª leva (agentes em paralelo):
 - [x] **0.6.0-d** (`agent/rotacao`, achado 037): `/Rotate` 90/180/270, CropBox/MediaBox deslocados, texto girado nas margens (carimbo do arXiv), no corpus e na extração
 - [x] **0.6.0-e** (`agent/schema-json`, achado 038): `schema: 1`, `docs/schema/pdfsift.schema.json`, teste que valida a saída de todo o corpus contra o schema; conferir `--no-images` e os comentários contra a decisão 0010
 
+Relato de um colega (PDF do Google Docs, fora do repositório):
+- [x] **0.6.0-f** (`agent/gdocs`, achado 039): entrelinha folgada medida nas quebras de linha (espaçamento 1,5); tabelas com fios e células com respiro, pelas tags ou por linhas encaixotadas; frações em destaque em forma linear; corpus `loose-layout`
+- [x] Caracteres acima de U+FFFF (pares substitutos) e letras matemáticas como letras comuns (decisão 0010)
+- Próximo (depois da 0.6.0): juntar pelas tags as tabelas que atravessam páginas; grades de tags com células vazias
+
 2ª leva: **0.6.0-z** (coordenador): README, CHANGELOG, release.
 
 ### 0.7.0: 1.0 candidata (contrato escrito e benchmarks)
