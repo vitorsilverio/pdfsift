@@ -50,12 +50,11 @@ Só o que está dentro da CropBox aparece na tela e na impressão. As marcas de 
 
 Os cabeçalhos das colunas numéricas estão girados de noventa graus.
 
-```
-Método                         Precisão  Revocação  Medida F
-Lexical                        0,71      0,65      0,68
-Posição                        0,80      0,73      0,76
-Faixas                         0,90      0,86      0,88
-```
+| Método | Precisão | Revocação | Medida F |
+|---|---:|---:|---:|
+| Lexical | 0,71 | 0,65 | 0,68 |
+| Posição | 0,80 | 0,73 | 0,76 |
+| Faixas | 0,90 | 0,86 | 0,88 |
 
 O parágrafo depois da tabela volta ao texto horizontal.
 

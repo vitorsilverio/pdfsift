@@ -342,6 +342,7 @@ mod tests {
                 len: 5,
                 chars: 0..0,
                 figure: None,
+                flat: false,
             })
             .collect();
         Line {

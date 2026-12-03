@@ -788,8 +788,16 @@ struct Aligned {
 }
 
 fn alignment(grid: &[Vec<Cell>], c: usize, tol: f32) -> Aligned {
+    // A cell of laid-flat turned text is placed by its glyphs' extent across their
+    // reading direction, which neither starts nor ends where a flat cell's text would:
+    // it is no evidence of alignment either way (achado 047). It still belongs to the
+    // column, which was found by the empty stripes.
     let edges: Vec<(f32, f32)> = grid
         .iter()
+        .filter(|row| {
+            row.get(c)
+                .is_none_or(|cell| !cell.iter().flatten().all(|w| w.flat))
+        })
         .filter_map(|row| row.get(c).and_then(cell_edges))
         .collect();
     if edges.len() < 2 {
@@ -1524,10 +1532,27 @@ mod tests {
                 len: t.chars().count(),
                 chars: 0..0,
                 figure: None,
+                flat: false,
             });
             x += w + 0.25 * SIZE;
         }
         out
+    }
+
+    /// A laid-flat header (turned text) is no alignment evidence: its x-extent depends
+    /// on the substituted font's ascent and descent, which differ between platforms
+    /// (achado 047). The same column with an ordinary header 0.9 pt off is not aligned.
+    #[test]
+    fn a_flat_header_does_not_break_column_alignment() {
+        let cell = |text: &str, x: f32, flat: bool| -> Cell {
+            let mut ws = words(text, x, 100.0);
+            ws.iter_mut().for_each(|w| w.flat = flat);
+            vec![ws]
+        };
+        let body = |x: f32| vec![cell("0,71", x, false)];
+        let col = |head: Cell| vec![vec![head], body(222.0), body(222.0), body(222.0)];
+        assert!(alignment(&col(cell("Pr", 222.9, true)), 0, ALIGN_MIN_PT).left);
+        assert!(!alignment(&col(cell("Pr", 222.9, false)), 0, ALIGN_MIN_PT).left);
     }
 
     fn line(text: &str, x: f32, base: f32) -> Line {

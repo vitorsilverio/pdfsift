@@ -634,6 +634,7 @@ mod tests {
             len: text.chars().count(),
             chars: 0..0,
             figure: None,
+            flat: false,
         }
     }
 

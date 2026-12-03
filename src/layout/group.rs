@@ -126,6 +126,7 @@ pub fn words_with_hints(chars: &[Char]) -> (Vec<Word>, Vec<furniture::Hint>) {
             len: 1,
             chars: i..i + 1,
             figure: c.source.figure,
+            flat: false,
         });
         space_pending = false;
         last_left = c.bbox.left;
@@ -497,6 +498,7 @@ pub fn attach_path_markers(lines: &mut [Line], marks: &[Rect]) {
                     // Drawn, not text: no chars.
                     chars: 0..0,
                     figure: None,
+                    flat: false,
                 },
             );
             l.bbox = l.bbox.union(m);
@@ -1012,9 +1014,13 @@ pub fn layout_document(mut pages: Vec<PagePrimitives>) -> Vec<Page> {
         .iter_mut()
         .map(|p| {
             let mut margin = vec![false; p.chars.len()];
-            for r in turned::lay_flat(&mut p.chars).iter().filter(|r| r.margin) {
+            let mut flat = vec![false; p.chars.len()];
+            for r in &turned::lay_flat(&mut p.chars) {
                 for &i in &r.chars {
-                    if let Some(m) = margin.get_mut(i) {
+                    if let Some(f) = flat.get_mut(i) {
+                        *f = true;
+                    }
+                    if let Some(m) = margin.get_mut(i).filter(|_| r.margin) {
                         *m = true;
                     }
                 }
@@ -1022,7 +1028,8 @@ pub fn layout_document(mut pages: Vec<PagePrimitives>) -> Vec<Page> {
             let (ws, hs) = words_with_hints(&p.chars);
             let mut kept = (Vec::new(), Vec::new());
             let mut aside = Vec::new();
-            for (w, h) in ws.into_iter().zip(hs) {
+            for (mut w, h) in ws.into_iter().zip(hs) {
+                w.flat = flat.get(w.chars.start).copied().unwrap_or(false);
                 if margin.get(w.chars.start).copied().unwrap_or(false) {
                     aside.push(w);
                 } else {

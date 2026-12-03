@@ -216,6 +216,7 @@ fn synthetic(text: &str, at: &Line, glued: bool) -> Word {
         len: text.chars().count(),
         chars: 0..0,
         figure: None,
+        flat: false,
     }
 }
 
@@ -323,6 +324,7 @@ mod tests {
             len: text.chars().count(),
             chars: 0..0,
             figure: None,
+            flat: false,
         }
     }
 

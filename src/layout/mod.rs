@@ -299,6 +299,10 @@ pub struct Word {
     /// Every char of the word is inside the same figure form XObject
     /// ([`CharSource::figure`]). Column detection treats figure text apart (achado 012).
     pub figure: Option<Figure>,
+    /// Laid flat from turned text ([`turned::lay_flat`], achado 037): its x-extent is
+    /// the extent of the turned glyphs across their reading direction, not a measured
+    /// text width, so a table must not judge column alignment by it (achado 047).
+    pub flat: bool,
 }
 
 /// Words that share a baseline (superscripts and subscripts included), left to right.

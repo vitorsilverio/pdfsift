@@ -902,6 +902,7 @@ mod tests {
             len: text.chars().count().max(1),
             chars: 0..0,
             figure: None,
+            flat: false,
         }
     }
 
