@@ -724,7 +724,8 @@ fn collect_struct_cells(
 /// several belongs to the claimant that has no MCID of its own to stand on (it is on this
 /// page only through this one): an element that also has an MCID no one else lists is on
 /// the page through that one, and its claim is the foreign page's. With no such single
-/// claimant the MCID is dropped.
+/// claimant the MCID is dropped; when every claimant has an MCID of its own, the first cell
+/// keeps it.
 fn resolve_claims(
     claims: BTreeMap<i32, Vec<TagCell>>,
     others: &[Vec<i32>],
@@ -756,6 +757,14 @@ fn resolve_claims(
             }
             (_, [only], 0) => {
                 out.insert(*m, **only);
+            }
+            // Every claimant stands on MCIDs of its own (a paragraph that runs over the page
+            // break lists the MCIDs of both pages, LibreOffice tagged T9): nothing tells them
+            // apart, and the first cell keeps it, as before achado 043.
+            (_, [], 0) => {
+                if let Some(first) = who.first() {
+                    out.insert(*m, *first);
+                }
             }
             _ => {}
         }
@@ -1453,5 +1462,56 @@ mod tests {
             (1, 0, 2, false)
         );
         assert_eq!(c(4).table, 0);
+    }
+
+    /// Chrome repeats a `thead` on every page and PDFium lists all the header's MCIDs, those
+    /// of the other page too (achado 043): the header cell of page 2 holds 15 (page 1's
+    /// number) and 8 (its own); on page 2, 15 is the number of a body cell, and on another
+    /// page 8 could be a heading's.
+    #[test]
+    fn mcids_listed_for_other_pages_go_to_the_element_on_this_page() {
+        let cell = |kind: &str, ms: Vec<i32>| {
+            elem(
+                kind,
+                None,
+                vec![],
+                vec![elem(
+                    "P",
+                    None,
+                    vec![],
+                    vec![elem("NonStruct", None, ms, vec![])],
+                )],
+            )
+        };
+        let row = |cells: Vec<Elem>| elem("TR", None, vec![], cells);
+        let tree = vec![
+            // A heading outside the table whose MCID 11 the header also lists.
+            elem(
+                "H1",
+                None,
+                vec![],
+                vec![elem("NonStruct", None, vec![11], vec![])],
+            ),
+            elem(
+                "Table",
+                None,
+                vec![],
+                vec![
+                    row(vec![cell("TH", vec![15, 8]), cell("TH", vec![16, 11])]),
+                    row(vec![cell("TD", vec![15]), cell("TD", vec![17])]),
+                ],
+            ),
+        ];
+        let s = PageSignals::new(&[], &[], &tree);
+        let at = |m: i32| s.struct_cell.get(&m).map(|c| (c.row, c.cell));
+        // 8: only the header lists it. 15: the body cell has nothing else to stand on.
+        assert_eq!(at(8), Some((0, 0)));
+        assert_eq!(at(15), Some((1, 0)));
+        // 11: the heading (outside any cell) has nothing else; the header cell has 16.
+        assert_eq!(at(11), None);
+        assert_eq!(at(16), Some((0, 1)));
+        assert_eq!(at(17), Some((1, 1)));
+        // All four cells are listed, empty or not.
+        assert_eq!(tag_cells(&tree).len(), 4);
     }
 }

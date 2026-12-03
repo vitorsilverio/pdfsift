@@ -1,3 +1,4 @@
+---
 # Ground truth of out/chrome.pdf, printed by Chrome from chrome.html (not a pandoc source).
 # Tables cut by page breaks, in the style of a Google Docs export (achado 043): a table with
 # a repeated `thead` and a colour column of empty cells, and a table without a header on the

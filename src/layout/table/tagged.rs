@@ -612,13 +612,14 @@ pub(super) fn join(parts: &[(&Page, &Table)]) -> Option<Joined> {
         return None;
     }
     let body = grid(&rows, &placed)?;
-    // A part the geometry saw as a grid has the columns of the whole.
+    // A part the geometry saw as a grid has no more columns than the whole; fewer is fine
+    // (a column of empty cells leaves no stripe of its own on a page without its header).
     let Body::Grid { align, .. } = &body else {
         return None;
     };
     for &(_, t) in parts {
         if let Body::Grid { align: a, .. } = &t.body
-            && a.len() != align.len()
+            && a.len() > align.len()
         {
             return None;
         }

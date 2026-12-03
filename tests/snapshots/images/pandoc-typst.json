@@ -138,9 +138,40 @@
       "text": "ao lado da palavra que ele ilustra. A tabela abaixo usa dois ícones,"
     },
     {
-      "type": "table_layout",
+      "type": "table",
       "page": 3,
-      "text": " Produtor   Gera tags  Resultado\n  LaTeX       não\n  Typst       sim\nLibreOffice  opcional\n Chrome       sim"
+      "header": [
+        "Produtor",
+        "Gera tags",
+        "Resultado"
+      ],
+      "rows": [
+        [
+          "LaTeX",
+          "não",
+          ""
+        ],
+        [
+          "Typst",
+          "sim",
+          ""
+        ],
+        [
+          "LibreOffice",
+          "opcional",
+          ""
+        ],
+        [
+          "Chrome",
+          "sim",
+          ""
+        ]
+      ],
+      "align": [
+        "center",
+        "center",
+        "left"
+      ]
     },
     {
       "type": "image",
