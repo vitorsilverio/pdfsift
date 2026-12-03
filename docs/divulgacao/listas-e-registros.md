@@ -135,6 +135,15 @@ Há outras listas de "PDF parsing for LLM" em posts e tópicos do GitHub (`docum
 3. Registro Oficial: `mcp-publisher login github` + `publish` (seção 1).
 4. Glama → awesome-mcp-servers (3.2, 3.1) → mcp.so (3.3) → awesome-pdf (3.5).
 
+### Andamento (2026-12-03)
+
+- Registro Oficial: publicado `io.github.vitorsilverio/pdfsift` 1.0.0 (ativo, npm + PyPI).
+- Context7: adicionado (https://context7.com/vitorsilverio/pdfsift).
+- Glama: enviado, em revisão (avisam por e-mail). Depois: PR no awesome-mcp-servers com o link.
+- awesome-pdf: pede issue "Add entry", não PR; aberta a issue OneOffTech/awesome-pdf#171.
+- mcp.so: o formulário só mostrou envio pago; a alternativa (issues "Submit:" em chatmcp/mcpso) fica sem resposta na prática. Pulado.
+- PulseMCP: automático a partir do Registro.
+
 ## 5. O que não deu para verificar
 
 - Que a release com `mcpName` funciona de ponta a ponta (só testada a lógica do shell e o `actionlint`).
