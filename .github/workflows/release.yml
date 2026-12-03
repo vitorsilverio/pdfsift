@@ -370,6 +370,15 @@ jobs:
       - run: |
           for release in $(echo "$PLAN" | jq --compact-output '.releases[] | select([.artifacts[] | endswith("-npm-package.tar.gz")] | any)'); do
             pkg=$(echo "$release" | jq '.artifacts[] | select(endswith("-npm-package.tar.gz"))' --raw-output)
+            # pdfsift edit: dist cannot add package.json fields, so add mcpName (the MCP
+            # Registry checks it against the name in server.json) before publishing.
+            # Keep when regenerating with `dist generate`.
+            work=$(mktemp -d)
+            tar -xzf "./npm/${pkg}" -C "$work"
+            jq '. + {mcpName: "io.github.vitorsilverio/pdfsift"}' "$work/package/package.json" > "$work/package.json.new"
+            mv "$work/package.json.new" "$work/package/package.json"
+            jq -e '.mcpName == "io.github.vitorsilverio/pdfsift"' "$work/package/package.json" > /dev/null
+            tar -czf "./npm/${pkg}" -C "$work" package
             npm publish --access public "./npm/${pkg}"
           done
         # No NODE_AUTH_TOKEN: npm authenticates through the OIDC trusted publisher
