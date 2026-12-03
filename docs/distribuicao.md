@@ -55,12 +55,25 @@ O escopo `@pdfsift` no npm precisa ser reservado (é uma organização gratuita)
 - **Plugin/skill** para Claude Code e para outros clientes que adotarem o formato de Agent Skills.
 - **Dev Container Feature**, para que o pdfsift já esteja nos ambientes de desenvolvimento.
 
+## CI (`.github/workflows/ci.yml`)
+
+Roda em todo push na `main` e em todo PR, em `ubuntu-22.04`, `macos-15` e `windows-2022` (os mesmos runners do `release.yml`). Existe porque a 0.6.0 compilava no Windows e quebrava no Linux/macOS só na hora de publicar.
+
+Como ler o resultado (aba Actions, workflow "CI"):
+
+- **`test (<os>)`**, um job por sistema, sem `fail-fast`: um vermelho não esconde os outros. Passos: `cargo fmt --check` (só no Linux), `cargo clippy --all-targets -- -D warnings`, `cargo test`. O PDFium vem do `scripts/bundle-pdfium.sh` (versão e sha256 fixados), guardado em cache pela chave do hash do script, e `PDFSIFT_PDFIUM` aponta para ele. O passo "Check PDFium is where the tests will look" falha cedo se a biblioteca não estiver no lugar: sem ela os testes de integração imprimem `SKIPPED` e **passam**, então verde sem PDFium não vale nada. Para conferir que os testes rodaram de fato, abrir o log de `cargo test` e procurar `SKIPPED`: não deve haver nenhum.
+- **`msrv`**: `cargo check` com o `rust-version` lido do `Cargo.toml`, primeiro o binário, depois `--all-targets` (dev-dependencies). Vermelho no primeiro passo = o MSRV declarado é falso para quem instala com `cargo install`; só no segundo = afeta só quem contribui.
+- Vermelho só em um sistema = problema de portabilidade (tipo C `unsigned long`, separador de caminho, CRLF). Vermelho nos três = bug comum.
+- O cache (`Swatinem/rust-cache`) só acelera; em caso de comportamento estranho, rodar de novo sem cache (menu "Re-run" não limpa; apagar o cache em Actions > Caches).
+- Ações fixadas por SHA do commit (comentário com a tag). Atualizar à mão, conferindo o SHA com `gh api repos/<dono>/<repo>/commits/<tag> --jq .sha`.
+
 ## Processo de release
 
 - **SemVer.** Até a 1.0, mudanças no formato de saída podem acontecer em versões *minor*. Depois da 1.0, o formato de saída é contrato.
 - **Changelog** em `CHANGELOG.md` (Keep a Changelog).
 - Uma tag `vX.Y.Z` dispara o pipeline: build → testes → GitHub Release → crates.io → npm → PyPI → atualização de tap e bucket.
-- **MSRV** (versão mínima do Rust) documentada.
+- **MSRV** (versão mínima do Rust) documentada e conferida pelo job `msrv` da CI.
+- **CI verde na `main`** (workflow "CI") é pré-requisito para taguear.
 
 ## Confiança e segurança
 
