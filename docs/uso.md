@@ -87,7 +87,7 @@ JSON: `paragraph` ([esquema](schema/pdfsift.schema.json#/$defs/paragraph)).
 |---|---|
 | Marcador `•`/`–` etc. vira `- `; número com `.` ou `)` vira `N. ` com o **número da fonte** (não renumera); outro enumerador (`(1)`, `a)`) fica no texto: `- (1) texto`. Subnível indentado pela largura do conteúdo do pai (2 espaços sob `- `, 3 sob `1. `). Parágrafo extra de um item entra indentado, depois de uma linha em branco. No Markdown, a lista que continua após quebra de página segue sem linha em branco no marcador. | Aninhamento, e se um parágrafo é item de lista. |
 
-JSON: `list` ([esquema](schema/pdfsift.schema.json#/$defs/list)): itens consecutivos **da mesma página** (a continuação na página seguinte é outro item `list`, com o `depth` mantido); `depth` 0 é o topo; `number` só em item numerado; o enumerador que não é número fica no início de `text`; parágrafos extras vão no `text` do item, separados por linha em branco.
+JSON: `list` ([esquema](schema/pdfsift.schema.json#/$defs/list)): itens consecutivos **da mesma página**, para cada item ter uma só `page` citável. A lista que continua na página seguinte é outro item `list` com `"continued": true` (o campo some nos demais); o `depth` é mantido. Se o item da página anterior continua com um parágrafo na página nova, esse parágrafo é a **primeira entrada** do `list` continuado (o `depth` do item, sem `number`), e não um `paragraph` solto; `ordered` de uma lista continuada herda o da anterior. `depth` 0 é o topo; `number` só em item numerado; o enumerador que não é número fica no início de `text`; parágrafos extras vão no `text` do item, separados por linha em branco.
 
 ### Citações
 
@@ -99,7 +99,7 @@ JSON: `list` ([esquema](schema/pdfsift.schema.json#/$defs/list)): itens consecut
 |---|---|
 | `> ` por nível (`> > ` é citação dentro de citação); entre parágrafos da mesma citação, uma linha só com `>`. | O que é citação (tags, ou recuo medido): um bloco recuado pode não ser reconhecido, ou um resumo recuado ser tomado por citação. |
 
-JSON: `quote` com `paragraphs: [{text, depth}]` ([esquema](schema/pdfsift.schema.json#/$defs/quote)); parágrafos consecutivos **da mesma página** formam um item (a continuação na página seguinte abre outro).
+JSON: `quote` com `paragraphs: [{text, depth}]` ([esquema](schema/pdfsift.schema.json#/$defs/quote)); parágrafos consecutivos **da mesma página** formam um item; a continuação na página seguinte abre outro `quote` com `"continued": true` (campo ausente nos demais).
 
 ### Ênfase, links e código em linha
 
@@ -197,7 +197,7 @@ JSON: `code` ([esquema](schema/pdfsift.schema.json#/$defs/code)).
 
 | Caso | Markdown | JSON |
 |---|---|---|
-| Escaneada (imagem da página, sem camada de texto) | `<!-- pdfsift: page 4 has no text layer (scanned); run OCR if its text is needed -->` e `![page 4 (scanned)](chrome_assets/p004-page.jpg)` (exemplo de `images/chrome.md`; sem a imagem, só o comentário) | `scanned_page` e depois `image` com `kind: "scan"` e `alt` vazio |
+| Escaneada (imagem da página, sem camada de texto) | `<!-- pdfsift: page 4 has no text layer (scanned); run OCR if its text is needed -->` e `![page 4 (scanned)](chrome_assets/p004-page.jpg)` (exemplo de `images/chrome.md`; sem a imagem, só o comentário) | `scanned_page` e depois `image` com `kind: "scan"` e `alt: "page 4 (scanned)"`, o mesmo texto do Markdown |
 | Escaneada com camada OCR invisível (o texto da camada é emitido) | `<!-- pdfsift: page N is a scan; its text comes from an OCR layer -->` | `ocr_page` |
 | Sem texto e que a análise de escaneadas não classificou (sem imagem gravada) | `<!-- pdfsift: page N has no text layer -->` | `no_text_layer` |
 | Em branco | `<!-- pdfsift: page N has no text -->` | `blank_page` |
@@ -223,8 +223,8 @@ T = ((correções feitas no período) / (entregas feitas no mesmo período)) × 
 Diferenças só de forma:
 - os marcadores de página viram o campo `page` de cada item (a página onde o item começa); não há itens de página, e `--no-page-markers` não muda o JSON;
 - o texto é **simples**, sem escape de Markdown (`*`, `_`, `[`… saem como estão) e sem ênfase, código ou link em linha; as chamadas de nota continuam `[^label]`;
-- listas e citações que atravessam a página recomeçam como outro item na página seguinte (o Markdown as continua sem linha em branco);
-- a página escaneada: `scanned_page` seguido de `image` com `kind: "scan"` e `alt` vazio (o Markdown usa o alt `page N (scanned)`);
+- listas e citações que atravessam a página recomeçam como outro item na página seguinte, marcado com `"continued": true` (o Markdown as continua sem linha em branco); o parágrafo de continuação de um item de lista fica dentro do item (primeira entrada do `list` continuado);
+- a página escaneada: `scanned_page` seguido de `image` com `kind: "scan"` e `alt: "page N (scanned)"`, como no Markdown;
 - os avisos aparecem em `warnings` (os mesmos de stderr, na mesma ordem; stderr continua recebendo-os, salvo com `-q`).
 
 Chaves em ordem fixa, UTF-8, JSON indentado com 2 espaços e uma quebra de linha final; mesma entrada, mesma saída (`info --json` e `toc --json` são uma linha só).
@@ -285,9 +285,10 @@ text: 3/4 pages; scanned: 4
 images: 4; figures: 1
 markdown: ~1.0k tokens (4049 chars); largest page: 2 (~385 tokens)
 next: pdfsift images.pdf
+next: run OCR on the scanned pages to get their text (e.g. ocrmypdf images.pdf images-ocr.pdf), then convert the new file
 ```
 
-(Saída de `info` sobre `tests/corpus/generated/images/out/chrome.pdf`, cortada nos metadados e com o caminho encurtado.) Garantido: os campos do esquema (`file` é o caminho como foi dado, não só o nome, então o JSON de `info` varia com o diretório), `markdown_tokens` como estimativa (caracteres / 4), `page_tokens[0]` = página 1, `suggestions` como linhas de comando. Pode mudar: as linhas de texto de `info` (o texto é para leitura; programas leem o JSON), os próximos passos sugeridos e os números estimados.
+(Saída de `info` sobre `tests/corpus/generated/images/out/chrome.pdf`, cortada nos metadados e com o caminho encurtado.) Garantido: os campos do esquema (`file` é o caminho como foi dado, não só o nome, então o JSON de `info` varia com o diretório), `markdown_tokens` como estimativa (caracteres / 4), `page_tokens[0]` = página 1, `suggestions` como linhas de comando e, com páginas escaneadas sem camada OCR, uma última sugestão em texto (`run OCR on the scanned pages to get their text (e.g. ocrmypdf x.pdf x-ocr.pdf), then convert the new file`; `next: …` no texto de `info`). Pode mudar: as linhas de texto de `info` (o texto é para leitura; programas leem o JSON), os próximos passos sugeridos e os números estimados.
 
 `pdfsift toc arquivo.pdf` imprime o sumário em texto, com `--json` uma linha ([`#/$defs/toc`](schema/pdfsift.schema.json#/$defs/toc)):
 
