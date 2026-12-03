@@ -5,7 +5,7 @@ description: The Markdown output contract of pdfsift. Use when writing or review
 
 # pdfsift Markdown output
 
-The authoritative spec is `docs/uso.md`, and open points are in `docs/questoes-abertas.md`. This skill summarizes the rules code must follow.
+The authoritative spec is `docs/usage.md`, and open points are in `docs/questoes-abertas.md`. This skill summarizes the rules code must follow.
 
 ## Target dialect
 
@@ -58,4 +58,4 @@ Generated corpus documents have `source.md`. Compare structurally (the heading l
 - Tables (finding 013): `src/layout/table.rs` (pure) finds side-by-side blocks (cells are already separate blocks), columns as empty x-stripes, logical rows by pitch mode, and validates boundaries with achado 006 variant C. A grid needs no rejected boundary and no cell hiding a cell gap; otherwise a layout block. Prose with split-off fragments is rejected because its splits do not fall in the empty stripes. Partitioned rules (Chrome, Word: segments per grid column) confirm or deny column stripes (finding 030); tagged tables are rebuilt from `TR`/`TD` in `table/tagged.rs` (finding 029); captions are linked in `captions::find_tables` (finding 031).
 - A table split across pages is emitted once, on the page where it starts (repeated header dropped; finding 027). Monospace cells stay in the table as inline code.
 
-The full contract that 1.0 freezes, with an example per construct, is `docs/uso.md` ("Contrato de saída", finding 040).
+The full contract that 1.0 freezes, with an example per construct, is `docs/usage.md` ("Output contract", finding 040).

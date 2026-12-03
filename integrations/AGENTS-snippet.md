@@ -1,6 +1,6 @@
 <!-- Paste the block below into AGENTS.md, CLAUDE.md, .cursorrules or your agent's instructions.
      MCP client configuration (Claude Code, Claude Desktop, Cursor, VS Code):
-     https://github.com/vitorsilverio/pdfsift/blob/main/docs/uso.md#configuração-nos-clientes
+     https://github.com/vitorsilverio/pdfsift/blob/main/docs/usage.md#client-configuration
      Agent Skill: integrations/skill/pdfsift/SKILL.md (copy the folder to .claude/skills/). -->
 
 ## Reading PDFs

@@ -16,4 +16,4 @@
 
 - [README](https://github.com/vitorsilverio/pdfsift/blob/main/README.md): install channels, usage, comparison with pdftotext, limitations
 - [Agent Skill and AGENTS.md snippet](https://github.com/vitorsilverio/pdfsift/tree/main/integrations)
-- [Usage and output format](https://github.com/vitorsilverio/pdfsift/blob/main/docs/uso.md) (Portuguese)
+- [Usage and output format](https://github.com/vitorsilverio/pdfsift/blob/main/docs/usage.md)
