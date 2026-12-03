@@ -200,6 +200,7 @@
     {
       "type": "quote",
       "page": 4,
+      "continued": true,
       "paragraphs": [
         {
           "text": "— Autor Fictício, Tratado sobre Documentos, 2026",
@@ -294,6 +295,7 @@
     {
       "type": "list",
       "page": 5,
+      "continued": true,
       "ordered": false,
       "items": [
         {
@@ -427,6 +429,7 @@
     {
       "type": "list",
       "page": 6,
+      "continued": true,
       "ordered": true,
       "items": [
         {
@@ -542,6 +545,7 @@
     {
       "type": "list",
       "page": 7,
+      "continued": true,
       "ordered": true,
       "items": [
         {

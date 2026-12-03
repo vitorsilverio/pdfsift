@@ -496,6 +496,16 @@ fn entries() -> Vec<Entry> {
         "no outline and a small document: convert it whole",
         sample.suggestions.join("\n"),
     ));
+    sample.scanned_pages = vec![2, 3];
+    sample.ocr_pages = vec![3];
+    sample.suggestions = info::suggestions(&sample);
+    v.push(e(
+        "info-next-scanned",
+        "stdout of `info` (`next` in JSON)",
+        "0",
+        "scanned pages without an OCR layer: run OCR, then convert the new file",
+        sample.suggestions.last().cloned().unwrap_or_default(),
+    ));
 
     // ------------------------------------------------------------ MCP
     let here = std::env::current_dir()

@@ -108,6 +108,10 @@
       "properties": {
         "type": { "const": "quote" },
         "page": { "$ref": "#/$defs/page_number" },
+        "continued": {
+          "description": "true when this quote continues the one that ended the previous page; absent otherwise.",
+          "type": "boolean"
+        },
         "paragraphs": {
           "type": "array",
           "minItems": 1,
@@ -134,7 +138,11 @@
       "properties": {
         "type": { "const": "list" },
         "page": { "$ref": "#/$defs/page_number" },
-        "ordered": { "description": "The first item is numbered.", "type": "boolean" },
+        "continued": {
+          "description": "true when this list continues the one that ended the previous page; absent otherwise. Every item keeps one page. When the previous page's last item goes on with a paragraph, the first entry is that paragraph (the item's depth, no number).",
+          "type": "boolean"
+        },
+        "ordered": { "description": "The first item is numbered (a continued list takes the previous one's).", "type": "boolean" },
         "items": {
           "type": "array",
           "minItems": 1,
@@ -216,7 +224,7 @@
           "type": ["string", "null"]
         },
         "alt": {
-          "description": "The caption, else the tag's /Alt, else empty (never invented).",
+          "description": "The caption, else the tag's /Alt, else empty (never invented). For `kind: scan` it is `page N (scanned)`, the Markdown's alt.",
           "type": "string"
         },
         "title": {
