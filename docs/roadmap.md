@@ -182,7 +182,7 @@ Microtarefas, 1ª leva (agentes em paralelo; modelo escolhido pela complexidade,
 - [ ] **0.7.0-c** (`agent/mensagens`, achado 042, Sonnet): revisar avisos, erros e `--help` como contrato (texto, códigos de saída, consistência entre CLI, JSON e MCP)
 - [ ] **0.7.0-d** (`agent/tabelas-paginas`, achado 043, Sonnet): juntar pelas tags as tabelas que atravessam páginas; grades de tags com células vazias (questão 21)
 - [ ] **0.7.0-e** (`agent/ci`, achado 044, Sonnet): CI a cada push e PR em Linux, macOS e Windows (fmt, clippy, testes com PDFium)
-- [ ] **0.7.0-f** (`agent/benchmark`, achado 045, Haiku): script de velocidade (pdfsift × `pdftotext`, build release) e tabela de tempos do corpus
+- [x] **0.7.0-f** (`agent/benchmark`, achado 045, Haiku): script de velocidade (pdfsift × `pdftotext`, build release) e tabela de tempos do corpus
 
 2ª leva: **0.7.0-z** (coordenador): benchmarks e contrato no README, CHANGELOG, release.
 
