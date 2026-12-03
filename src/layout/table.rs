@@ -53,6 +53,30 @@ pub const ROW_OVERLAP: f32 = 0.1;
 /// tables of a page 4.79 em or more.
 pub const MERGE_GAP: f32 = 1.5;
 
+/// Groups farther apart than [`MERGE_GAP`] are still one table when
+/// - every word of both, and of any line between them, is in one tagged `Table` (at any
+///   distance: the tags say so); or
+/// - without tags, a horizontal rule covers their common width in the gap, nothing else
+///   lies in the gap, and both are boxed by rules (one above the upper group and one
+///   below the lower group, each within this distance): a ruled grid with generous cell
+///   padding.
+///
+/// Google Docs (achado 039) pads cells so that one-line rows at 10 pt step 2.85 em,
+/// 1.95 em between cores, with a 2 pt rule in every gap; a row with a wrapped cell
+/// leaves 3.8 em with the wrapped line in the gap, which only the tags bridge. Separate
+/// tables of a page are 4.79 em or more apart (achado 013). A rule in the gap alone is
+/// not enough: the bottom rule of a booktabs table is the only rule between it and the
+/// unruled table below it (tables-ii LaTeX, tables 8 and 9), and the top rule of a
+/// table lies right under prose split by an inline image (images Chrome p. 3). Google Docs (achado 039) pads cells so that
+/// one-line rows at 10 pt step 2.85 em, 1.95 em between cores, with a 2 pt rule in
+/// every gap; separate tables of a page are 4.79 em or more apart (achado 013).
+pub const RULED_MERGE_GAP: f32 = 3.0;
+
+/// Share of the groups' common width that the rules in the gap must cover. Google Docs
+/// draws one rule across the whole table; Chrome and Word draw one segment per cell
+/// (achado 030), whose union covers the width up to the cell joints.
+pub const RULED_COVER: f32 = 0.9;
+
 /// A one-line block right below a table joins it as a wrapped cell's last line when
 /// its core is at most this far below the table (em; LibreOffice's 13.8 pt pitch at
 /// 12 pt leaves 0.25 em between cores) and its left edge is within [`CONT_ALIGN`] of a
@@ -231,7 +255,9 @@ pub fn detect_with(
         let extra: Vec<usize> = (0..page.blocks.len())
             .filter(|&i| page.blocks[i].region == r && !eligible(i) && inside(i))
             .collect();
-        for blocks in candidates(&page.blocks, &ids, &extra) {
+        for blocks in candidates(&page.blocks, &ids, &extra, &page.rules, |b| {
+            tagged::table_of_block(page, b)
+        }) {
             let lines: Vec<(usize, &crate::layout::Line)> = blocks
                 .iter()
                 .flat_map(|&b| page.blocks[b].lines.iter().map(move |l| (b, l)))
@@ -281,9 +307,27 @@ fn find(parent: &mut [usize], mut i: usize) -> usize {
     i
 }
 
+/// Side-by-side blocks linked into one candidate, with the extent of their line cores.
+struct Group {
+    blocks: Vec<usize>,
+    top: f32,
+    bottom: f32,
+    left: f32,
+    right: f32,
+    size: f32,
+}
+
 /// Groups of block indices (ascending) that may form a table. Blocks of `extra` only
-/// join a group whose extent contains them.
-fn candidates(blocks: &[Block], ids: &[usize], extra: &[usize]) -> Vec<Vec<usize>> {
+/// join a group whose extent contains them. `rules` are the page's horizontal rules and
+/// `tag_table` gives the tagged table holding every word of a block
+/// ([`RULED_MERGE_GAP`]).
+fn candidates(
+    blocks: &[Block],
+    ids: &[usize],
+    extra: &[usize],
+    rules: &[Rect],
+    tag_table: impl Fn(usize) -> Option<u32>,
+) -> Vec<Vec<usize>> {
     let line_boxes = |ids: &[usize]| -> Vec<LineBox> {
         ids.iter()
             .flat_map(|&b| {
@@ -326,14 +370,6 @@ fn candidates(blocks: &[Block], ids: &[usize], extra: &[usize]) -> Vec<Vec<usize
         }
     }
     // Groups with two blocks or more, with their extent.
-    struct Group {
-        blocks: Vec<usize>,
-        top: f32,
-        bottom: f32,
-        left: f32,
-        right: f32,
-        size: f32,
-    }
     let mut groups: Vec<Group> = Vec::new();
     for root in 0..ids.len() {
         let members: Vec<usize> = (0..ids.len())
@@ -366,9 +402,30 @@ fn candidates(blocks: &[Block], ids: &[usize], extra: &[usize]) -> Vec<Vec<usize
     let mut merged: Vec<Group> = Vec::new();
     for g in groups {
         if let Some(m) = merged.last_mut()
-            && g.top - m.bottom <= MERGE_GAP * m.size.max(g.size)
             && g.left < m.right
             && m.left < g.right
+            && {
+                let size = m.size.max(g.size);
+                let gap = g.top - m.bottom;
+                let xs = (m.left.max(g.left), m.right.min(g.right));
+                // Lines of other blocks in the gap (a wrapped cell's last line).
+                let mut between = boxes.iter().filter(|b| {
+                    !m.blocks.contains(&b.block)
+                        && !g.blocks.contains(&b.block)
+                        && b.bottom > m.bottom
+                        && b.top < g.top
+                        && b.left < xs.1
+                        && b.right > xs.0
+                });
+                let tagged = one_tag_table(&m.blocks, &g.blocks, &tag_table)
+                    .is_some_and(|t| between.clone().all(|b| tag_table(b.block) == Some(t)));
+                gap <= MERGE_GAP * size
+                    || tagged
+                    || gap <= RULED_MERGE_GAP * size
+                        && ruled_gap((m.bottom, g.top), xs, rules)
+                        && boxed_rows(m, &g, size, rules)
+                        && between.next().is_none()
+            }
         {
             m.blocks.extend(g.blocks);
             m.top = m.top.min(g.top);
@@ -396,7 +453,19 @@ fn candidates(blocks: &[Block], ids: &[usize], extra: &[usize]) -> Vec<Vec<usize
                         && x.left >= g.left - ROW_OVERLAP * g.size
                         && x.right <= g.right + ROW_OVERLAP * g.size
                 });
-            if inside {
+            // Or a one-line block right below, inside the group's width and tagged in the
+            // same table: a wrapped cell's last line under the last side-by-side row
+            // (Google Docs, achado 039: 1.72 em under it, beyond `CONT_GAP`).
+            let mut bx = boxes.iter().filter(|x| x.block == b);
+            let tagged_below = bx.clone().count() == 1
+                && bx.next().is_some_and(|x| {
+                    x.top >= g.bottom - ROW_OVERLAP * x.size
+                        && x.top - g.bottom <= RULED_MERGE_GAP * x.size
+                        && x.left >= g.left - ROW_OVERLAP * x.size
+                        && x.right <= g.right + ROW_OVERLAP * x.size
+                })
+                && one_tag_table(&g.blocks, &[b], &tag_table).is_some();
+            if inside || tagged_below {
                 g.blocks.push(b);
             }
         }
@@ -431,6 +500,54 @@ fn candidates(blocks: &[Block], ids: &[usize], extra: &[usize]) -> Vec<Vec<usize
         out.push(g.blocks);
     }
     out
+}
+
+/// Whether `upper` and `lower` (upper above) are boxed rows of one ruled grid: rules
+/// cover their common width above `upper` and below `lower`, within
+/// [`RULED_MERGE_GAP`].
+fn boxed_rows(upper: &Group, lower: &Group, size: f32, rules: &[Rect]) -> bool {
+    let xs = (upper.left.max(lower.left), upper.right.min(lower.right));
+    let reach = RULED_MERGE_GAP * size;
+    ruled_gap((upper.top - reach, upper.top), xs, rules)
+        && ruled_gap((lower.bottom, lower.bottom + reach), xs, rules)
+}
+
+/// The tagged table holding every block of `a` and `b` (`tag_table`: the table of a
+/// block whose words are all cells of one `Table` element).
+fn one_tag_table(
+    a: &[usize],
+    b: &[usize],
+    tag_table: impl Fn(usize) -> Option<u32>,
+) -> Option<u32> {
+    let mut it = a.iter().chain(b).map(|&i| tag_table(i));
+    let first = it.next()??;
+    it.all(|t| t == Some(first)).then_some(first)
+}
+
+/// Whether horizontal rules lying between `ys.0` and `ys.1` (top-origin) cover
+/// [`RULED_COVER`] of the x-range `xs`.
+fn ruled_gap(ys: (f32, f32), xs: (f32, f32), rules: &[Rect]) -> bool {
+    let (x0, x1) = xs;
+    if x1.is_nan() || x0.is_nan() || x1 <= x0 {
+        return false;
+    }
+    let mut spans: Vec<(f32, f32)> = rules
+        .iter()
+        .filter(|r| r.top >= ys.0 && r.bottom <= ys.1)
+        .map(|r| (r.left.max(x0), r.right.min(x1)))
+        .filter(|(a, b)| b > a)
+        .collect();
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut covered = 0.0;
+    let mut end = x0;
+    for (a, b) in spans {
+        let a = a.max(end);
+        if b > a {
+            covered += b - a;
+            end = b;
+        }
+    }
+    covered >= RULED_COVER * (x1 - x0)
 }
 
 // ---------------------------------------------------------------- grid
@@ -2305,5 +2422,81 @@ mod tests {
             Rect::new(45.0, 103.0, 320.0, 103.8),
         ];
         assert!(matches!(detect(&p, |_| true)[0].body, Body::Grid { .. }));
+    }
+
+    /// A ruled grid with padded one-line rows (Google Docs, achado 039): rows 2.85 em
+    /// apart, 1.95 em between line cores, a 0.2 em rule between every two rows.
+    fn padded_rows(ruled: &[usize]) -> Page {
+        let rows = [
+            ("Sigla", "Grupo", "Nota"),
+            ("[A]", "Alfa", "Primeira nota"),
+            ("[B]", "Beta", "Segunda nota"),
+            ("[C]", "Gama", "Terceira nota"),
+        ];
+        let pitch = 2.85 * SIZE;
+        let mut blocks = Vec::new();
+        for (i, (a, b, c)) in rows.iter().enumerate() {
+            let base = 100.0 + pitch * i as f32;
+            blocks.push(block(&[(a, 60.0, base)]));
+            blocks.push(block(&[(b, 120.0, base)]));
+            blocks.push(block(&[(c, 220.0, base)]));
+        }
+        let mut p = page(blocks);
+        // Rule k sits above row k (k = rows.len(): under the last row).
+        p.rules = ruled
+            .iter()
+            .map(|&k| {
+                let y = 100.0 + pitch * k as f32 - 0.5 * pitch - 0.4 * SIZE;
+                Rect::new(50.0, y, 400.0, y + 2.0)
+            })
+            .collect();
+        p
+    }
+
+    #[test]
+    fn boxed_padded_rows_are_one_table() {
+        let p = padded_rows(&[0, 1, 2, 3, 4]);
+        let t = detect(&p, |_| true);
+        assert_eq!(t.len(), 1);
+        let (_, rows) = grid(&t[0]);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[3], ["[C]", "Gama", "Terceira nota"]);
+    }
+
+    #[test]
+    fn padded_rows_without_rules_stay_apart() {
+        // No rules: each row is a group of its own, below `MIN_MULTI_ROWS`.
+        assert!(detect(&padded_rows(&[]), |_| true).is_empty());
+        // One rule in each gap but none under the last row: not boxed (booktabs bottom
+        // rule between two tables, tables-ii LaTeX).
+        assert!(detect(&padded_rows(&[1, 2, 3]), |_| true).is_empty());
+    }
+
+    #[test]
+    fn padded_rows_in_one_tagged_table_need_only_the_gap_rules() {
+        // Tags vouch for the rows: the rules in the gaps are enough.
+        let mut p = padded_rows(&[1, 2, 3]);
+        tag(&mut p, |w| {
+            // Row from the baseline, cell from x (the layout of `padded_rows`).
+            let row = ((w.baseline - 100.0) / (2.85 * SIZE)).round() as u32;
+            let cell = if w.bbox.left < 110.0 {
+                0
+            } else if w.bbox.left < 210.0 {
+                1
+            } else {
+                2
+            };
+            Some(TagCell {
+                table: 0,
+                row,
+                cell,
+                col_span: 1,
+                row_span: 1,
+                header: row == 0,
+            })
+        });
+        let t = detect(&p, |_| true);
+        assert_eq!(t.len(), 1);
+        assert_eq!(grid(&t[0]).1.len(), 4);
     }
 }

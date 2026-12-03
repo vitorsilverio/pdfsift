@@ -123,15 +123,13 @@ A última tabela também é larga, mas não tem fio algum, e a legenda fica abai
 <!-- page: 5 -->
 Tabela 9: População e densidade de cinco municípios fictícios.
 
-```
-Município             UF     Popula-     Popula-   Variação       Área     Densidade
-                            ção 2010    ção 2022        (%)      (km²)     (hab./km²)
-Vale do Ipê           MG      12.408      13.917      +12,2       412,6          33,7
-Serra Alta            SC        8.215      7.904       −3,8       198,0          39,9
-Porto das Garças      PA      31.770      36.052      +13,5     2.884,1          12,5
-Lagoa Funda           PB        5.603      5.511       −1,6        96,3          57,2
-Campo Belo do Sul     RS      19.340      20.126       +4,1       731,8          27,5
-```
+| Município | UF | População 2010 | População 2022 | Variação (%) | Área (km²) | Densidade (hab./km²) |
+|---|---|---:|---:|---:|---:|---:|
+| Vale do Ipê | MG | 12.408 | 13.917 | +12,2 | 412,6 | 33,7 |
+| Serra Alta | SC | 8.215 | 7.904 | −3,8 | 198,0 | 39,9 |
+| Porto das Garças | PA | 31.770 | 36.052 | +13,5 | 2.884,1 | 12,5 |
+| Lagoa Funda | PB | 5.603 | 5.511 | −1,6 | 96,3 | 57,2 |
+| Campo Belo do Sul | RS | 19.340 | 20.126 | +4,1 | 731,8 | 27,5 |
 
 Algumas colunas caem exatamente sobre a medianiz das colunas de texto da página.
 

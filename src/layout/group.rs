@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::columns::{self, Region};
 use super::furniture;
-use super::{Block, Char, Line, Page, Rect, Style, Word, frame, turned};
+use super::{Block, Char, Line, Page, Rect, Style, Word, frame, math, turned};
 
 // ---------------------------------------------------------------- words
 
@@ -560,10 +560,143 @@ pub const ALIGN_TOL: f32 = 0.5;
 /// lines (paragraph first-line indent, typically 1–2 em).
 pub const MAX_FIRST_INDENT: f32 = 3.0;
 
+// ---------------------------------------------------------------- leading
+
+/// The narrowest word space (em): 0.17–0.25 in every producer (achados 002, 004).
+pub const MIN_WORD_SPACE: f32 = 0.17;
+
+/// Largest line pitch (em) measured from wrapped lines. Word "double" spacing is
+/// 2.3–2.44 em (1.15–1.22 em fonts × 2); not seen in the corpus yet.
+pub const MAX_WRAP_PITCH: f32 = 2.6;
+
+/// A size needs this many wrapped lines before its pitch is trusted.
+pub const MIN_WRAPS: usize = 3;
+
+/// Steps within this many em of the median pitch agree with it; at least half must.
+/// Google Docs: the wrapped steps of 1.72 em agree within 0.01 em (achado 039).
+pub const PITCH_TOL: f32 = 0.05;
+
+/// A measured pitch allows steps up to this factor above it. Google Docs at 1.5 line
+/// spacing: line pitch 1.72 em, paragraph step 2.56 em (1.49×) with its default
+/// spacing after; 1.15 leaves room for paragraphs spaced by 0.3 em or more.
+pub const PITCH_SLACK: f32 = 1.15;
+
+/// Line pitches of a document measured on wrapped lines (achado 039): the largest step
+/// between two lines of a block, per font size. Sizes without a pitch use
+/// [`MAX_LEADING`], and a pitch never lowers it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Leading {
+    /// (size, largest step in em), sizes ascending.
+    by_size: Vec<(f32, f32)>,
+}
+
+impl Leading {
+    /// The largest step (em) between two lines of `size` in one block.
+    pub fn max_step(&self, size: f32) -> f32 {
+        self.by_size
+            .iter()
+            .find(|(s, _)| same_size(*s, size))
+            .map_or(MAX_LEADING, |&(_, l)| l.max(MAX_LEADING))
+    }
+
+    /// The largest step (em) of any size.
+    fn widest(&self) -> f32 {
+        self.by_size
+            .iter()
+            .map(|&(_, l)| l)
+            .fold(MAX_LEADING, f32::max)
+    }
+
+    /// Pitches from the steps (size, step in em) of wrapped lines.
+    pub fn from_wraps(mut steps: Vec<(f32, f32)>) -> Self {
+        steps.retain(|(s, e)| s.is_finite() && *s > 0.0 && e.is_finite());
+        steps.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        let mut by_size = Vec::new();
+        let mut i = 0;
+        while i < steps.len() {
+            let size = steps[i].0;
+            let mut j = i;
+            while j < steps.len() && same_size(size, steps[j].0) {
+                j += 1;
+            }
+            let mut es: Vec<f32> = steps[i..j].iter().map(|&(_, e)| e).collect();
+            es.sort_by(f32::total_cmp);
+            let median = es[es.len() / 2];
+            let agree = es
+                .iter()
+                .filter(|e| (*e - median).abs() <= PITCH_TOL)
+                .count();
+            if es.len() >= MIN_WRAPS && 2 * agree >= es.len() {
+                let limit = median * PITCH_SLACK;
+                if limit > MAX_LEADING {
+                    by_size.push((size, limit));
+                }
+            }
+            i = j;
+        }
+        Leading { by_size }
+    }
+}
+
+/// Steps (size, step in em) between the lines of `lines` (one region whose text ends at
+/// `right`) where the upper line visibly wrapped: the lower line's first word would not
+/// fit after it (the upper line plus a word space plus that word passes `right`). A
+/// paragraph's last line is short, so the step to the next paragraph rarely counts.
+/// Both lines have the same size, are not monospace, the lower one is no list item and
+/// starts where the upper one starts (or at most `MAX_FIRST_INDENT` left of it: a
+/// first-line indent; or under the upper item's text: a hanging indent).
+pub fn wrap_steps(lines: &[Line], right: f32, out: &mut Vec<(f32, f32)>) {
+    let mut order: Vec<usize> = (0..lines.len())
+        .filter(|&i| lines[i].baseline.is_finite() && lines[i].size > 0.0)
+        .collect();
+    order.sort_by(|&a, &b| lines[a].baseline.total_cmp(&lines[b].baseline));
+    for (k, &ia) in order.iter().enumerate() {
+        let a = &lines[ia];
+        let size = a.size;
+        // The next line below that overlaps it horizontally.
+        let Some(b) = order[k + 1..]
+            .iter()
+            .map(|&ib| &lines[ib])
+            .filter(|b| b.baseline - a.baseline > BASELINE_TOL * size)
+            .find(|b| b.bbox.h_overlap(&a.bbox) > 0.0)
+        else {
+            continue;
+        };
+        let step = (b.baseline - a.baseline) / size;
+        if !same_size(a.size, b.size)
+            || a.style.mono
+            || b.style.mono
+            || starts_with_marker(b)
+            || step > MAX_WRAP_PITCH
+        {
+            continue;
+        }
+        let tol = ALIGN_TOL * size;
+        let (al, bl) = (a.bbox.left, b.bbox.left);
+        let under_text = starts_with_marker(a)
+            && a.words
+                .get(1)
+                .is_some_and(|w| (w.bbox.left - bl).abs() <= tol);
+        let starts = (bl <= al + tol && bl >= al - MAX_FIRST_INDENT * size) || under_text;
+        let Some(first) = b.words.first() else {
+            continue;
+        };
+        let wrapped = a.bbox.right + MIN_WORD_SPACE * size + first.bbox.width() > right;
+        if starts && wrapped {
+            out.push((size, step));
+        }
+    }
+}
+
 /// Groups lines into blocks. A line joins the block whose last line is just above it
 /// when the vertical step, alignment and typography are all compatible; a line that
 /// starts with a list marker always starts a new block (one block per list item).
 pub fn blocks(lines: Vec<Line>) -> Vec<Block> {
+    blocks_with(lines, &Leading::default())
+}
+
+/// [`blocks`] with the document's measured line pitches (achado 039).
+pub fn blocks_with(lines: Vec<Line>, leading: &Leading) -> Vec<Block> {
     let mut groups: Vec<Vec<Line>> = Vec::new();
     // Per group: the union of its line boxes, and where it sits in `by_base`.
     let mut bboxes: Vec<Rect> = Vec::new();
@@ -590,7 +723,7 @@ pub fn blocks(lines: Vec<Line>) -> Vec<Block> {
         } else if !line.baseline.is_finite() {
             (0..groups.len()).collect()
         } else {
-            let reach = MAX_LEADING * line.size / (1.0 - SIZE_TOL) * 1.01;
+            let reach = leading.widest() * line.size / (1.0 - SIZE_TOL) * 1.01;
             let lo = order_key(line.baseline - reach);
             let hi = order_key(line.baseline);
             let mut c: Vec<usize> = by_base
@@ -620,7 +753,7 @@ pub fn blocks(lines: Vec<Line>) -> Vec<Block> {
             }
         }
         match best {
-            Some((i, _)) if joins(&groups[i], &line) => {
+            Some((i, _)) if joins(&groups[i], &line, leading) => {
                 let old = groups[i].last().map_or(f32::NAN, |l| l.baseline);
                 if old.is_finite() {
                     by_base.remove(&(order_key(old), i));
@@ -663,12 +796,23 @@ fn all_bold(l: &Line) -> bool {
 }
 
 /// Whether `line` continues the block made of `g` (non-empty).
-fn joins(g: &[Line], line: &Line) -> bool {
+fn joins(g: &[Line], line: &Line, leading: &Leading) -> bool {
     let (Some(first), Some(prev)) = (g.first(), g.last()) else {
         return false;
     };
     let size = prev.size.max(line.size);
-    if !same_size(prev.size, line.size) || all_bold(first) != all_bold(line) {
+    // A paragraph whose size changes mid-line: the line goes on in the previous line's
+    // size (Google Docs, achado 039: the first two words at 12 pt, the rest of the line
+    // at 11 pt), or the previous line already ended in this line's size.
+    let continues_size = line
+        .words
+        .first()
+        .is_some_and(|w| same_size(w.size, prev.size))
+        || prev
+            .words
+            .last()
+            .is_some_and(|w| same_size(w.size, line.size));
+    if !(same_size(prev.size, line.size) || continues_size) || all_bold(first) != all_bold(line) {
         return false;
     }
     if first.style.mono != line.style.mono {
@@ -678,11 +822,12 @@ fn joins(g: &[Line], line: &Line) -> bool {
         return false;
     }
     let step = line.baseline - prev.baseline;
+    let max_leading = leading.max_step(prev.size).max(leading.max_step(line.size));
     let max_step = if g.len() >= 2 {
         let lead = g[1].baseline - g[0].baseline;
-        (lead * LEADING_GROWTH).min(MAX_LEADING * size)
+        (lead * LEADING_GROWTH).min(max_leading * size)
     } else {
-        MAX_LEADING * size
+        max_leading * size
     };
     if step > max_step {
         return false;
@@ -791,20 +936,43 @@ pub fn layout_from_chars(chars: &[Char], path_marks: &[Rect]) -> (Vec<Region>, V
 /// of small vector paths that may be list bullets (see [`attach_path_markers`]);
 /// `rules` are thin horizontal vector lines (table rules, achado 012).
 /// Returns the regions and the blocks, both in reading order; each block's `region`
-/// indexes the first vector.
+/// indexes the first vector. One page alone (for tests): [`layout_document`] measures
+/// the line pitch over the whole document.
+#[cfg(test)]
 pub fn layout_from_words(
     ws: Vec<Word>,
     path_marks: &[Rect],
     rules: &[Rect],
 ) -> (Vec<Region>, Vec<Block>) {
+    let lines = region_lines(ws, path_marks, rules);
+    let mut steps = Vec::new();
+    for (region, ls) in &lines {
+        wrap_steps(ls, region.rect.right, &mut steps);
+    }
+    region_blocks(lines, &Leading::from_wraps(steps))
+}
+
+/// Regions in reading order with their lines (the first half of
+/// [`layout_from_words`]).
+fn region_lines(ws: Vec<Word>, path_marks: &[Rect], rules: &[Rect]) -> Vec<(Region, Vec<Line>)> {
+    columns::split(ws, rules)
+        .into_iter()
+        .map(|(region, ws)| {
+            let mut ls = lines_in(ws, Some((region.rect.left, region.rect.right)));
+            // A vector bullet only attaches to a line just right of it, so it cannot be
+            // claimed by a line of another column.
+            attach_path_markers(&mut ls, path_marks);
+            (region, ls)
+        })
+        .collect()
+}
+
+/// The blocks of each region (the second half of [`layout_from_words`]).
+fn region_blocks(lines: Vec<(Region, Vec<Line>)>, leading: &Leading) -> (Vec<Region>, Vec<Block>) {
     let mut regions = Vec::new();
     let mut out = Vec::new();
-    for (i, (region, ws)) in columns::split(ws, rules).into_iter().enumerate() {
-        let mut ls = lines_in(ws, Some((region.rect.left, region.rect.right)));
-        // A vector bullet only attaches to a line just right of it, so it cannot be
-        // claimed by a line of another column.
-        attach_path_markers(&mut ls, path_marks);
-        out.extend(blocks(ls).into_iter().map(|mut b| {
+    for (i, (region, ls)) in lines.into_iter().enumerate() {
+        out.extend(blocks_with(ls, leading).into_iter().map(|mut b| {
             b.region = i;
             b
         }));
@@ -876,13 +1044,14 @@ pub fn layout_document(mut pages: Vec<PagePrimitives>) -> Vec<Page> {
         })
         .collect();
     let flags = furniture::detect(&inputs);
-    pages
+    // Regions and lines page by page; the line pitches of the whole document from its
+    // wrapped lines (achado 039: one page may hold too few); then the blocks.
+    let staged: Vec<_> = pages
         .into_iter()
         .zip(page_words)
         .zip(flags)
         .zip(page_turned)
-        .enumerate()
-        .map(|(i, (((p, ws), fl), aside))| {
+        .map(|(((p, ws), fl), aside)| {
             let mut body = Vec::new();
             // Furniture words grouped by reason, so each block carries one reason.
             let mut furn: Vec<(furniture::Reason, Vec<Word>)> = Vec::new();
@@ -899,7 +1068,22 @@ pub fn layout_document(mut pages: Vec<PagePrimitives>) -> Vec<Page> {
                 }
             }
             furn.sort_by_key(|(r, _)| *r);
-            let (regions, blocks_) = layout_from_words(body, &p.path_marks, &p.rules);
+            let lines = region_lines(body, &p.path_marks, &p.rules);
+            (p, furn, lines)
+        })
+        .collect();
+    let mut steps = Vec::new();
+    for (_, _, lines) in &staged {
+        for (region, ls) in lines {
+            wrap_steps(ls, region.rect.right, &mut steps);
+        }
+    }
+    let leading = Leading::from_wraps(steps);
+    staged
+        .into_iter()
+        .enumerate()
+        .map(|(i, (p, furn, lines))| {
+            let (regions, blocks_) = region_blocks(lines, &leading);
             let mut furniture: Vec<furniture::Furniture> = furn
                 .into_iter()
                 .flat_map(|(reason, ws)| {
@@ -912,7 +1096,7 @@ pub fn layout_document(mut pages: Vec<PagePrimitives>) -> Vec<Page> {
                 cmp_f32(a.block.bbox.top, b.block.bbox.top)
                     .then(cmp_f32(a.block.bbox.left, b.block.bbox.left))
             });
-            Page {
+            let mut page = Page {
                 number: i + 1,
                 width: p.width,
                 height: p.height,
@@ -924,7 +1108,9 @@ pub fn layout_document(mut pages: Vec<PagePrimitives>) -> Vec<Page> {
                 furniture,
                 chars: p.chars,
                 rules: p.rules,
-            }
+            };
+            math::linear_fractions(&mut page);
+            page
         })
         .collect()
 }
@@ -1446,5 +1632,67 @@ mod tests {
         c.push(junk);
         let _ = blocks_from_chars(&c, &[Rect::new(f32::NAN, 0.0, 1.0, 1.0)]);
         assert!(blocks_from_chars(&[], &[]).is_empty());
+    }
+
+    /// Paragraphs of `lines` full lines (ten 4-letter words, 1 em = 12 pt) plus a short
+    /// last line, at Google Docs' 1.5 spacing: line pitch 1.72 em, paragraph step 2.56 em
+    /// (achado 039).
+    fn loose_paragraphs(lines: &[usize]) -> Vec<Char> {
+        let size = 12.0;
+        let full = ["abcd"; 10].join(" ");
+        let mut c = Vec::new();
+        let mut base = 100.0;
+        for &n in lines {
+            for _ in 0..n {
+                c.extend(run(&full, 50.0, base, size, REGULAR));
+                base += 1.72 * size;
+            }
+            c.extend(run("fim do texto", 50.0, base, size, REGULAR));
+            base += 2.56 * size;
+        }
+        c
+    }
+
+    #[test]
+    fn wrapped_lines_measure_a_loose_line_pitch() {
+        // 3 + 2 wrapped lines: the pitch is trusted, one block per paragraph.
+        let b = group(&loose_paragraphs(&[3, 2]));
+        assert_eq!(b.len(), 2, "{b:?}");
+        assert!(b[0].ends_with("fim do texto"));
+        // Without the measured pitch every line is a block (MAX_LEADING 1.45 em).
+        let ls = lines(words(&loose_paragraphs(&[3, 2])));
+        assert_eq!(blocks(ls).len(), 7);
+    }
+
+    #[test]
+    fn too_few_wrapped_lines_keep_the_fixed_leading() {
+        // Two wrapped lines are below MIN_WRAPS.
+        assert_eq!(group(&loose_paragraphs(&[2])).len(), 3);
+    }
+
+    #[test]
+    fn leading_needs_agreeing_steps() {
+        let l = Leading::from_wraps(vec![(12.0, 1.72), (12.0, 1.72), (12.0, 1.72)]);
+        assert!((l.max_step(12.0) - 1.72 * PITCH_SLACK).abs() < 1e-4);
+        // Other sizes keep MAX_LEADING; a tight pitch never lowers it.
+        assert_eq!(l.max_step(10.0), MAX_LEADING);
+        let tight = Leading::from_wraps(vec![(10.0, 1.15); 5]);
+        assert_eq!(tight.max_step(10.0), MAX_LEADING);
+        // Scattered steps: no pitch.
+        let s = Leading::from_wraps(vec![(12.0, 1.5), (12.0, 1.72), (12.0, 2.0), (12.0, 2.3)]);
+        assert_eq!(s.max_step(12.0), MAX_LEADING);
+    }
+
+    #[test]
+    fn a_line_that_goes_on_in_the_previous_size_joins() {
+        // First words at 12 pt, the rest of the line at 11 pt: one paragraph.
+        let mut c = run("um texto que segue", 50.0, 100.0, 12.0, REGULAR);
+        c.extend(run("textos,", 50.0, 115.0, 12.0, REGULAR));
+        c.extend(run("que termina menor aqui", 98.0, 115.0, 11.0, REGULAR));
+        assert_eq!(group(&c).len(), 1);
+        // A smaller line that starts small is another block (a footnote, a caption).
+        let mut c = run("um texto que segue", 50.0, 100.0, 12.0, REGULAR);
+        c.extend(run("nota menor", 50.0, 113.0, 9.0, REGULAR));
+        assert_eq!(group(&c).len(), 2);
     }
 }

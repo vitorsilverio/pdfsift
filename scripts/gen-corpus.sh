@@ -24,6 +24,10 @@
 #                          e.g. /Rotate 180 or an offset CropBox; see rotation): this script
 #                          writes out/handmade.pdf, source.md is only the ground truth, and
 #                          the producers are skipped.
+#   chrome.html            Hand-written HTML (CSS that pandoc's HTML cannot carry, e.g. a
+#                          Google Docs look; see loose-layout): Chrome prints it to
+#                          out/chrome.pdf without its header and footer, source.md is only
+#                          the ground truth, and the other producers are skipped.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -66,6 +70,16 @@ gen() {
         done
         [ -n "$PYTHON" ] || { echo "error: make-handmade.py needs Python" >&2; exit 1; }
         "$PYTHON" make-handmade.py
+        cd "$root"
+        return
+    fi
+
+    if [ -f chrome.html ]; then
+        [ -n "$CHROME" ] || { echo "error: chrome.html needs Chrome/Chromium" >&2; exit 1; }
+        echo "   chrome (chrome.html)"
+        "$CHROME" --headless --disable-gpu --no-first-run --no-default-browser-check \
+            --no-pdf-header-footer --print-to-pdf="$(native "$out/chrome.pdf")" \
+            "file:///$(native "$dir/chrome.html" | sed 's|\\|/|g')" >/dev/null 2>&1
         cd "$root"
         return
     fi
