@@ -139,7 +139,8 @@ Há outras listas de "PDF parsing for LLM" em posts e tópicos do GitHub (`docum
 
 - Registro Oficial: publicado `io.github.vitorsilverio/pdfsift` 1.0.0 (ativo, npm + PyPI).
 - Context7: adicionado (https://context7.com/vitorsilverio/pdfsift).
-- Glama: enviado, em revisão (avisam por e-mail). Depois: PR no awesome-mcp-servers com o link.
+- Glama: listado e reivindicado (https://glama.ai/mcp/servers/vitorsilverio/pdfsift; `glama.json` na raiz); Dockerfile pelo formulário (imagem deles + `uv tool install pdfsift@latest`, CMD `pdfsift mcp`). Nota de descoberta 67% em 2026-12-03; Dependabot ligado para subir a parte de manutenção.
+- awesome-mcp-servers: PR punkpeye/awesome-mcp-servers#21588 (Search & Data Extraction).
 - awesome-pdf: pede issue "Add entry", não PR; aberta a issue OneOffTech/awesome-pdf#171.
 - mcp.so: o formulário só mostrou envio pago; a alternativa (issues "Submit:" em chatmcp/mcpso) fica sem resposta na prática. Pulado.
 - PulseMCP: automático a partir do Registro.
