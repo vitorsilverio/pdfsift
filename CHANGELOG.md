@@ -4,6 +4,15 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-03
+
+### Fixed
+- Google Docs exports: two-line running headers and footers are removed (each page edge is read as a short stack of lines), bold-free numbered list items that the tags and outline call headings stay list items, and a first-line indent up to 3.5 em no longer splits a paragraph.
+
+### Changed
+- The usage guide and output contract are now in English, in `docs/usage.md`.
+- The npm package carries `mcpName` and the README the `mcp-name` marker, for the official MCP Registry (`io.github.vitorsilverio/pdfsift`).
+
 ## [0.7.0] - 2026-12-02
 
 The 1.0 candidate: the output contract is written down, and quality and speed are measured on real third-party PDFs.
@@ -137,7 +146,8 @@ First alpha.
 - Debug commands `dump` (objects, marks, ActualText, structure tree, characters) and `blocks` (layout regions and blocks).
 - Prebuilt binaries for Linux, macOS and Windows (x86_64 and arm64) with PDFium bundled, on GitHub Releases, PyPI, npm and Homebrew; source on crates.io.
 
-[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/vitorsilverio/pdfsift/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.4.0...v0.5.0
