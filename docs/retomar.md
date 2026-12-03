@@ -11,7 +11,7 @@ A 0.6.0 foi publicada em 2026-12-02 (a tag foi movida para d4d1977 depois de uma
 | Branch | Microtarefa | Achado | Modelo |
 |---|---|---|---|
 | ~~`agent/contrato`~~ | 0.7.0-a: contrato (merge 2026-12-02) | 040 | Sonnet |
-| `agent/corpus-terceiros` | 0.7.0-b: corpus de terceiros e comparação com pdftotext | 041 | Sonnet |
+| ~~`agent/corpus-terceiros`~~ | 0.7.0-b: corpus de terceiros (merge 2026-12-02) | 041 | Sonnet |
 | ~~`agent/mensagens`~~ | 0.7.0-c: mensagens (merge 2026-12-02) | 042 | Sonnet |
 | ~~`agent/tabelas-paginas`~~ | 0.7.0-d: tabelas entre páginas (merge 2026-12-02) | 043 | Sonnet |
 | ~~`agent/json-paginas`~~ | 0.7.0-g: JSON entre páginas (merge 2026-12-02) | 046 | Sonnet |

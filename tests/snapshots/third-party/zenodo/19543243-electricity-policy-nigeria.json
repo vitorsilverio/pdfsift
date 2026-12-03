@@ -274,9 +274,16 @@
       ]
     },
     {
-      "type": "paragraph",
+      "type": "list",
       "page": 4,
-      "text": "Policy Cycle:"
+      "continued": true,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Policy Cycle:",
+          "depth": 0
+        }
+      ]
     },
     {
       "type": "paragraph",
@@ -336,6 +343,7 @@
     {
       "type": "list",
       "page": 5,
+      "continued": true,
       "ordered": false,
       "items": [
         {
@@ -546,6 +554,7 @@
     {
       "type": "list",
       "page": 7,
+      "continued": true,
       "ordered": false,
       "items": [
         {

@@ -178,13 +178,20 @@ Relato de um colega (PDF do Google Docs, fora do repositório):
 
 Microtarefas, 1ª leva (agentes em paralelo; modelo escolhido pela complexidade, para economizar tokens):
 - [x] **0.7.0-a** (`agent/contrato`, achado 040, Sonnet): contrato de saída completo em `uso.md`, cada construção de Markdown e cada campo do JSON, conferido contra os snapshots e o JSON Schema
-- [ ] **0.7.0-b** (`agent/corpus-terceiros`, achado 041, Sonnet): mais PDFs de terceiros com licença livre (Word, Google Docs, relatórios do governo, espaço duplo) e comparação automática com o `pdftotext` (`evals/`)
+- [x] **0.7.0-b** (`agent/corpus-terceiros`, achado 041, Sonnet): mais PDFs de terceiros com licença livre (Word, Google Docs, relatórios do governo, espaço duplo) e comparação automática com o `pdftotext` (`evals/`)
 - [x] **0.7.0-c** (`agent/mensagens`, achado 042, Sonnet): revisar avisos, erros e `--help` como contrato (texto, códigos de saída, consistência entre CLI, JSON e MCP)
 - [x] **0.7.0-d** (`agent/tabelas-paginas`, achado 043, Sonnet): juntar pelas tags as tabelas que atravessam páginas; grades de tags com células vazias (questão 21)
 - [x] **0.7.0-e** (`agent/ci`, achado 044, Sonnet): CI a cada push e PR em Linux, macOS e Windows (fmt, clippy, testes com PDFium)
 - [x] **0.7.0-f** (`agent/benchmark`, achado 045, Haiku): script de velocidade (pdfsift × `pdftotext`, build release) e tabela de tempos do corpus
 
 - [x] **0.7.0-g** (`agent/json-paginas`, achado 046, Sonnet): decisões do usuário sobre o achado 040: no JSON, lista e citação continuam divididas por página com `"continued": true`, e o parágrafo de continuação de um item de lista fica no item; `alt` da página escaneada igual ao Markdown; `info` sugere OCR quando há páginas escaneadas
+
+Achados da 2ª leva (achado 041, corpus de terceiros; o merge com d já juntou as tabelas "—Con." do Census, −6% de tamanho):
+- Pontilhados (`| . | . |`) e legendas repetidas em tabelas largas; meta: Census ≤ 1,3× o `pdftotext`
+- Cabeçalho e rodapé do Google Docs nunca removidos; itens numerados em negrito virando títulos (`# 1. 1. …`)
+- Letra solta no início do parágrafo ("A") tomada como marcador
+- Tabelas SE/ENTÃO de duas colunas (W-9) e caixas com rótulo (TIP do 1040-ES)
+- Determinismo entre plataformas: a tabela de cabeçalho girado (rotação, p. 8) sai GFM no Linux e bloco no Windows/macOS (limite de 0,5 pt)
 
 2ª leva: **0.7.0-z** (coordenador): benchmarks e contrato no README, CHANGELOG, release.
 
