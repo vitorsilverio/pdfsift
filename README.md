@@ -1,5 +1,7 @@
 # pdfsift
 
+<!-- mcp-name: io.github.vitorsilverio/pdfsift -->
+
 **PDF → structured Markdown, built for LLM agents.** Headings, paragraphs, lists and tables in reading order, with running headers, footers and line-end hyphens removed. Plain heuristics over what the PDF already contains: no AI model, no OCR, no network.
 
 > **Status: alpha (0.7.0), the 1.0 candidate.** Text, headings, lists, tables, images, emphasis, links, footnotes and block quotes work well on the test corpus; `info`, `toc`, `--json` and an MCP server make it easy for agents to read only what they need (see [Limitations](#limitations) and the [changelog](CHANGELOG.md)).

@@ -9,6 +9,7 @@
   "excludeFolders": [
     "docs/achados",
     "docs/decisoes",
+    "docs/divulgacao",
     "docs/schema",
     "tests",
     "evals",
