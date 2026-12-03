@@ -113,6 +113,15 @@ fn expected(name: &str) -> (usize, usize) {
         (7, 7)
     } else if name.ends_with("2509.23299v2.pdf") {
         (2, 2)
+    } else if name.ends_with("fw9-2024-03.pdf") {
+        // 0.7.0-b: the W-9 exemption table has two real notes (digits 1 and 2 at the foot of
+        // page 4); one definition is recognised, the table cell digits become calls.
+        (2, 1)
+    } else if name.ends_with("p60-279.pdf") {
+        // 0.7.0-b (finding 041): the Census report has ~40 numeric footnote markers glued to
+        // words and endnotes on the last text page; only 3 calls and 1 definition are
+        // recognised. Not right, but the pinned current behavior.
+        (3, 1)
     } else {
         (0, 0)
     }

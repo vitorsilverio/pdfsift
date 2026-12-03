@@ -346,7 +346,15 @@ fn no_false_alarm_on_the_corpus() {
         let Some(run) = convert(&pdf, &[]) else {
             return;
         };
+        // 0.7.0-b (finding 041): slide 13 of the Argentine PowerPoint deck is a closing slide
+        // with logos only (text outlined as vector art, a slide, not a scan), so "has no text"
+        // is expected there; "(scanned" and the OCR hint still must not appear.
+        let slide_deck = pdf.ends_with("material-didactico-16-diapositivas.pdf");
         for bad in ["(scanned", "OCR layer", "has no text"] {
+            if slide_deck && bad == "has no text" {
+                assert!(run.stdout.contains("<!-- pdfsift: page 13 has no text -->"));
+                continue;
+            }
             assert!(
                 !run.stdout.contains(bad) && !run.stderr.contains(bad),
                 "{}: {bad}\n{}",

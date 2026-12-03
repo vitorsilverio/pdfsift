@@ -1,0 +1,418 @@
+{
+  "schema": 1,
+  "source": "material-didactico-16-diapositivas.pdf",
+  "pages": {
+    "selected": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "total": 13
+  },
+  "images_dir": null,
+  "warnings": [],
+  "items": [
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Atención integral de la"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Atención integral de la salud"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "salud ante situaciones de"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "ante situaciones de violencias"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "violencias por motivos de"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "por motivos de género"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "género"
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 2,
+      "text": "Herramientas para equipos de salud"
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 3,
+      "text": "Herramientas para equipos de salud"
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "Atención complementaria de la salud mental"
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 4,
+      "text": "Capítulo 4 del Manual clínico VMG"
+    },
+    {
+      "type": "heading",
+      "page": 3,
+      "level": 2,
+      "text": "Manifestaciones posibles luego de una agresión sexual"
+    },
+    {
+      "type": "list",
+      "page": 3,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Ansiedad, pánico, angustia, rabia, ideas vinculadas a la venganza, autorreproches, pesadillas, temores, trastornos sexuales, flashbacks, asco, rechazo al cuerpo, sensación de suciedad, impotencia, vergüenza, etc.",
+          "depth": 0
+        },
+        {
+          "text": "En caso de violación, sentir humillación y degradación.",
+          "depth": 0
+        },
+        {
+          "text": "Sentir “que solo a ella le pasó”.",
+          "depth": 0
+        },
+        {
+          "text": "Presentar confusión, desorganización y/o falta de conexión en el relato.",
+          "depth": 0
+        },
+        {
+          "text": "Expresar disociación (actuar como si la violencia sexual no hubiese ocurrido).",
+          "depth": 0
+        },
+        {
+          "text": "Relatar el episodio de manera desafectivizada o no recordarlo por momentos.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 4,
+      "level": 2,
+      "text": "Apoyo psicosocial básico"
+    },
+    {
+      "type": "list",
+      "page": 4,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Ofrecer el apoyo de primera línea ANIMA en cada consulta.",
+          "depth": 0
+        },
+        {
+          "text": "Establecer un encuadre terapéutico de consultas estimadas para evitar tanto la revictimización como la sobrecarga de la persona, programando en cada consulta cuándo será la siguiente.",
+          "depth": 0
+        },
+        {
+          "text": "Tener siempre presentes las recomendaciones para brindar en su atención un trato digno y respetuoso, con perspectiva de género y diversidad.",
+          "depth": 0
+        },
+        {
+          "text": "Indagar acerca de las redes de apoyo y cuidado con las que cuenta la persona, para definir las estrategias de acompañamiento.",
+          "depth": 0
+        },
+        {
+          "text": "Evaluar en cada consulta el estado emocional y mental de la persona. Preguntar si se siente mejor, o si refiere algún problema nuevo o persistente.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 5,
+      "level": 2,
+      "text": "Apoyo psicosocial básico"
+    },
+    {
+      "type": "list",
+      "page": 5,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Explicar a la persona que los tiempos de recuperación son singulares y que probablemente se sentirá mejor a medida que pase el tiempo. El equipo de salud junto a quienes integren la red de cuidado de la persona están disponibles para acompañar a transitar ese proceso.",
+          "depth": 0
+        },
+        {
+          "text": "Realizar intervenciones que apunten a fortalecer su autonomía.",
+          "depth": 0
+        },
+        {
+          "text": "En caso de depresión, consumo excesivo de alcohol o de sustancias psicoactivas, o trastorno por estrés postraumático realizar una reevaluación.",
+          "depth": 0
+        },
+        {
+          "text": "En caso de que el tratamiento deba continuar y se requiera un nivel de mayor complejidad, se podrá realizar una derivación referenciada.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 6,
+      "level": 2,
+      "text": "Fortalecimiento de la autonomía de mujeres y LGBTI+"
+    },
+    {
+      "type": "list",
+      "page": 6,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Fortalecer su capacidad de autonomía, para que pueda ir tomando sus propias decisiones.",
+          "depth": 0
+        },
+        {
+          "text": "Reencontrarse con sus deseos, reanudar las actividades cotidianas, sobre todo las que le interesaban o le producían satisfacción.",
+          "depth": 0
+        },
+        {
+          "text": "Buscar actividades recreativas que le ayuden a aliviar la ansiedad y la tensión.",
+          "depth": 0
+        },
+        {
+          "text": "Promover la participación en actividades artísticas y culturales que faciliten la expresión de sentimientos y ayuden a tramitar las agresiones atravesadas.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 7,
+      "level": 2,
+      "text": "Fortalecimiento de la autonomía de mujeres y LGBTI+"
+    },
+    {
+      "type": "list",
+      "page": 7,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Seguir progresivamente una pauta regular de sueño y evitar dormir demasiado.",
+          "depth": 0
+        },
+        {
+          "text": "Practicar actividad física con regularidad.",
+          "depth": 0
+        },
+        {
+          "text": "Evitar la automedicación y el consumo excesivo de alcohol u otras sustancias.",
+          "depth": 0
+        },
+        {
+          "text": "Acudir a la consulta a la mayor brevedad posible si presenta pensamientos de autolesión o ideación suicida.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "Es de suma importancia recordarle a la persona que siempre que así lo requiera puede consultar con el equipo de salud."
+    },
+    {
+      "type": "heading",
+      "page": 8,
+      "level": 2,
+      "text": "Recursos de apoyo psicosocial disponibles"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "Contar con una red social de apoyo es una de las medidas de protección más importantes para toda persona que atraviesa situaciones de VMG."
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "Es común que los maltratos y las violencias ejercidas contra las mujeres y LGBTI+ ocasionen distanciamientos de sus círculos sociales habituales o dificultades para vincularse con ellos."
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "Se puede preguntar a la persona:"
+    },
+    {
+      "type": "list",
+      "page": 8,
+      "ordered": false,
+      "items": [
+        {
+          "text": "“¿Con quién te gusta estar cuando no te sentís bien?”",
+          "depth": 0
+        },
+        {
+          "text": "“¿A quién recurrís en busca de consejo?”",
+          "depth": 0
+        },
+        {
+          "text": "“¿Con quién sentís más comodidad para compartir tus problemas?”",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 9,
+      "level": 2,
+      "text": "Recursos de apoyo psicosocial disponibles"
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "Siempre articular con las áreas específicas que abordan la problemática de VMG, así como con referentes de la comunidad para poner a la persona en contacto con recursos de apoyo social, como por ejemplo:"
+    },
+    {
+      "type": "list",
+      "page": 9,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Centros comunitarios",
+          "depth": 0
+        },
+        {
+          "text": "Abordajes grupales y de Grupos de Ayuda Mutua (GAM)",
+          "depth": 0
+        },
+        {
+          "text": "Actividades que le permitan generar ingresos y otras actividades vocacionales",
+          "depth": 0
+        },
+        {
+          "text": "Educación formal y no formal",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 10,
+      "level": 2,
+      "text": "Evaluación del estado de la salud mental"
+    },
+    {
+      "type": "list",
+      "page": 10,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Debe ser realizada al mismo tiempo que se hace el examen general de la salud. Requiere observar y escuchar atentamente, en el marco de un plan terapéutico específico para la persona.",
+          "depth": 0
+        },
+        {
+          "text": "En los casos en los que el equipo de salud identifica una persona con un padecimiento mental grave, debe realizarse la derivación referenciada y asistida al equipo de salud mental, teniendo en cuenta la singularidad de la persona y de la situación.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 11,
+      "level": 2,
+      "text": "Riesgo inminente de suicidio y autolesión"
+    },
+    {
+      "type": "list",
+      "page": 11,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Las situaciones de VMG pueden ocasionar manifestaciones graves que impliquen riesgo de suicidio y/o autolesión. Hablar sobre el tema suele aliviar la ansiedad relacionada con los pensamientos suicidas y ayuda a la persona a sentirse comprendida.",
+          "depth": 0
+        },
+        {
+          "text": "Las personas usualmente dan algún tipo de indicación verbal o conductual respecto de sus intenciones autolesivas. El suicidio es un grave problema de salud pública que puede prevenirse en la mayoría de los casos.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 12,
+      "level": 2,
+      "text": "Atención de los padecimientos de salud mental más graves"
+    },
+    {
+      "type": "heading",
+      "page": 12,
+      "level": 4,
+      "text": "Evaluación del estado de la salud mental"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "Trastorno depresivo moderado a grave"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "Trastorno por estrés postraumático (TEPT)"
+    },
+    {
+      "type": "heading",
+      "page": 12,
+      "level": 4,
+      "text": "Atención de la salud mental"
+    },
+    {
+      "type": "list",
+      "page": 12,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Ofrecer información clara y oportuna",
+          "depth": 0
+        },
+        {
+          "text": "Fortalecer el apoyo psicosocial",
+          "depth": 0
+        },
+        {
+          "text": "Prescripción de psicofármacos",
+          "depth": 0
+        },
+        {
+          "text": "Seguimiento",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "blank_page",
+      "page": 13
+    }
+  ]
+}

@@ -133,7 +133,7 @@ sha256 = "ce921ae1c54b000b3c1defbe52762a5358b9b597a6cd01aee5b84671fab598c5"
 producer = "Adobe InDesign 18.2 (Windows) / Adobe PDF Library 17.0; tagged"
 features = ["government-report", "tables-across-pages", "wide-tables", "dot-leaders", "repeated-table-captions", "running-footer", "toc-with-leaders", "figures", "footnote-markers", "tagged", "62-pages"]
 expected = """
-Letter, 62 pages. Front matter with a table of contents full of dot leaders (pages i-iv), about 12 pages of prose with figures (one column, footnote markers glued to words), then appendix tables (A-1 .. B-4, 6 to 20 numeric columns) that continue on the next page under the caption "Table A-4b. ... --Con."
+Letter, 62 pages. Front matter with a table of contents full of dot leaders (pages i-iv), about 12 pages of prose with figures (three columns of justified text with hyphenation, footnote markers glued to words), then appendix tables (A-1 .. B-4, 6 to 20 numeric columns) that continue on the next page under the caption "Table A-4b. ... --Con."
 Running footer "Income in the United States: 2022 N" / "U.S. Census Bureau N" alternating sides. Check rows and paragraphs are in evals/third_party/census-p60-279.json; rows 2022 and 2001 of Table A-4b (pages 40-41) were checked against the text layer of both pages.
 """
 
