@@ -1,0 +1,234 @@
+{
+  "schema": 1,
+  "source": "training-of-trainers-slides.pdf",
+  "pages": {
+    "selected": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "total": 8
+  },
+  "images_dir": "training-of-trainers-slides_assets/",
+  "warnings": [],
+  "items": [
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 1,
+      "text": "Training of Trainers Evaluation Report"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Berlin, 2019"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "L&E Team Wikimedia Foundation"
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "Background on Training of Trainers"
+    },
+    {
+      "type": "list",
+      "page": 2,
+      "ordered": false,
+      "items": [
+        {
+          "text": "20 movement organizers leading their own events in the Wikimedia movement attended the training in Berlin",
+          "depth": 0
+        },
+        {
+          "text": "Training to develop Wikimedia movement organizers into skilled trainers within their home communities by:",
+          "depth": 0
+        },
+        {
+          "text": "Increasing capacity for structured, reflective, and effective training of learners",
+          "depth": 1
+        },
+        {
+          "text": "Improving understanding of and confidence in their own role and style as a trainer",
+          "depth": 1
+        },
+        {
+          "text": "Creating a global network of trainers who share knowledge and best practices",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "Over 71% of participants increased their confidence in their mastery of all of the training’s core skills."
+    },
+    {
+      "type": "image",
+      "page": 3,
+      "path": "training-of-trainers-slides_assets/p003-01.jpg",
+      "alt": "",
+      "kind": "image"
+    },
+    {
+      "type": "heading",
+      "page": 4,
+      "level": 1,
+      "text": "Increased Training Capacity"
+    },
+    {
+      "type": "list",
+      "page": 4,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Participants reported that learning practical skills of planning and executing a training were especially helpful.",
+          "depth": 0
+        },
+        {
+          "text": "Several also reported the style of the training was effective in promoting deep thought, collaboration, and confidence.",
+          "depth": 0
+        },
+        {
+          "text": "Those less satisfied with the training reported that some or all of the content reflected skills they already possessed. Others found active listening exercises to be less useful.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "“...sharing challenges we face as a trainer helped me learn that everyone steps out of their comfort zone in one way or another when running [a] training and boosted my confidence.”"
+    },
+    {
+      "type": "heading",
+      "page": 5,
+      "level": 1,
+      "text": "Intent to Apply Skills"
+    },
+    {
+      "type": "list",
+      "page": 5,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Almost all [94%] participants intended to lead a training in the near future, and the majority [82%] intended to lead a similar training-of-trainers.",
+          "depth": 0
+        },
+        {
+          "text": "Respondents hoped to facilitate future trainings with various groups, use this training as a template for similar workshops, and share their learning informally with others.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "image",
+      "page": 5,
+      "path": "training-of-trainers-slides_assets/p005-01.jpg",
+      "alt": "",
+      "kind": "image"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "All participants reported feeling safe, respected, and comfortable participating."
+    },
+    {
+      "type": "image",
+      "page": 6,
+      "path": "training-of-trainers-slides_assets/p006-01.jpg",
+      "alt": "",
+      "kind": "image"
+    },
+    {
+      "type": "heading",
+      "page": 7,
+      "level": 1,
+      "text": "Two Primary Challenges Experienced in the Training Environment"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "Room Characteristics:"
+    },
+    {
+      "type": "list",
+      "page": 7,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Too large for group size",
+          "depth": 0
+        },
+        {
+          "text": "Poor sound quality",
+          "depth": 0
+        },
+        {
+          "text": "Lack of natural light",
+          "depth": 0
+        },
+        {
+          "text": "Limited internet connectivity",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "image",
+      "page": 7,
+      "path": "training-of-trainers-slides_assets/p007-01.jpg",
+      "alt": "",
+      "kind": "image"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "Participant Interaction:"
+    },
+    {
+      "type": "list",
+      "page": 7,
+      "ordered": false,
+      "items": [
+        {
+          "text": "Feeling uncomfortable sharing with others without similar experiences",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "page": 8,
+      "level": 1,
+      "text": "Key Points to Consider Moving Forward"
+    },
+    {
+      "type": "list",
+      "page": 8,
+      "ordered": false,
+      "items": [
+        {
+          "text": "More than 70 percent of participants reported improved skills and intent to plan and carry out a similar training.",
+          "depth": 0
+        },
+        {
+          "text": "For participants who did not feel that relevant skills were improved, they would like ToT content to be communicated early and clearly when deciding to participate.",
+          "depth": 0
+        },
+        {
+          "text": "Participants suggested future trainings include knowledge and skills in partnership and collaboration, information on program design, instruction on identifying and engaging target audiences, advanced skills for experienced trainers, and opportunities for peer learning and exchange.",
+          "depth": 0
+        }
+      ]
+    }
+  ]
+}

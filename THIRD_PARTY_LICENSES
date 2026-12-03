@@ -54,6 +54,56 @@ tests/corpus/third-party/usgs/fs20243057.pdf
            The USGS visual identifier on the first page is included only as
            part of the unmodified document.
 
+tests/corpus/third-party/irs/fw9-2024-03.pdf
+tests/corpus/third-party/irs/f1040es-2026.pdf
+  "Form W-9 (Rev. March 2024)" and "2026 Form 1040-ES", Internal Revenue
+  Service. Sources: https://www.irs.gov/pub/irs-pdf/fw9.pdf and
+  https://www.irs.gov/pub/irs-pdf/f1040es.pdf
+  License: U.S. public domain (U.S. Government work, 17 U.S.C. 105).
+           https://www.irs.gov/about-irs/use-of-content-from-irsgov
+
+tests/corpus/third-party/census/p60-279.pdf
+  "Income in the United States: 2022", Gloria Guzman and Melissa Kollar,
+  U.S. Census Bureau, Current Population Reports P60-279 (September 2023).
+  Source:  https://www.census.gov/content/dam/Census/library/publications/2023/demo/p60-279.pdf
+  License: U.S. public domain (U.S. Government work, 17 U.S.C. 105).
+           https://www.copyright.gov/title17/92chap1.html#105
+
+tests/corpus/third-party/zenodo/18749492-manutencao-estrategica.pdf
+  "Manutenção estratégica e inovação tecnológica como respostas aos desafios
+  estruturais nas cadeias de produção de energia renovável", Alcides Feitosa
+  Neto et al. (2026), https://doi.org/10.5281/zenodo.18749492
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+           http://creativecommons.org/licenses/by/4.0/
+
+tests/corpus/third-party/zenodo/18880565-arborizacao-florestal.pdf
+  "Inventário e diagnóstico da arborização urbana de Florestal/MG",
+  Michelle Caroline da Silva and Lílian Baldotto (2026),
+  https://doi.org/10.5281/zenodo.18880565
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+           http://creativecommons.org/licenses/by/4.0/
+
+tests/corpus/third-party/zenodo/19543243-electricity-policy-nigeria.pdf
+  "Electricity Policy as a Planning Tool for Sustainable Development in
+  Nigeria", Mesole Adekunle (2026), https://doi.org/10.5281/zenodo.19543243
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0), as
+           stated on the Zenodo record.
+           http://creativecommons.org/licenses/by/4.0/
+
+tests/corpus/third-party/commons/training-of-trainers-slides.pdf
+  "Training of Trainers Evaluation Report, Berlin 2019", Lindsay Anderson
+  (Wikimedia Foundation). Source:
+  https://commons.wikimedia.org/wiki/File:Training_of_Trainers_Slides.pdf
+  License: CC0 1.0 Universal (public domain dedication)
+           http://creativecommons.org/publicdomain/zero/1.0/
+
+tests/corpus/third-party/commons/material-didactico-16-diapositivas.pdf
+  "Material didáctico N° 16 - Diapositivas Capítulo 4", Dirección de Géneros
+  y Diversidad, Ministerio de Salud de la Nación (Argentina). Source:
+  https://commons.wikimedia.org/wiki/File:Material_did%C3%A1ctico_N%C2%B0_16_-_Diapositivas_Cap%C3%ADtulo_4.pdf
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+           https://creativecommons.org/licenses/by/4.0
+
 
 PDFium (shipped with the binaries)
 ----------------------------------

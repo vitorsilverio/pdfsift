@@ -1,0 +1,34 @@
+{
+ "pdf": "tests/corpus/third-party/commons/material-didactico-16-diapositivas.pdf",
+ "pages": 13,
+ "note": "PowerPoint deck in Spanish (Argentina): one title per slide, bullets as text with a bullet glyph, repeated titles across consecutive slides.",
+ "paragraphs": [
+  {
+   "start": "Ofrecer el apoyo de primera línea ANIMA",
+   "end": "en cada consulta."
+  },
+  {
+   "start": "Establecer un encuadre terapéutico de consultas estimadas",
+   "end": "cuándo será la siguiente."
+  },
+  {
+   "start": "Realizar intervenciones que apunten a fortalecer su autonomía.",
+   "end": "autonomía."
+  },
+  {
+   "start": "En caso de que el tratamiento deba continuar",
+   "end": "derivación referenciada."
+  },
+  {
+   "start": "Sentir “que solo a ella le pasó”.",
+   "end": "le pasó”."
+  }
+ ],
+ "headings": [
+  "Atención complementaria de la salud mental",
+  "Manifestaciones posibles luego de una agresión sexual",
+  "Apoyo psicosocial básico",
+  "Fortalecimiento de la autonomía de mujeres y LGBTI+",
+  "Recursos de apoyo psicosocial disponibles"
+ ]
+}

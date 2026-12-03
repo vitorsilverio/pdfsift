@@ -89,3 +89,120 @@ p2: shaded box "Criteria..." across column 1 and part of column 2 (top left), Fi
 Reading order p1: Observing Systems Division > title > lead paragraph > col 1 (What is the U.S. Geological Survey National...; The Climate Response Network is Designed...; 2 bullets; The CRN provides...) > col 2 (Building on Decades of Monitoring) > col 3 (The Climate Response Network in 2024; 2 bullets) > Figure 1 caption > footer.
 The structure tree does NOT give this order (it starts with column 2, then column 3, then the title).
 """
+
+[[file]]
+path = "third-party/irs/fw9-2024-03.pdf"
+source = "https://www.irs.gov/pub/irs-pdf/fw9.pdf"
+license = "public-domain"
+license_url = "https://www.irs.gov/about-irs/use-of-content-from-irsgov"
+attribution = "Internal Revenue Service. \"Form W-9 (Rev. March 2024), Request for Taxpayer Identification Number and Certification\". U.S. Government work (17 U.S.C. 105; IRS: material created by federal employees is not copyrighted). Unmodified."
+retrieved = "2026-12-02"
+sha256 = "2d420cbb4123dcf1fb82595b2359cfbb5d81f00b9df9d359fcc7af361d093f53"
+producer = "Designer 6.5 (Adobe LiveCycle Designer); tagged"
+features = ["form", "boxed-headings", "two-column-instructions", "small-tables", "bullet-list", "numbered-list", "running-header", "tagged", "government"]
+expected = """
+Letter, 6 pages. Form-like first page (numbered boxes 1-7, checkboxes, TIN grid, certification, signature line), then General and Specific Instructions on pages 2-6 in 2 columns.
+Running header "Form W-9 (Rev. 3-2024)" on the left and "Page N" on the right from page 2; "Cat. No. 10231X" at the foot of page 1.
+Small tables: "IF the entity/individual on line 1 is a(n) ... THEN check the box for ..." (5 rows, in the Line 3a instructions), p4 "IF the payment is for ... THEN the payment is exempt for ..." (5 rows), and "What Name and Number To Give the Requester" (two halves, pages 5-6).
+Checked against renderings of pages 1 and 4; the eval ground truth is evals/third_party/irs-fw9.json.
+"""
+
+[[file]]
+path = "third-party/irs/f1040es-2026.pdf"
+source = "https://www.irs.gov/pub/irs-pdf/f1040es.pdf"
+license = "public-domain"
+license_url = "https://www.irs.gov/about-irs/use-of-content-from-irsgov"
+attribution = "Internal Revenue Service. \"2026 Form 1040-ES, Estimated Tax for Individuals\". U.S. Government work (17 U.S.C. 105; IRS: material created by federal employees is not copyrighted). Unmodified."
+retrieved = "2026-12-02"
+sha256 = "396ffad25baa737b33a67d27624f7444be3ac4e7245d287aebe5f89864f90b54"
+producer = "Antenna House PDF Output Library 6.6 (AH XSL Formatter V6.6, Linux64); untagged"
+features = ["form-like", "instructions", "callout-boxes", "dot-leader-tables", "payment-vouchers", "two-column", "running-header", "untagged", "government"]
+expected = """
+Letter, 16 pages. Pages 1-8: instructions with section headings in 2 columns, callout boxes (TIP, CAUTION) with an icon label inside the running text, dot-leader tables (standard deduction by filing status, payment due dates on p5), a mailing-address table. Later pages: worksheets and the payment vouchers.
+Running header "Form 1040-ES (2026)" with page number. The eval ground truth is evals/third_party/irs-f1040es.json.
+"""
+
+[[file]]
+path = "third-party/census/p60-279.pdf"
+source = "https://www.census.gov/content/dam/Census/library/publications/2023/demo/p60-279.pdf"
+license = "public-domain"
+license_url = "https://www.copyright.gov/title17/92chap1.html#105"
+attribution = "Gloria Guzman and Melissa Kollar, U.S. Census Bureau. \"Income in the United States: 2022\", Current Population Reports P60-279, September 2023. U.S. Government work (17 U.S.C. 105). Unmodified."
+retrieved = "2026-12-02"
+sha256 = "ce921ae1c54b000b3c1defbe52762a5358b9b597a6cd01aee5b84671fab598c5"
+producer = "Adobe InDesign 18.2 (Windows) / Adobe PDF Library 17.0; tagged"
+features = ["government-report", "tables-across-pages", "wide-tables", "dot-leaders", "repeated-table-captions", "running-footer", "toc-with-leaders", "figures", "footnote-markers", "tagged", "62-pages"]
+expected = """
+Letter, 62 pages. Front matter with a table of contents full of dot leaders (pages i-iv), about 12 pages of prose with figures (three columns of justified text with hyphenation, footnote markers glued to words), then appendix tables (A-1 .. B-4, 6 to 20 numeric columns) that continue on the next page under the caption "Table A-4b. ... --Con."
+Running footer "Income in the United States: 2022 N" / "U.S. Census Bureau N" alternating sides. Check rows and paragraphs are in evals/third_party/census-p60-279.json; rows 2022 and 2001 of Table A-4b (pages 40-41) were checked against the text layer of both pages.
+"""
+
+[[file]]
+path = "third-party/zenodo/18749492-manutencao-estrategica.pdf"
+source = "https://zenodo.org/records/18749492"
+license = "CC-BY-4.0"
+license_url = "http://creativecommons.org/licenses/by/4.0/"
+attribution = "Alcides Feitosa Neto, Antonio Werbiton Marinho Almeida, Francisco Fábio Braga Florêncio, Givanildo Ximenes Santana, Irene Mendes Fontes, José Reudson de Souza, Márcio Carneiro Barbosa, Moésio da Costa Bastos, Rickardo Léo Ramos Gomes, Roberto Augusto Caracas Neto, Tovyska Braga Dantas, William Neves da Silva. \"Manutenção estratégica e inovação tecnológica como respostas aos desafios estruturais nas cadeias de produção de energia renovável\", Zenodo, 2026, doi:10.5281/zenodo.18749492. Unmodified."
+retrieved = "2026-12-02"
+sha256 = "c1e778f19cbf3ee126ff66e0fdcb90bb8bae28af74c44609755e9bf1b2f2ca7a"
+producer = "Microsoft Word 2019 (Creator and Producer); tagged"
+features = ["word", "portuguese", "one-column", "line-spacing-1.5", "justified", "numbered-headings", "page-spanning-paragraphs", "tagged", "no-hyphenation"]
+expected = """
+A4, 16 pages, one column, Arial 12 pt justified, 1.5 line spacing (21 pt line pitch, ratio 1.75 of the font size; not double spacing). Abstract (RESUMO) crosses the page 2-3 break. Numbered headings 1 INTRODUÇÃO .. 4 CONSIDERAÇÕES FINAIS (section 3 has 3.1-3.3), REFERÊNCIAS in a hanging list of long URLs. No running header, no typesetter hyphenation (Word does not hyphenate by default). Ground truth: evals/third_party/zenodo-manutencao-pt.json.
+"""
+
+[[file]]
+path = "third-party/zenodo/18880565-arborizacao-florestal.pdf"
+source = "https://zenodo.org/records/18880565"
+license = "CC-BY-4.0"
+license_url = "http://creativecommons.org/licenses/by/4.0/"
+attribution = "Michelle Caroline da Silva and Lílian Baldotto. \"Inventário e diagnóstico da arborização urbana de Florestal/MG\", Zenodo, 2026, doi:10.5281/zenodo.18880565. Unmodified (only the PDF of the record; the xlsx is not included)."
+retrieved = "2026-12-02"
+sha256 = "6a9d8b9c80a9c532847903ebd3c6c419fc35f96aa1e205fc03b987d50f7988cf"
+producer = "Microsoft Word para Microsoft 365 (Creator and Producer); tagged"
+features = ["word", "portuguese", "long-table-across-pages", "bilingual-captions", "figures", "repeated-note-per-page", "justified", "numbered-headings", "tagged"]
+expected = """
+A4, 31 pages. Title block with two authors and affiliations, 1 INTRODUÇÃO to 6. REFERÊNCIAS, bilingual (pt/en) captions. Table 1 (species inventory, 143 rows, 5 columns: Nome científico, Nome popular, N.º de indivíduos, Frequência, Origem) crosses pages 5-8 and ends with "Total Geral 2335 100,00%"; the 'N.º de indivíduos' column prints its value on a second line in many cells. A note "Este artigo é derivado do Trabalho de Conclusão de Curso ..." repeats at the foot of every page (31 times). Ground truth: evals/third_party/zenodo-arborizacao-pt.json.
+"""
+
+[[file]]
+path = "third-party/zenodo/19543243-electricity-policy-nigeria.pdf"
+source = "https://zenodo.org/records/19543243"
+license = "CC-BY-4.0"
+license_url = "http://creativecommons.org/licenses/by/4.0/"
+attribution = "Mesole Adekunle. \"Electricity Policy as a Planning Tool for Sustainable Development in Nigeria\", Zenodo, 2026, doi:10.5281/zenodo.19543243 (Journal of Contemporary Academic Research and Methodologies, vol. 1, issue 2). Unmodified. The license is the one on the Zenodo record; the PDF itself carries only \"Copyright 2026 by the authors\" (sibling PDFs of the same journal carry contradictory CC BY / CC BY-NC-SA footers, so no other file of the journal was used)."
+retrieved = "2026-12-02"
+sha256 = "a5a20903c2f8a5fee8ef3bc69d73e98c40323afc5ca52e9e381df58032c195b8"
+producer = "Skia/PDF m148 Google Docs Renderer (no Creator); tagged"
+features = ["google-docs", "english", "running-header", "running-footer", "page-numbers", "numbered-headings", "bullet-list", "numbered-list", "justified", "tagged"]
+expected = """
+A4 (596 x 842), 13 pages. Running header "Journal of Contemporary Academic Research and Methodologies (JCARM) Volume 1 | Issue 2 | March 2026" on every page, footer "Copyright (c) 2026 by the authors" plus a page number (990 ..) on every page. Numbered headings 1.0 INTRODUCTION, 1.1, 1.2, 2.0-2.2, 3.0 Conclusion; bullet and numbered lists. Ground truth: evals/third_party/zenodo-electricity-en.json.
+"""
+
+[[file]]
+path = "third-party/commons/training-of-trainers-slides.pdf"
+source = "https://commons.wikimedia.org/wiki/File:Training_of_Trainers_Slides.pdf"
+license = "CC0-1.0"
+license_url = "http://creativecommons.org/publicdomain/zero/1.0/"
+attribution = "Lindsay Anderson (Wikimedia Foundation Learning and Evaluation team). \"Training of Trainers Evaluation Report, Berlin 2019\" (Google Slides export), Wikimedia Commons, CC0 1.0. Unmodified."
+retrieved = "2026-12-02"
+sha256 = "2610b239f04f051bb73629cdff5c338adaab6311a57f72f52ba427c0cf307f36"
+producer = "Google (Creator: Google; Google Slides export); untagged"
+features = ["slide-deck", "google-slides", "english", "16:9", "bullet-nested", "callout", "quote", "untagged"]
+expected = """
+720 x 405 pt (16:9), 8 slides, one per page. Slide 1: title "Training of Trainers Evaluation Report", "Berlin, 2019", "L&E Team Wikimedia Foundation". Slides 2-8: a title line followed by bullets (a bullet glyph and a nested bullet glyph inside the same text object), a quote and a highlighted sentence. Ground truth: evals/third_party/commons-training-slides-en.json.
+"""
+
+[[file]]
+path = "third-party/commons/material-didactico-16-diapositivas.pdf"
+source = "https://commons.wikimedia.org/wiki/File:Material_did%C3%A1ctico_N%C2%B0_16_-_Diapositivas_Cap%C3%ADtulo_4.pdf"
+license = "CC-BY-4.0"
+license_url = "https://creativecommons.org/licenses/by/4.0"
+attribution = "Dirección de Géneros y Diversidad, Ministerio de Salud de la Nación (Argentina). \"Material didáctico N° 16 - Diapositivas Capítulo 4: Atención complementaria de la salud mental\", https://www.argentina.gob.ar/salud/generos-y-diversidad, via Wikimedia Commons, CC BY 4.0. Unmodified."
+retrieved = "2026-12-02"
+sha256 = "e6f2a6f8e9b6a16a11091900e91d69c464615e44ae0ff5c490c12f7f4efc0660"
+producer = "Microsoft PowerPoint LTSC (Creator and Producer); tagged"
+features = ["slide-deck", "powerpoint", "spanish", "16:9", "bullet-list", "repeated-slide-titles", "garbled-title-slide", "tagged", "government"]
+expected = """
+720 x 405 pt, 13 slides. Slide 1 is a title slide whose text is drawn twice (a shadow copy, so pdftotext interleaves letters); slide 2 section title + subtitle; slides 3-13 one title and a bullet list each. The titles "Apoyo psicosocial básico" and "Fortalecimiento de la autonomía de mujeres y LGBTI+" repeat on two consecutive slides. Ground truth: evals/third_party/commons-material-es.json.
+"""

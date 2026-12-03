@@ -1,0 +1,71 @@
+{
+ "pdf": "tests/corpus/third-party/irs/fw9-2024-03.pdf",
+ "pages": 6,
+ "note": "Form W-9: a form with a two-column page, boxed headings, small tables and a running header (Form W-9 (Rev. 3-2024)) from page 2. Items checked against the rendered pages.",
+ "paragraphs": [
+  {
+   "start": "Certification instructions. You must cross out item 2 above",
+   "end": "See the instructions for Part II, later."
+  },
+  {
+   "start": "Section references are to the Internal Revenue Code",
+   "end": "unless otherwise noted."
+  },
+  {
+   "start": "The number shown on this form is my correct taxpayer identification number",
+   "end": "waiting for a number to be issued to me); and"
+  },
+  {
+   "start": "I am not subject to backup withholding because",
+   "end": "no longer subject to backup withholding; and"
+  },
+  {
+   "start": "Future developments. For the latest information about developments related to Form W-9",
+   "end": "go to www.irs.gov/FormW9."
+  },
+  {
+   "start": "Check this box if you are a partnership (including an LLC classified as a partnership",
+   "end": "has checked the box on line 3b."
+  }
+ ],
+ "headings": [
+  "Part I Taxpayer Identification Number (TIN)",
+  "Part II Certification",
+  "General Instructions",
+  "Specific Instructions",
+  "Backup Withholding",
+  "Penalties",
+  "Privacy Act Notice",
+  "Line 5",
+  "Line 6"
+ ],
+ "rows": [
+  [
+   "Interest and dividend payments",
+   "All exempt payees except for 7."
+  ],
+  [
+   "Barter exchange transactions and patronage dividends",
+   "Exempt payees 1 through 4."
+  ],
+  [
+   "Corporation",
+   "Corporation."
+  ],
+  [
+   "Partnership",
+   "Partnership."
+  ],
+  [
+   "Partnership or multi-member LLC",
+   "The partnership"
+  ],
+  [
+   "Association, club, religious",
+   "The organization"
+  ]
+ ],
+ "furniture": [
+  "Form W-9 (Rev. 3-2024)"
+ ]
+}

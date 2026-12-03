@@ -1,0 +1,61 @@
+{
+ "pdf": "tests/corpus/third-party/irs/f1040es-2026.pdf",
+ "pages": 16,
+ "note": "Form 1040-ES package: instructions in columns with callout boxes (TIP, CAUTION), dot-leader tables and payment vouchers. Two-column prose, running header Form 1040-ES (2026).",
+ "paragraphs": [
+  {
+   "start": "Change of address. If your address has changed",
+   "end": "to update your record."
+  },
+  {
+   "start": "Preprinted vouchers. If you made estimated tax payments for 2025",
+   "end": "name, address, and SSN."
+  },
+  {
+   "start": "Estimated tax is the method used to pay tax on income that isn't subject to withholding",
+   "end": "taxable part of your social security benefits."
+  },
+  {
+   "start": "If your name or SSN isn't correct, make the",
+   "end": "deceased or divorced spouse."
+  },
+  {
+   "start": "If you mail your payment and it is postmarked by the due date",
+   "end": "See When a Penalty Is Applied, later."
+  }
+ ],
+ "headings": [
+  "Purpose of This Package",
+  "Who Must Make Estimated Tax Payments",
+  "General Rule",
+  "Payment Due Dates",
+  "How To Pay Estimated Tax",
+  "Name Change",
+  "How To Amend Estimated Tax Payments"
+ ],
+ "rows": [
+  [
+   "1st payment",
+   "April 15, 2026"
+  ],
+  [
+   "2nd payment",
+   "June 15, 2026"
+  ],
+  [
+   "3rd payment",
+   "Sept. 15, 2026"
+  ],
+  [
+   "65 or older and blind",
+   "$3,300"
+  ],
+  [
+   "Both spouses 65 or older and blind",
+   "$6,600"
+  ]
+ ],
+ "furniture": [
+  "Form 1040-ES (2026)"
+ ]
+}

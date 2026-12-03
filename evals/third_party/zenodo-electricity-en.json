@@ -1,0 +1,35 @@
+{
+ "pdf": "tests/corpus/third-party/zenodo/19543243-electricity-policy-nigeria.pdf",
+ "pages": 13,
+ "note": "Google Docs (Skia/PDF) journal article in English: running header \"Journal of Contemporary Academic Research and Methodologies (JCARM) ...\" and footer \"Copyright (c) 2026 by the authors\" plus page number on every page, numbered headings, bullet and numbered lists.",
+ "paragraphs": [
+  {
+   "start": "The 1999 Constitution of the Federal Republic of",
+   "end": "aspects of the electricity supply industry."
+  },
+  {
+   "start": "The National Electric Power Policy (NEPP) of 2001",
+   "end": "NEPP are included in the EPSR."
+  },
+  {
+   "start": "Policy 2: The Federal Government shall establish stable",
+   "end": "declared to ensure the necessary transparency."
+  },
+  {
+   "start": "The Energy and Power quest in Nigeria was",
+   "end": "overall agenda, depending on the government."
+  }
+ ],
+ "headings": [
+  "1.0 INTRODUCTION",
+  "1.1 Aim and Objectives",
+  "1.2 Conceptual Issues",
+  "2.1 The Achievements of the Policy",
+  "2.2 Barriers to the Policy",
+  "3.0 Conclusion"
+ ],
+ "furniture": [
+  "Journal of Contemporary Academic Research and Methodologies (JCARM) Volume 1 | Issue 2 | March 2026",
+  "Copyright © 2026 by the authors"
+ ]
+}

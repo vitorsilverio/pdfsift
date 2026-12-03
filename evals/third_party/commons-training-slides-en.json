@@ -1,0 +1,30 @@
+{
+ "pdf": "tests/corpus/third-party/commons/training-of-trainers-slides.pdf",
+ "pages": 8,
+ "note": "Google Slides deck in English: title slide, bullet slides with nested bullets, a quote, a callout sentence.",
+ "paragraphs": [
+  {
+   "start": "Over 71% of participants increased their confidence",
+   "end": "core skills."
+  },
+  {
+   "start": "Participants reported that learning practical skills of planning",
+   "end": "especially helpful."
+  },
+  {
+   "start": "Almost all [94%] participants intended to lead a training",
+   "end": "similar training-of-trainers."
+  },
+  {
+   "start": "Several also reported the style of the training",
+   "end": "and confidence."
+  }
+ ],
+ "headings": [
+  "Training of Trainers Evaluation Report",
+  "Background on Training of Trainers",
+  "Increased Training Capacity",
+  "Intent to Apply Skills",
+  "Key Points to Consider Moving Forward"
+ ]
+}
