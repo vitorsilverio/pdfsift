@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT / "evals/agents"
 URL = "https://openrouter.ai/api/v1/chat/completions"
 MAX_OUT = 60000
+MAX_RETRIES = 4
 DEFAULT_MODELS = ["nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free"]
 
 class DailyLimit(Exception):
@@ -163,7 +164,7 @@ def execute(cond, final_args, exe, env, grep, context, head):
 # ---------- API ----------
 def api(key, payload, delay, state):
     wait = 10
-    for attempt in range(6):
+    for attempt in range(MAX_RETRIES + 1):
         time.sleep(delay)
         req = urllib.request.Request(URL, data=json.dumps(payload).encode(), method="POST", headers={
             "Authorization": "Bearer " + key, "Content-Type": "application/json", "X-Title": "pdfsift-agent-eval"})
@@ -178,6 +179,7 @@ def api(key, payload, delay, state):
                 ra = e.headers.get("Retry-After")
                 time.sleep(min(float(ra), 120) if ra and ra.isdigit() else wait); wait = min(wait * 2, 120)
                 state["retries"] += 1
+                print(f"  rate-limited (HTTP {e.code}), retry {attempt + 1}", file=sys.stderr, flush=True)
                 continue
             if e.code in (401, 402, 403):
                 raise DailyLimit(f"HTTP {e.code}: {scrub(raw)}")
@@ -210,10 +212,10 @@ def run_one(key, model, cond, task, args):
         env["PDFSIFT_PDFIUM"] = args.pdfium
     messages = [{"role": "user", "content": render(cond, pdf_s, task["question"])}]
     calls, usage, state = [], {"prompt_tokens": 0, "completion_tokens": 0}, {"retries": 0}
-    stop, final, nreq = "budget", "", 0
+    stop, final, nreq, nudges, reasoning_note = "budget", "", 0, 0, ""
     while True:
         budget_left = args.max_calls - len(calls)
-        payload = {"model": model, "messages": messages, "temperature": 0, "max_tokens": 2000}
+        payload = {"model": model, "messages": messages, "temperature": 0, "max_tokens": 4000}
         if budget_left > 0:
             payload.update({"tools": [TOOL], "tool_choice": "auto"})
         else:
@@ -224,11 +226,19 @@ def run_one(key, model, cond, task, args):
         usage["completion_tokens"] += u.get("completion_tokens") or 0
         msg = (body.get("choices") or [{}])[0].get("message") or {}
         content = msg.get("content") or ""
+        last_info = {"finish_reason": (body.get("choices") or [{}])[0].get("finish_reason"),
+                     "had_reasoning": bool(msg.get("reasoning") or msg.get("reasoning_content")),
+                     "content_empty": not content.strip(), "tool_calls": len(msg.get("tool_calls") or [])}
         tcs = msg.get("tool_calls") or []
         m2 = {"role": "assistant", "content": content}
         if tcs:
             m2["tool_calls"] = tcs
         messages.append(m2)
+        if not tcs and not content.strip() and nudges < 1:
+            nudges += 1                      # reasoning models sometimes return an empty message: ask once more
+            messages.append({"role": "user", "content": "Your last reply was empty. Reply now in plain text with the TASK/CMD/ANSWER block."})
+            reasoning_note = str(msg.get("reasoning") or msg.get("reasoning_content") or "")[-600:]
+            continue
         if not tcs:
             final = content
             stop = "answered" if re.search(r"ANSWER:", content) else ("budget" if budget_left <= 0 else "no-answer")
@@ -262,7 +272,7 @@ def run_one(key, model, cond, task, args):
             calls.append(call)
             messages.append({"role": "tool", "tool_call_id": tc.get("id") or "x", "content": text})
     rec = {"task_id": task["id"], "condition": cond, "model": model, "report": final, "calls": calls,
-           "usage": {**usage, "requests": nreq, "retries": state["retries"]}, "stop": stop,
+           "usage": {**usage, "requests": nreq, "retries": state["retries"]}, "stop": stop, "last_response": last_info, "empty_reply_nudges": nudges, "reasoning_tail": reasoning_note,
            "truncated": any(c["truncated"] for c in calls),
            "used_layout": any("-layout" in c["args"] for c in calls)}
     return rec
@@ -276,6 +286,7 @@ def main():
     ap.add_argument("--limit", type=int, help="only the first N tasks")
     ap.add_argument("--delay", type=float, default=4.0, help="seconds before every API request")
     ap.add_argument("--max-calls", type=int, default=8)
+    ap.add_argument("--max-retries", type=int, default=4, help="retries per request on 429/5xx (exponential backoff)")
     ap.add_argument("--pdfsift")
     ap.add_argument("--pdfium")
     ap.add_argument("--pdftotext")
@@ -284,6 +295,8 @@ def main():
     if not key:
         sys.exit("error: OPENROUTER_API_KEY is not set")
     a.key = key
+    global MAX_RETRIES
+    MAX_RETRIES = a.max_retries
     for cand in (ROOT / "target/release/pdfsift.exe", ROOT / "target/release/pdfsift",
                  ROOT.parents[1] / "target/release/pdfsift.exe", ROOT.parents[1] / "target/release/pdfsift"):
         if not a.pdfsift and cand.exists():
@@ -304,6 +317,7 @@ def main():
         for l in out.read_text("utf8").splitlines():
             if l.strip():
                 r = json.loads(l); done.add((r["task_id"], r["condition"], r["model"]))
+    fails = 0
     try:
         for model in a.models.split(","):
             for t in tasks:
@@ -316,11 +330,16 @@ def main():
                         print(f"stopped: limit or auth error for {model}: {scrub(e)[:300]}", file=sys.stderr)
                         raise SystemExit(0)
                     except RuntimeError as e:
-                        print(f"error {model} {t['id']} {c}: {scrub(e)[:300]}", file=sys.stderr)
+                        print(f"error {model} {t['id']} {c}: {scrub(e)[:300]}", file=sys.stderr, flush=True)
+                        fails += 1
+                        if fails >= 3:
+                            print("stopped: 3 failures in a row (rate limit?); finished runs are kept", file=sys.stderr)
+                            raise SystemExit(0)
                         continue
+                    fails = 0
                     with out.open("a", encoding="utf8") as f:
                         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                    print(f"{model} {c} {t['id']}: {rec['stop']}, {len(rec['calls'])} calls", file=sys.stderr)
+                    print(f"{model} {c} {t['id']}: {rec['stop']}, {len(rec['calls'])} calls", file=sys.stderr, flush=True)
     except KeyboardInterrupt:
         print("interrupted; finished runs are kept", file=sys.stderr)
 
