@@ -2809,6 +2809,7 @@ mod tests {
                     chars,
                     path_marks: Vec::new(),
                     rules: Vec::new(),
+                    tag_cells: Vec::new(),
                     frame: None,
                 }
             })
@@ -2858,6 +2859,7 @@ mod tests {
             furniture: Vec::new(),
             chars: Vec::new(),
             rules: Vec::new(),
+            tag_cells: Vec::new(),
             frame: crate::layout::frame::Frame::upright(600.0, 800.0),
         }
     }
@@ -3297,6 +3299,7 @@ Ano                 Total
             chars,
             path_marks: Vec::new(),
             rules: Vec::new(),
+            tag_cells: Vec::new(),
             frame: None,
         }]);
         body(&md(&pages, &[]))
@@ -3406,6 +3409,7 @@ Ano                 Total
                     chars,
                     path_marks: Vec::new(),
                     rules: Vec::new(),
+                    tag_cells: Vec::new(),
                     frame: None,
                 }
             })

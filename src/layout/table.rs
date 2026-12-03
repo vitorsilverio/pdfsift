@@ -1393,6 +1393,9 @@ pub fn join(parts: &[(&Page, &Table)]) -> Option<Joined> {
     if rest.is_empty() {
         return None;
     }
+    if let Some(j) = tagged::join(parts) {
+        return Some(j);
+    }
     let mut base = p0.blocks.len();
     let mut acc = table_lines(p0, t0, 0);
     let mut shifts = Vec::new();
@@ -1570,6 +1573,7 @@ mod tests {
             furniture: Vec::new(),
             chars: Vec::new(),
             rules: Vec::new(),
+            tag_cells: Vec::new(),
             frame: crate::layout::frame::Frame::upright(600.0, 800.0),
         }
     }

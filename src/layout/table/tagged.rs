@@ -20,7 +20,10 @@
 
 use std::collections::BTreeMap;
 
-use super::{ALIGN_EM, ALIGN_MIN_PT, Body, Cell, SpanCell, column_aligns, flatten};
+use super::{
+    ALIGN_EM, ALIGN_MIN_PT, Body, Cell, Joined, MIN_STEP, PART_X_TOL, Shift, SpanCell, Table,
+    column_aligns, flatten, shift_word,
+};
 use crate::layout::group::BASELINE_TOL;
 use crate::layout::{Page, TagCell, Word};
 
@@ -460,4 +463,165 @@ fn cell_lines(words: &[Word], size: f32) -> Cell {
         l.sort_by(|a, b| a.bbox.left.total_cmp(&b.bbox.left));
     }
     lines
+}
+
+// ------------------------------------------------------------------ page breaks
+
+/// Text of a cell, lines top to bottom, words left to right.
+fn cell_text(f: &Found, size: f32) -> String {
+    cell_lines(&f.words, size)
+        .iter()
+        .flatten()
+        .map(|w| w.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn row_text(row: &[Found], size: f32) -> Vec<String> {
+    row.iter().map(|f| cell_text(f, size)).collect()
+}
+
+/// Whether the x-ranges of the columns of two parts overlap, column by column, where
+/// both have text (a column that is empty in a part says nothing).
+fn same_columns(a: &[Vec<Found>], ca: &Placed, b: &[Vec<Found>], cb: &Placed) -> bool {
+    let ranges = |rows: &[Vec<Found>], p: &Placed| {
+        let mut r: Vec<Option<(f32, f32)>> = vec![None; p.ncols];
+        for (row, rc) in rows.iter().zip(&p.cols) {
+            for (f, &c) in row.iter().zip(rc) {
+                if f.is_empty() || f.tag.col_span != 1 {
+                    continue;
+                }
+                let e = r[c].get_or_insert((f.left(), f.right()));
+                *e = (e.0.min(f.left()), e.1.max(f.right()));
+            }
+        }
+        r
+    };
+    ranges(a, ca)
+        .iter()
+        .zip(ranges(b, cb))
+        .all(|(x, y)| match (x, y) {
+            (Some(x), Some(y)) => x.0 < y.1 && y.0 < x.1,
+            _ => true,
+        })
+}
+
+/// Joins the parts of a table cut by page breaks from the structure tree (achado 043):
+/// every part is entirely one tag table (every word of its blocks is a cell of a single
+/// `Table`, and no word of the page belongs to that table outside them), and the rows
+/// are the `TR`s. The geometry cannot do this: it sees a cell wrapped over several lines
+/// as rows of its own, and a part without the repeated header as a table with a different
+/// header ([`super::join`] on the Google Docs export).
+///
+/// The parts must agree on the number of columns, sit at the same left edge
+/// ([`PART_X_TOL`]) and have overlapping columns. A part that starts with header rows
+/// (`TH` or `THead`) repeats the table's header, and its rows must read the same; they are
+/// dropped. Parts that start with other header rows are not a continuation.
+///
+/// `None` when any part is not wholly tagged or does not continue the table; the caller
+/// then tries the geometry.
+pub(super) fn join(parts: &[(&Page, &Table)]) -> Option<Joined> {
+    let mut rows: Vec<Vec<Found>> = Vec::new();
+    let mut shifts = Vec::new();
+    for (i, &(page, table)) in parts.iter().enumerate() {
+        let (_, mut part) = collect(page, &table.blocks, |_| false)?;
+        let part_placed = place(&part)?;
+        // A row span cannot reach past the part's last row: the tree of a page holds only
+        // the rows seen on it.
+        let n = part.len();
+        for (r, row) in part.iter_mut().enumerate() {
+            for f in row {
+                f.tag.row_span = spans(f, r, n).0 as u32;
+            }
+        }
+        if i == 0 {
+            rows = part;
+            continue;
+        }
+        let placed = place(&rows)?;
+        let size = median_size(&rows)?;
+        if part_placed.ncols != placed.ncols {
+            return None;
+        }
+        let tol = PART_X_TOL * size;
+        let left = |rs: &[Vec<Found>]| {
+            rs.iter()
+                .flatten()
+                .filter(|f| !f.is_empty())
+                .map(Found::left)
+                .reduce(f32::min)
+        };
+        if (left(&rows)? - left(&part)?).abs() > tol {
+            return None;
+        }
+        // Repeated header: leading header rows that read like the table's own.
+        let k = part
+            .iter()
+            .take_while(|row| row.iter().all(|f| f.tag.header))
+            .count();
+        for (r, row) in part.iter().take(k).enumerate() {
+            let same = rows
+                .get(r)
+                .is_some_and(|head| row_text(head, size) == row_text(row, size));
+            if !same {
+                return None;
+            }
+        }
+        if k == part.len() {
+            return None;
+        }
+        // Rows left, with the columns of the table so far.
+        let kept: Vec<Vec<Found>> = part.into_iter().skip(k).collect();
+        let kept_placed = place(&kept)?;
+        if kept_placed.ncols != placed.ncols || !same_columns(&rows, &placed, &kept, &kept_placed) {
+            return None;
+        }
+        // Move the part below the table so far; the offset only needs to keep the rows
+        // in order (the cells are built from tags), and `from` tells which words come
+        // from the part ([`super::locate`]).
+        let last = rows
+            .iter()
+            .flatten()
+            .flat_map(|f| f.words.iter().map(|w| w.baseline))
+            .fold(f32::NEG_INFINITY, f32::max);
+        let first = kept
+            .iter()
+            .flatten()
+            .flat_map(|f| f.words.iter().map(|w| w.baseline))
+            .fold(f32::INFINITY, f32::min);
+        if !last.is_finite() || !first.is_finite() {
+            return None;
+        }
+        let offset = last + MIN_STEP * size - first;
+        shifts.push(Shift {
+            from: last + MIN_STEP * size / 2.0,
+            offset,
+        });
+        for mut row in kept {
+            for f in &mut row {
+                f.words.iter_mut().for_each(|w| shift_word(w, offset));
+            }
+            rows.push(row);
+        }
+    }
+    if shifts.is_empty() {
+        return None;
+    }
+    let placed = place(&rows)?;
+    if !reads_in_order(&rows, &placed.cols) {
+        return None;
+    }
+    let body = grid(&rows, &placed)?;
+    // A part the geometry saw as a grid has the columns of the whole.
+    let Body::Grid { align, .. } = &body else {
+        return None;
+    };
+    for &(_, t) in parts {
+        if let Body::Grid { align: a, .. } = &t.body
+            && a.len() != align.len()
+        {
+            return None;
+        }
+    }
+    Some(Joined { body, shifts })
 }

@@ -509,6 +509,7 @@ fn gen_page(rng: &mut Rng, h: Hostility, index: usize, pages: usize) -> PagePrim
         chars: g.chars,
         path_marks,
         rules,
+        tag_cells: Vec::new(),
     }
 }
 

@@ -448,11 +448,16 @@ impl PageSignals {
         for e in tree {
             collect_struct_note(e, false, &mut struct_note, 0);
         }
-        let mut struct_cell = BTreeMap::new();
+        let mut claims = BTreeMap::new();
         let mut tables = 0;
         for e in tree {
-            collect_struct_cells(e, &mut tables, &mut struct_cell, &mut Vec::new(), 0);
+            collect_struct_cells(e, &mut tables, &mut claims, &mut Vec::new(), 0);
         }
+        let mut others = Vec::new();
+        for e in tree {
+            other_mcids(e, &mut others, 0);
+        }
+        let struct_cell = resolve_claims(claims, &others);
         PageSignals {
             char_obj,
             objects,
@@ -648,7 +653,7 @@ fn collect_struct_quote(e: &Elem, inherited: u8, out: &mut BTreeMap<i32, u8>, de
 fn collect_struct_cells(
     e: &Elem,
     tables: &mut u32,
-    out: &mut BTreeMap<i32, TagCell>,
+    out: &mut BTreeMap<i32, Vec<TagCell>>,
     all: &mut Vec<TagCell>,
     depth: usize,
 ) {
@@ -699,9 +704,79 @@ fn collect_struct_cells(
             let mut mcids = Vec::new();
             subtree_mcids(cell, &mut mcids, 0);
             for m in mcids {
-                out.entry(m).or_insert(tc);
+                let claims = out.entry(m).or_default();
+                if !claims.contains(&tc) {
+                    claims.push(tc);
+                }
             }
         }
+    }
+}
+
+/// One cell per MCID from the cells that list it, and the own MCIDs of every element
+/// outside the cells (`others`).
+///
+/// PDFium puts an element in a page's tree when any of its marked-content kids is on the
+/// page, and then lists *all* its kids, those on other pages too (achado 043). Chrome
+/// repeats a `thead` on every page: its cells hold one MCID per page (`mcid=15,8`), and
+/// the 15 of page 1 is, on page 2, the number of a body cell; on another page the same
+/// number is a heading's. An MCID listed by one element is that element's. One listed by
+/// several belongs to the claimant that has no MCID of its own to stand on (it is on this
+/// page only through this one): an element that also has an MCID no one else lists is on
+/// the page through that one, and its claim is the foreign page's. With no such single
+/// claimant the MCID is dropped.
+fn resolve_claims(
+    claims: BTreeMap<i32, Vec<TagCell>>,
+    others: &[Vec<i32>],
+) -> BTreeMap<i32, TagCell> {
+    // Listings per MCID: the cells, then the outside elements.
+    let listed = |m: i32| -> usize {
+        claims.get(&m).map_or(0, Vec::len) + others.iter().filter(|o| o.contains(&m)).count()
+    };
+    // Cells and outside elements that stand on an MCID of their own.
+    let anchored_cell = |c: &TagCell| {
+        claims
+            .iter()
+            .any(|(m, who)| who.contains(c) && listed(*m) == 1)
+    };
+    let anchored_other = |o: &Vec<i32>| o.iter().any(|m| listed(*m) == 1);
+    let mut out = BTreeMap::new();
+    for (m, who) in &claims {
+        let bare_cells: Vec<&TagCell> = who.iter().filter(|c| !anchored_cell(c)).collect();
+        let bare_others = others
+            .iter()
+            .filter(|o| o.contains(m) && !anchored_other(o))
+            .count();
+        match (listed(*m), bare_cells.as_slice(), bare_others) {
+            // Listed once: its owner.
+            (1, _, _) => {
+                if let [only] = who.as_slice() {
+                    out.insert(*m, *only);
+                }
+            }
+            (_, [only], 0) => {
+                out.insert(*m, **only);
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Own MCIDs of every element that is not inside a table cell: what can compete with a
+/// cell for an MCID ([`resolve_claims`]).
+fn other_mcids(e: &Elem, out: &mut Vec<Vec<i32>>, depth: usize) {
+    if depth >= MAX_DEPTH {
+        return;
+    }
+    if !e.mcids.is_empty() {
+        out.push(e.mcids.iter().copied().filter(|m| *m >= 0).collect());
+    }
+    for c in &e.children {
+        if matches!(c.kind.as_str(), "TH" | "TD") {
+            continue; // its subtree is the cell's
+        }
+        other_mcids(c, out, depth + 1);
     }
 }
 

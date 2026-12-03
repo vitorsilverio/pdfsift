@@ -397,6 +397,7 @@ mod tests {
             furniture: Vec::new(),
             chars: Vec::new(),
             rules: Vec::new(),
+            tag_cells: Vec::new(),
             frame: crate::layout::frame::Frame::upright(420.0, 595.0),
         }
     }
