@@ -203,6 +203,12 @@ Achados da 2ª leva (achado 041, corpus de terceiros; o merge com d já juntou a
 - [ ] Registro MCP, listas awesome
 - [ ] Experimento com agentes reais (adocao.md, passos 2–3)
 
+Microtarefas para a 1.0 (2026-12-03; modelo pela complexidade):
+- [ ] **1.0-a** (`agent/agentes-reais`, achado 048, Sonnet): kit do experimento com agentes reais (tarefas, prompts, pontuação); depois, rodada com agentes Haiku lançados pelo coordenador
+- [ ] **1.0-b** (`agent/gdocs-mobilia`, achado 049, Sonnet): Google Docs: cabeçalho e rodapé removidos, itens numerados que viram título, parágrafo partido
+- [ ] **1.0-c** (`agent/registro-mcp`, Sonnet): `context7.json`, `docs/usage.md` em inglês (o contrato de uso vira texto voltado ao usuário; o Context7 só indexa inglês), `server.json` do registro MCP oficial, lista de diretórios e listas "awesome" com textos prontos. Só prepara; o usuário submete
+- [ ] Retorno dos colegas sobre a 0.6.0/0.7.0 antes de congelar o formato
+
 ### Depois da 1.0 (melhorias compatíveis, sem mudar o formato)
 - [ ] Desempenho (achado 045: ~29 ms/página, 3× o `pdftotext`): medir com profiler (`samply`) antes de mexer. Medido em 2026-12-02: as heurísticas de layout custam menos de 3 ms/página; o gasto está na extração de caracteres (12–31 ms/página: muitas chamadas FFI por caractere, documento e camada de texto carregados duas vezes, passada extra de direções) e, em PDFs com figuras, na análise de imagens mesmo com `--no-images`. Ler o PDF em si não é o gargalo (`pdftotext`: 36 ms no PDF da USGS)
   - Cargas repetidas (medido em 2026-12-02, release): abrir o documento duas vezes custa <1 ms; o desperdício real é carregar cada página 2–3 vezes (pdfium-render e a página crua das tags, de novo em imagens e no `convert.rs`) e montar a camada de texto duas vezes (`char_objects`): ~20% do tempo no arXiv. Ordem: (1) uma página crua por página, reaproveitada; (2) uma camada de texto só, lendo os caracteres pela API direta; (3) documento único só com PR na pdfium-render (`handle()` é `pub(crate)`), ganho <1 ms
