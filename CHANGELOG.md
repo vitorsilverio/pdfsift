@@ -4,6 +4,28 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-02
+
+Robustness and the output contract on the way to 1.0 (decision 0010).
+
+### Added
+- `"schema": 1` as the first key of `--json`, `info --json` and `toc --json`, and a published JSON Schema (`docs/schema/pdfsift.schema.json`). Consumers should ignore fields and item types they do not know.
+- Encrypted PDFs (RC4, AES-128, AES-256): a file whose user password is empty opens without `--password`, which is the common case. `--password` works on every command, a wrong password is dropped with a warning when the file opens without one, and a file whose permissions forbid copying text is converted with a warning. `info` reports `password_required` and `copy_restricted`.
+- Rotated pages: `/Rotate` 90/180/270, offset MediaBox/CropBox and pages drawn sideways are read upright. Text outside the CropBox is dropped, and turned text in the margins (the arXiv side stamp) is treated as page furniture.
+- Google Docs exports and other documents with loose line spacing: paragraphs at 1.5 spacing stay whole (the line pitch is measured from wrapped lines); ruled tables with padded cells become GFM tables, from the tags or from boxed rules; a display fraction comes out in linear form, `X = ((a) / (b)) × 100`.
+- Watchdog: a PDF that stalls the PDF engine is stopped after 60 s without progress on a page, with an error (`PDFSIFT_STALL_SECS` changes the limit, 0 turns it off).
+- Math letters (bold, italic, sans-serif and monospace letters and digits from the Unicode Mathematical Alphanumeric block) come out as plain letters: `𝑇𝑜𝑡𝑎𝑙` → `Total`. Script, fraktur and double-struck are kept.
+
+### Fixed
+- Characters above U+FFFF (math letters, emoji) were dropped: PDFium reports them as UTF-16 surrogate pairs.
+- `dump` crashed (stack overflow) on a cyclic outline and recursed without limit through forms that draw themselves.
+- Pages with tens of thousands of characters no longer take quadratic time in line grouping, footnote detection and column detection.
+- A tagged table whose geometry is uncertain uses the tag grid whenever every row has a cell in every column.
+
+### Internal
+- Snapshot tests of the Markdown and `--json` of the whole corpus (`PDFSIFT_UPDATE_SNAPSHOTS=1` to accept a change).
+- Fuzzing of the pure stages and of the whole pipeline with mutated and hand-made hostile PDFs.
+
 ## [0.5.0] - 2026-11-30
 
 ### Added
@@ -95,7 +117,9 @@ First alpha.
 - Debug commands `dump` (objects, marks, ActualText, structure tree, characters) and `blocks` (layout regions and blocks).
 - Prebuilt binaries for Linux, macOS and Windows (x86_64 and arm64) with PDFium bundled, on GitHub Releases, PyPI, npm and Homebrew; source on crates.io.
 
-[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.1.1...v0.2.0

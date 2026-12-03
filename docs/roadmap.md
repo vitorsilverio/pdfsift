@@ -169,7 +169,7 @@ Relato de um colega (PDF do Google Docs, fora do repositório):
 - [x] Caracteres acima de U+FFFF (pares substitutos) e letras matemáticas como letras comuns (decisão 0010)
 - Próximo (depois da 0.6.0): juntar pelas tags as tabelas que atravessam páginas; grades de tags com células vazias
 
-2ª leva: **0.6.0-z** (coordenador): README, CHANGELOG, release.
+- [x] **0.6.0-z** (coordenador): README, CHANGELOG, release.
 
 ### 0.7.0: 1.0 candidata (contrato escrito e benchmarks)
 - [ ] Contrato de saída completo em [uso.md](uso.md) (cada construção de Markdown e cada campo do JSON), revisado contra os snapshots

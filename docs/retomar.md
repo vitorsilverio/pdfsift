@@ -16,7 +16,7 @@ Cinco agentes em worktrees manuais (`.worktrees/<nome>`, branch `agent/<nome>`):
 | ~~`agent/rotacao`~~ | 0.6.0-d: rotação (merge 2026-12-02) | 037 |
 | ~~`agent/schema-json`~~ | 0.6.0-e: schema (merge 2026-12-02) | 038 |
 
-Integrado em 2026-12-02: `agent/gdocs` (achado 039), relato de um colega sobre PDF do Google Docs. O PDF é da empresa e fica fora do repositório (`../problema-relatado/`). Próximo passo: 0.6.0-z.
+Integrado em 2026-12-02: `agent/gdocs` (achado 039), relato de um colega sobre PDF do Google Docs. O PDF é da empresa e fica fora do repositório (`../problema-relatado/`). 0.6.0-z preparada (versão, CHANGELOG); falta tag e publicação.
 
 Retomada em 2026-12-02 após o rename da pasta `pdf2md` → `pdfsift` (worktrees reparados com `git worktree repair`); os cinco agentes foram relançados nas mesmas worktrees.
 
