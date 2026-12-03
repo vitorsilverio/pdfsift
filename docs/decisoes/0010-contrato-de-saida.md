@@ -19,5 +19,5 @@ A 1.0 congela o formato de saída: depois dela, mudar a forma do Markdown ou do 
 
 ## Consequências
 
-- O que a 1.0 congela: as construções de Markdown descritas em [uso.md](../uso.md) e na skill `markdown-output` (títulos, parágrafos, listas, tabelas GFM achatadas, blocos de layout, imagens, notas `[^n]`, citações, comentários `<!-- pdfsift: … -->` e `<!-- page: N -->`) e o JSON com `schema: 1`.
+- O que a 1.0 congela: as construções de Markdown descritas em [usage.md](../usage.md) e na skill `markdown-output` (títulos, parágrafos, listas, tabelas GFM achatadas, blocos de layout, imagens, notas `[^n]`, citações, comentários `<!-- pdfsift: … -->` e `<!-- page: N -->`) e o JSON com `schema: 1`.
 - Testes de snapshot da saída em todo o corpus (0.6.0) tornam qualquer mudança visível no diff; uma mudança de formato depois da 1.0 exige versão *major* (ou `schema` novo no JSON).

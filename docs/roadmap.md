@@ -172,12 +172,12 @@ Relato de um colega (PDF do Google Docs, fora do repositório):
 - [x] **0.6.0-z** (coordenador): README, CHANGELOG, release.
 
 ### 0.7.0: 1.0 candidata (contrato escrito e benchmarks)
-- [x] Contrato de saída completo em [uso.md](uso.md) (cada construção de Markdown e cada campo do JSON), revisado contra os snapshots
+- [x] Contrato de saída completo em [usage.md](usage.md) (cada construção de Markdown e cada campo do JSON), revisado contra os snapshots
 - [x] Corpus de terceiros maior com comparação automática contra o `pdftotext`; benchmarks (qualidade e velocidade) no README
 - [x] Revisar mensagens de erro/aviso e `--help` como parte do contrato
 
 Microtarefas, 1ª leva (agentes em paralelo; modelo escolhido pela complexidade, para economizar tokens):
-- [x] **0.7.0-a** (`agent/contrato`, achado 040, Sonnet): contrato de saída completo em `uso.md`, cada construção de Markdown e cada campo do JSON, conferido contra os snapshots e o JSON Schema
+- [x] **0.7.0-a** (`agent/contrato`, achado 040, Sonnet): contrato de saída completo em `usage.md`, cada construção de Markdown e cada campo do JSON, conferido contra os snapshots e o JSON Schema
 - [x] **0.7.0-b** (`agent/corpus-terceiros`, achado 041, Sonnet): mais PDFs de terceiros com licença livre (Word, Google Docs, relatórios do governo, espaço duplo) e comparação automática com o `pdftotext` (`evals/`)
 - [x] **0.7.0-c** (`agent/mensagens`, achado 042, Sonnet): revisar avisos, erros e `--help` como contrato (texto, códigos de saída, consistência entre CLI, JSON e MCP)
 - [x] **0.7.0-d** (`agent/tabelas-paginas`, achado 043, Sonnet): juntar pelas tags as tabelas que atravessam páginas; grades de tags com células vazias (questão 21)
@@ -198,7 +198,7 @@ Achados da 2ª leva (achado 041, corpus de terceiros; o merge com d já juntou a
 - [x] **0.7.0-z** (coordenador): benchmarks e contrato no README, CHANGELOG, release.
 
 ### 1.0.0: estável
-- [ ] Congelar o formato de saída ([uso.md](uso.md), decisão 0010)
+- [ ] Congelar o formato de saída ([usage.md](usage.md), decisão 0010)
 - [x] Benchmarks no README (0.7.0: corpus de terceiros e velocidade)
 - [ ] Registro MCP, listas awesome
 - [ ] Experimento com agentes reais (adocao.md, passos 2–3)

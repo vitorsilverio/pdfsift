@@ -62,10 +62,11 @@ pdfsift mcp                       # MCP server on stdio (pdf_info, pdf_toc, pdf_
 - Warnings (for example, a page without a text layer) go to stderr; `-q` silences them.
 - Exit codes: 0 success (maybe with warnings), 1 missing file / not a PDF / damaged, 2 invalid arguments, 3 needs a password (use `--password`), 4 no text in the selection (scans only: the Markdown and page images are still written; run OCR). Errors say what to do next.
 - Output is deterministic: the same PDF always gives the same Markdown.
+- Full reference (every Markdown construct, JSON items, warnings, exit codes, MCP setup): [docs/usage.md](docs/usage.md).
 
 ### For agents
 
-- **MCP:** `claude mcp add pdfsift -- npx -y @vitorsilverio/pdfsift mcp` (Claude Code), or `{"command": "npx", "args": ["-y", "@vitorsilverio/pdfsift", "mcp"]}` in other clients ([more](docs/uso.md#configuração-nos-clientes)). Tools: `pdf_info`, `pdf_toc`, `pdf_to_markdown {path, pages?, images?, password?}`.
+- **MCP:** `claude mcp add pdfsift -- npx -y @vitorsilverio/pdfsift mcp` (Claude Code), or `{"command": "npx", "args": ["-y", "@vitorsilverio/pdfsift", "mcp"]}` in other clients ([more](docs/usage.md#client-configuration)). Tools: `pdf_info`, `pdf_toc`, `pdf_to_markdown {path, pages?, images?, password?}`.
 - **Agent Skill and AGENTS.md snippet:** [`integrations/`](integrations/).
 - `pdfsift --help` is short and written so an agent can use the tool from it alone.
 
@@ -128,7 +129,7 @@ Methodology and per-document results (in Portuguese): [text](docs/achados/011-pr
 - No OCR: scanned pages are saved as images and reported on stderr.
 - A vector figure without any text label is not rendered; a rendered figure's rectangle can include nearby body text.
 - Dot leaders (`. . . .`) in tables of contents and wide tables are kept, which inflates some reports.
-- The output format may still change before 1.0. The contract that 1.0 will freeze is written down in [docs/uso.md](docs/uso.md) (in Portuguese); the JSON is described by [docs/schema/pdfsift.schema.json](docs/schema/pdfsift.schema.json).
+- The output format may still change before 1.0. The contract that 1.0 will freeze is written down in [docs/usage.md](docs/usage.md) (output contract, warnings, exit codes, MCP setup); the JSON is described by [docs/schema/pdfsift.schema.json](docs/schema/pdfsift.schema.json).
 
 ## Safety
 
@@ -146,7 +147,7 @@ cargo run -- blocks file.pdf       # inspect the layout blocks
 scripts/gen-corpus.sh              # regenerate test PDFs (pandoc, lualatex, typst, LibreOffice, Chrome)
 ```
 
-PDFium is loaded at run time from `PDFSIFT_PDFIUM`, next to the executable (or in `pdfium/` beside it), from `.pdfium/<platform>/` (debug builds only), or from the system library path (not on Windows). The design docs are in [`docs/`](docs/) (Portuguese): [vision](docs/visao.md), [usage](docs/uso.md), [architecture](docs/arquitetura.md), [distribution](docs/distribuicao.md), [roadmap](docs/roadmap.md), [decisions](docs/decisoes/).
+The full usage and output reference is [docs/usage.md](docs/usage.md). PDFium is loaded at run time from `PDFSIFT_PDFIUM`, next to the executable (or in `pdfium/` beside it), from `.pdfium/<platform>/` (debug builds only), or from the system library path (not on Windows). The design docs are in [`docs/`](docs/) (Portuguese): [vision](docs/visao.md), [architecture](docs/arquitetura.md), [distribution](docs/distribuicao.md), [roadmap](docs/roadmap.md), [decisions](docs/decisoes/).
 
 ## License
 

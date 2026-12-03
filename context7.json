@@ -1,0 +1,44 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "pdfsift",
+  "description": "Rust CLI and MCP server that converts PDF into structured Markdown or JSON (headings, paragraphs, lists, tables, images) for LLM agents. Heuristics only: no AI model, no OCR, no network. Commands: info, toc, convert with --pages, mcp.",
+  "folders": [
+    "integrations",
+    "docs"
+  ],
+  "excludeFolders": [
+    "docs/achados",
+    "docs/decisoes",
+    "docs/schema",
+    "tests",
+    "evals",
+    "src",
+    "scripts",
+    ".claude",
+    ".github",
+    "pdfium"
+  ],
+  "excludeFiles": [
+    "CHANGELOG.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "uso.md",
+    "visao.md",
+    "arquitetura.md",
+    "adocao.md",
+    "corpus.md",
+    "distribuicao.md",
+    "questoes-abertas.md",
+    "release-0.1.0.md",
+    "retomar.md",
+    "roadmap.md"
+  ],
+  "rules": [
+    "Run `pdfsift info file.pdf` first: it reports pages, scanned pages, estimated size in tokens and the next command to run.",
+    "For a long PDF, run `pdfsift toc file.pdf` and then convert only the needed slice with `--pages` (for example `--pages 4-7`); pages are in PDF order from 1, not the printed numbering.",
+    "Prefer the MCP server (`pdfsift mcp`, tools pdf_info, pdf_toc, pdf_to_markdown) when the client supports MCP; otherwise call the CLI.",
+    "Use `--json` for programmatic use: every item carries its `page`, and the schema is docs/schema/pdfsift.schema.json. Ignore item types and fields you do not know.",
+    "Read the warnings on stderr (or `warnings` in the JSON): they say when a page has no text layer and what to do next, such as running OCR.",
+    "Check the exit code: 0 success, 1 missing or damaged file, 2 invalid arguments, 3 needs `--password`, 4 no extractable text."
+  ]
+}
