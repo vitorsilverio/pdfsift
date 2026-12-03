@@ -199,7 +199,7 @@ Achados da 2ª leva (achado 041, corpus de terceiros; o merge com d já juntou a
 
 ### 1.0.0: estável
 - [ ] Congelar o formato de saída ([uso.md](uso.md), decisão 0010)
-- [ ] Benchmarks no README
+- [x] Benchmarks no README (0.7.0: corpus de terceiros e velocidade)
 - [ ] Registro MCP, listas awesome
 - [ ] Experimento com agentes reais (adocao.md, passos 2–3)
 
