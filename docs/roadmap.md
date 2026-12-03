@@ -205,7 +205,7 @@ Achados da 2ª leva (achado 041, corpus de terceiros; o merge com d já juntou a
 
 Microtarefas para a 1.0 (2026-12-03; modelo pela complexidade):
 - [ ] **1.0-a** (`agent/agentes-reais`, achado 048, Sonnet): kit do experimento com agentes reais (tarefas, prompts, pontuação); depois, rodada com agentes Haiku lançados pelo coordenador
-- [ ] **1.0-b** (`agent/gdocs-mobilia`, achado 049, Sonnet): Google Docs: cabeçalho e rodapé removidos, itens numerados que viram título, parágrafo partido
+- [x] **1.0-b** (`agent/gdocs-mobilia`, achado 049, Sonnet): Google Docs: cabeçalho e rodapé removidos, itens numerados que viram título, parágrafo partido
 - [x] **1.0-c** (`agent/registro-mcp`, Sonnet): `context7.json`, `docs/usage.md` em inglês (o contrato de uso vira texto voltado ao usuário; o Context7 só indexa inglês), `server.json` do registro MCP oficial, lista de diretórios e listas "awesome" com textos prontos. Só prepara; o usuário submete
 - [ ] Retorno dos colegas sobre a 0.6.0/0.7.0 antes de congelar o formato
 

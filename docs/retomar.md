@@ -11,7 +11,7 @@ A 0.7.0 foi publicada em 2026-12-03. Três agentes:
 | Branch | Tarefa | Achado | Modelo |
 |---|---|---|---|
 | `agent/agentes-reais` | 1.0-a: kit do experimento com agentes (depois, rodada com Haiku) | 048 | Sonnet |
-| `agent/gdocs-mobilia` | 1.0-b: cabeçalho/rodapé e títulos falsos no Google Docs | 049 | Sonnet |
+| ~~`agent/gdocs-mobilia`~~ | 1.0-b: Google Docs (merge 2026-12-03) | 049 | Sonnet |
 | ~~`agent/registro-mcp`~~ | 1.0-c: registros (merge 2026-12-03; envio é do usuário: `docs/divulgacao/listas-e-registros.md`) | — | Sonnet |
 
 Congelar o formato só depois do retorno dos colegas.
