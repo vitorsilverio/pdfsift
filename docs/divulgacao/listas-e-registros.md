@@ -57,7 +57,7 @@ Dá para acrescentar um segundo item em `packages`:
 }
 ```
 
-Exigência: o README publicado no PyPI deve conter `mcp-name: io.github.vitorsilverio/pdfsift`, numa linha própria ou num comentário HTML (`<!-- mcp-name: io.github.vitorsilverio/pdfsift -->`), sem pontuação colada. O `pyproject.toml` usa o `README.md` da raiz como descrição, então basta esse comentário no `README.md` **e** uma release PyPI nova (o PyPI também é imutável). Não fiz essa edição: a regra desta tarefa limita o README à linha do Usage. Se quiser, é uma linha. A versão do item PyPI tem de existir no PyPI, e o PyPI só aceita a de ponta a ponta se o wheel instalar o `pdfsift` com o PDFium (já é o caso, ver `pyproject.toml`). Só o registro verifica a posse; não há token do PyPI.
+Exigência: o README publicado no PyPI deve conter `mcp-name: io.github.vitorsilverio/pdfsift`, numa linha própria ou num comentário HTML (`<!-- mcp-name: io.github.vitorsilverio/pdfsift -->`), sem pontuação colada. O `pyproject.toml` usa o `README.md` da raiz como descrição, então basta esse comentário no `README.md` **e** uma release PyPI nova (o PyPI também é imutável). Não fiz essa edição: a regra desta tarefa limita o README à linha do Usage. Se quiser, é uma linha. A versão do item PyPI tem de existir no PyPI. A posse é verificada só por esse marcador no README publicado; não há token do PyPI envolvido.
 
 ## 2. Context7
 
