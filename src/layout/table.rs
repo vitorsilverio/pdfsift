@@ -816,12 +816,15 @@ fn column_aligns(grid: &[Vec<Cell>], ncols: usize, head: usize, tol: f32) -> Vec
     (0..ncols)
         .map(|c| {
             let a = alignment(grid, c, tol);
-            let numeric = grid
+            // A column with nothing below the header has no numbers to lean on (achado
+            // 043: a colour column of empty cells).
+            let body: Vec<&Cell> = grid
                 .iter()
                 .skip(head)
                 .filter_map(|row| row.get(c))
                 .filter(|x| !x.is_empty())
-                .all(|x| x.iter().all(|l| is_numeric(l)));
+                .collect();
+            let numeric = !body.is_empty() && body.iter().all(|x| x.iter().all(|l| is_numeric(l)));
             match (a.left, a.right, a.center) {
                 (_, true, _) if numeric => Align::Right,
                 (true, _, _) => Align::Left,
@@ -1390,6 +1393,9 @@ pub fn join(parts: &[(&Page, &Table)]) -> Option<Joined> {
     if rest.is_empty() {
         return None;
     }
+    if let Some(j) = tagged::join(parts) {
+        return Some(j);
+    }
     let mut base = p0.blocks.len();
     let mut acc = table_lines(p0, t0, 0);
     let mut shifts = Vec::new();
@@ -1567,6 +1573,7 @@ mod tests {
             furniture: Vec::new(),
             chars: Vec::new(),
             rules: Vec::new(),
+            tag_cells: Vec::new(),
             frame: crate::layout::frame::Frame::upright(600.0, 800.0),
         }
     }
@@ -2226,6 +2233,198 @@ mod tests {
         let after = detect(&q, |_| true);
         assert_eq!(grid(&before[0]).1, grid(&after[0]).1);
         assert_eq!(grid(&after[0]).1[3], ["MS", "", "7"]);
+    }
+
+    // ------------------------------------------------------------ achado 043
+
+    /// A tagged table page: one block per cell, the cell's lines 12 pt apart, rows 40 pt
+    /// apart from y = 100, columns at x = 50, 150, 300. `rows[r][c]` are the lines of a
+    /// cell (none: an empty cell, present in the tree but with no word). Every cell is
+    /// `TH` when `head(r)`; words are unique, so they find their cell by text.
+    fn tagged_page(rows: &[Vec<Vec<&str>>], head: impl Fn(usize) -> bool) -> Page {
+        const XS: [f32; 3] = [50.0, 150.0, 300.0];
+        let mut blocks = Vec::new();
+        let mut cells = Vec::new();
+        for (r, row) in rows.iter().enumerate() {
+            for (c, lines) in row.iter().enumerate() {
+                cells.push(TagCell {
+                    table: 0,
+                    row: r as u32,
+                    cell: c as u32,
+                    col_span: 1,
+                    row_span: 1,
+                    header: head(r),
+                });
+                if lines.is_empty() {
+                    continue;
+                }
+                let ls: Vec<(&str, f32, f32)> = lines
+                    .iter()
+                    .enumerate()
+                    .map(|(i, t)| (*t, XS[c], 100.0 + 40.0 * r as f32 + 12.0 * i as f32))
+                    .collect();
+                blocks.push(block(&ls));
+            }
+        }
+        let mut p = page(blocks);
+        let by_text = cells.clone();
+        let spec: Vec<(String, usize)> = rows
+            .iter()
+            .enumerate()
+            .flat_map(|(r, row)| {
+                row.iter().enumerate().flat_map(move |(c, ls)| {
+                    ls.iter()
+                        .flat_map(|l| l.split(' '))
+                        .map(move |w| (w.to_string(), r * 10 + c))
+                })
+            })
+            .collect();
+        tag(&mut p, |w| {
+            let (_, key) = spec.iter().find(|(t, _)| *t == w.text)?;
+            by_text
+                .iter()
+                .find(|t| (t.row * 10 + t.cell) as usize == *key)
+                .copied()
+        });
+        p.tag_cells = cells;
+        p
+    }
+
+    fn cell_texts(t: &Table) -> Vec<Vec<String>> {
+        grid(t).1
+    }
+
+    #[test]
+    fn an_empty_tag_cell_still_makes_the_grid_complete() {
+        // A colour column: its cells have no words, only the header has.
+        let rows = vec![
+            vec![vec!["Nivel"], vec!["Cor"], vec!["Uso"]],
+            vec![vec!["N0"], vec![], vec!["Urgente"]],
+            vec![vec!["N1"], vec![], vec!["Data", "fixa"]],
+            vec![vec!["N2"], vec![], vec!["Padrao"]],
+        ];
+        let p = tagged_page(&rows, |r| r == 0);
+        let ts = detect(&p, |_| true);
+        assert_eq!(ts.len(), 1);
+        let (align, cells) = grid(&ts[0]);
+        assert_eq!(align.len(), 3);
+        assert_eq!(cells[0], ["Nivel", "Cor", "Uso"]);
+        assert_eq!(cells[1], ["N0", "", "Urgente"]);
+        assert_eq!(cells[2], ["N1", "", "Data fixa"]);
+        // The empty column has no numbers to lean on.
+        assert_eq!(align[1], Align::Left);
+    }
+
+    #[test]
+    fn tagged_parts_join_by_rows_and_keep_wrapped_lines_in_their_cell() {
+        let first = tagged_page(
+            &[
+                vec![vec!["Nivel"], vec!["Cor"], vec!["Uso"]],
+                vec![vec!["N0"], vec![], vec!["Urgente"]],
+                vec![vec!["N1"], vec![], vec!["Data", "fixa", "marcada"]],
+            ],
+            |r| r == 0,
+        );
+        // The next page repeats the header; its rows wrap at the pitch of the rows.
+        let second = tagged_page(
+            &[
+                vec![vec!["Nivel"], vec!["Cor"], vec!["Uso"]],
+                vec![vec!["N2"], vec![], vec!["Padrao", "geral"]],
+                vec![vec!["N3"], vec![], vec!["Sem", "prazo"]],
+            ],
+            |r| r == 0,
+        );
+        let (t1, t2) = (detect(&first, |_| true), detect(&second, |_| true));
+        let (t1, t2) = (&t1[0], &t2[0]);
+        let j = join(&[(&first, t1), (&second, t2)]).expect("joined");
+        let Body::Grid { rows, header, .. } = &j.body else {
+            panic!("expected a grid");
+        };
+        assert_eq!(*header, 1);
+        let text: Vec<Vec<String>> = rows.iter().map(|r| r.iter().map(texts).collect()).collect();
+        assert_eq!(
+            text,
+            [
+                ["Nivel", "Cor", "Uso"],
+                ["N0", "", "Urgente"],
+                ["N1", "", "Data fixa marcada"],
+                ["N2", "", "Padrao geral"],
+                ["N3", "", "Sem prazo"],
+            ]
+        );
+        // The words of the second part are told apart and come back in page coordinates.
+        assert_eq!(j.shifts.len(), 1);
+        let w = &rows[3][0][0][0];
+        let (part, back) = locate(&j.shifts, w);
+        assert_eq!(part, 1);
+        assert!((back.baseline - 100.0 - 40.0).abs() < 1e-3, "{back:?}");
+        assert_eq!(locate(&j.shifts, &rows[2][0][0][0]).0, 0);
+    }
+
+    #[test]
+    fn a_part_without_the_repeated_header_continues_the_table() {
+        let first = tagged_page(
+            &[
+                vec![vec!["Nivel"], vec!["Cor"], vec!["Uso"]],
+                vec![vec!["N0"], vec![], vec!["Urgente"]],
+                vec![vec!["N1"], vec![], vec!["Normal"]],
+            ],
+            |r| r == 0,
+        );
+        // Google Docs does not repeat the header: the page starts on data rows.
+        let second = tagged_page(
+            &[
+                vec![vec!["N2"], vec![], vec!["Padrao", "geral"]],
+                vec![vec!["N3"], vec![], vec!["Sem", "prazo"]],
+                vec![vec!["N4"], vec![], vec!["Ultimo"]],
+            ],
+            |_| false,
+        );
+        let (t1, t2) = (detect(&first, |_| true), detect(&second, |_| true));
+        let j = join(&[(&first, &t1[0]), (&second, &t2[0])]).expect("joined");
+        let Body::Grid { rows, header, .. } = &j.body else {
+            panic!("expected a grid");
+        };
+        assert_eq!((rows.len(), *header), (6, 1));
+        assert_eq!(texts(&rows[3][2]), "Padrao geral");
+    }
+
+    #[test]
+    fn a_part_with_another_header_or_other_columns_is_not_joined_by_tags() {
+        let first = tagged_page(
+            &[
+                vec![vec!["Nivel"], vec!["Cor"], vec!["Uso"]],
+                vec![vec!["N0"], vec![], vec!["Urgente"]],
+                vec![vec!["N1"], vec![], vec!["Normal"]],
+            ],
+            |r| r == 0,
+        );
+        let other = tagged_page(
+            &[
+                vec![vec!["Item"], vec!["Qtd"], vec!["Nota"]],
+                vec![vec!["a"], vec!["1"], vec!["x"]],
+                vec![vec!["b"], vec!["2"], vec!["y"]],
+            ],
+            |r| r == 0,
+        );
+        let (t1, t2) = (detect(&first, |_| true), detect(&other, |_| true));
+        assert!(tagged::join(&[(&first, &t1[0]), (&other, &t2[0])]).is_none());
+    }
+
+    #[test]
+    fn rows_of_a_part_are_not_rows_of_another_table() {
+        // Two tables of the same page keep their own tag table: nothing outside the part.
+        let first = tagged_page(
+            &[
+                vec![vec!["A"], vec!["B"], vec!["C"]],
+                vec![vec!["a1"], vec!["b1"], vec!["c1"]],
+                vec![vec!["a2"], vec!["b2"], vec!["c2"]],
+            ],
+            |r| r == 0,
+        );
+        let ts = detect(&first, |_| true);
+        assert_eq!(cell_texts(&ts[0]).len(), 3);
+        assert!(tagged::join(&[(&first, &ts[0])]).is_none());
     }
 
     // ------------------------------------------------------------ achado 030

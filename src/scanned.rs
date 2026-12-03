@@ -491,6 +491,7 @@ mod tests {
             furniture: Vec::new(),
             chars: Vec::new(),
             rules: Vec::new(),
+            tag_cells: Vec::new(),
             frame: crate::layout::frame::Frame::upright(A4.0, A4.1),
         };
         let pages = [

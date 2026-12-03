@@ -448,11 +448,16 @@ impl PageSignals {
         for e in tree {
             collect_struct_note(e, false, &mut struct_note, 0);
         }
-        let mut struct_cell = BTreeMap::new();
+        let mut claims = BTreeMap::new();
         let mut tables = 0;
         for e in tree {
-            collect_struct_cells(e, &mut tables, &mut struct_cell, 0);
+            collect_struct_cells(e, &mut tables, &mut claims, &mut Vec::new(), 0);
         }
+        let mut others = Vec::new();
+        for e in tree {
+            other_mcids(e, &mut others, 0);
+        }
+        let struct_cell = resolve_claims(claims, &others);
         PageSignals {
             char_obj,
             objects,
@@ -648,7 +653,8 @@ fn collect_struct_quote(e: &Elem, inherited: u8, out: &mut BTreeMap<i32, u8>, de
 fn collect_struct_cells(
     e: &Elem,
     tables: &mut u32,
-    out: &mut BTreeMap<i32, TagCell>,
+    out: &mut BTreeMap<i32, Vec<TagCell>>,
+    all: &mut Vec<TagCell>,
     depth: usize,
 ) {
     if depth >= MAX_DEPTH {
@@ -656,7 +662,7 @@ fn collect_struct_cells(
     }
     if e.kind != "Table" {
         for c in &e.children {
-            collect_struct_cells(c, tables, out, depth + 1);
+            collect_struct_cells(c, tables, out, all, depth + 1);
         }
         return;
     }
@@ -673,7 +679,7 @@ fn collect_struct_cells(
                     .map(|r| (r, c.kind == "THead")),
             ),
             // Caption and anything else: may hold a nested table, never a cell.
-            _ => collect_struct_cells(c, tables, out, depth + 1),
+            _ => collect_struct_cells(c, tables, out, all, depth + 1),
         }
     }
     for (ri, (row, head)) in rows.iter().enumerate() {
@@ -684,7 +690,7 @@ fn collect_struct_cells(
         for (ci, cell) in cells.enumerate() {
             // Nested tables first, so their cells keep their MCIDs.
             for c in &cell.children {
-                collect_struct_cells(c, tables, out, depth + 3);
+                collect_struct_cells(c, tables, out, all, depth + 3);
             }
             let tc = TagCell {
                 table,
@@ -694,13 +700,104 @@ fn collect_struct_cells(
                 row_span: span(cell.num_attr("Table", "RowSpan")),
                 header: *head || cell.kind == "TH",
             };
+            all.push(tc);
             let mut mcids = Vec::new();
             subtree_mcids(cell, &mut mcids, 0);
             for m in mcids {
-                out.entry(m).or_insert(tc);
+                let claims = out.entry(m).or_default();
+                if !claims.contains(&tc) {
+                    claims.push(tc);
+                }
             }
         }
     }
+}
+
+/// One cell per MCID from the cells that list it, and the own MCIDs of every element
+/// outside the cells (`others`).
+///
+/// PDFium puts an element in a page's tree when any of its marked-content kids is on the
+/// page, and then lists *all* its kids, those on other pages too (achado 043). Chrome
+/// repeats a `thead` on every page: its cells hold one MCID per page (`mcid=15,8`), and
+/// the 15 of page 1 is, on page 2, the number of a body cell; on another page the same
+/// number is a heading's. An MCID listed by one element is that element's. One listed by
+/// several belongs to the claimant that has no MCID of its own to stand on (it is on this
+/// page only through this one): an element that also has an MCID no one else lists is on
+/// the page through that one, and its claim is the foreign page's. With no such single
+/// claimant the MCID is dropped; when every claimant has an MCID of its own, the first cell
+/// keeps it.
+fn resolve_claims(
+    claims: BTreeMap<i32, Vec<TagCell>>,
+    others: &[Vec<i32>],
+) -> BTreeMap<i32, TagCell> {
+    // Listings per MCID: the cells, then the outside elements.
+    let listed = |m: i32| -> usize {
+        claims.get(&m).map_or(0, Vec::len) + others.iter().filter(|o| o.contains(&m)).count()
+    };
+    // Cells and outside elements that stand on an MCID of their own.
+    let anchored_cell = |c: &TagCell| {
+        claims
+            .iter()
+            .any(|(m, who)| who.contains(c) && listed(*m) == 1)
+    };
+    let anchored_other = |o: &Vec<i32>| o.iter().any(|m| listed(*m) == 1);
+    let mut out = BTreeMap::new();
+    for (m, who) in &claims {
+        let bare_cells: Vec<&TagCell> = who.iter().filter(|c| !anchored_cell(c)).collect();
+        let bare_others = others
+            .iter()
+            .filter(|o| o.contains(m) && !anchored_other(o))
+            .count();
+        match (listed(*m), bare_cells.as_slice(), bare_others) {
+            // Listed once: its owner.
+            (1, _, _) => {
+                if let [only] = who.as_slice() {
+                    out.insert(*m, *only);
+                }
+            }
+            (_, [only], 0) => {
+                out.insert(*m, **only);
+            }
+            // Every claimant stands on MCIDs of its own (a paragraph that runs over the page
+            // break lists the MCIDs of both pages, LibreOffice tagged T9): nothing tells them
+            // apart, and the first cell keeps it, as before achado 043.
+            (_, [], 0) => {
+                if let Some(first) = who.first() {
+                    out.insert(*m, *first);
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Own MCIDs of every element that is not inside a table cell: what can compete with a
+/// cell for an MCID ([`resolve_claims`]).
+fn other_mcids(e: &Elem, out: &mut Vec<Vec<i32>>, depth: usize) {
+    if depth >= MAX_DEPTH {
+        return;
+    }
+    if !e.mcids.is_empty() {
+        out.push(e.mcids.iter().copied().filter(|m| *m >= 0).collect());
+    }
+    for c in &e.children {
+        if matches!(c.kind.as_str(), "TH" | "TD") {
+            continue; // its subtree is the cell's
+        }
+        other_mcids(c, out, depth + 1);
+    }
+}
+
+/// Every cell of every `Table` in the tree, in tree order, including cells with no content
+/// on the page (achado 043). Google Docs writes a `TD > P` with an empty text object for a
+/// colour column; its MCID has no char, so no word carries the cell.
+pub fn tag_cells(tree: &[Elem]) -> Vec<TagCell> {
+    let (mut tables, mut all) = (0, Vec::new());
+    for e in tree {
+        collect_struct_cells(e, &mut tables, &mut BTreeMap::new(), &mut all, 0);
+    }
+    all
 }
 
 /// A `/ColSpan` or `/RowSpan` value: a positive integer, 1 otherwise. Capped, since a
@@ -1365,5 +1462,56 @@ mod tests {
             (1, 0, 2, false)
         );
         assert_eq!(c(4).table, 0);
+    }
+
+    /// Chrome repeats a `thead` on every page and PDFium lists all the header's MCIDs, those
+    /// of the other page too (achado 043): the header cell of page 2 holds 15 (page 1's
+    /// number) and 8 (its own); on page 2, 15 is the number of a body cell, and on another
+    /// page 8 could be a heading's.
+    #[test]
+    fn mcids_listed_for_other_pages_go_to_the_element_on_this_page() {
+        let cell = |kind: &str, ms: Vec<i32>| {
+            elem(
+                kind,
+                None,
+                vec![],
+                vec![elem(
+                    "P",
+                    None,
+                    vec![],
+                    vec![elem("NonStruct", None, ms, vec![])],
+                )],
+            )
+        };
+        let row = |cells: Vec<Elem>| elem("TR", None, vec![], cells);
+        let tree = vec![
+            // A heading outside the table whose MCID 11 the header also lists.
+            elem(
+                "H1",
+                None,
+                vec![],
+                vec![elem("NonStruct", None, vec![11], vec![])],
+            ),
+            elem(
+                "Table",
+                None,
+                vec![],
+                vec![
+                    row(vec![cell("TH", vec![15, 8]), cell("TH", vec![16, 11])]),
+                    row(vec![cell("TD", vec![15]), cell("TD", vec![17])]),
+                ],
+            ),
+        ];
+        let s = PageSignals::new(&[], &[], &tree);
+        let at = |m: i32| s.struct_cell.get(&m).map(|c| (c.row, c.cell));
+        // 8: only the header lists it. 15: the body cell has nothing else to stand on.
+        assert_eq!(at(8), Some((0, 0)));
+        assert_eq!(at(15), Some((1, 0)));
+        // 11: the heading (outside any cell) has nothing else; the header cell has 16.
+        assert_eq!(at(11), None);
+        assert_eq!(at(16), Some((0, 1)));
+        assert_eq!(at(17), Some((1, 1)));
+        // All four cells are listed, empty or not.
+        assert_eq!(tag_cells(&tree).len(), 4);
     }
 }

@@ -45,7 +45,7 @@ Imagens pequenas também aparecem dentro de células de tabela e no meio de uma 
 ao lado da palavra que ele ilustra. A tabela abaixo usa dois
 
 | Produtor | Gera tags | Resultado |
-|---|---|---:|
+|---|---|---|
 | LaTeX | não | |
 | Typst | sim | |
 | LibreOffice | opcional | |
