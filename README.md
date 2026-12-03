@@ -2,7 +2,7 @@
 
 **PDF → structured Markdown, built for LLM agents.** Headings, paragraphs, lists and tables in reading order, with running headers, footers and line-end hyphens removed. Plain heuristics over what the PDF already contains: no AI model, no OCR, no network.
 
-> **Status: alpha (0.6.0).** Text, headings, lists, tables, images, emphasis, links, footnotes and block quotes work well on the test corpus; `info`, `toc`, `--json` and an MCP server make it easy for agents to read only what they need (see [Limitations](#limitations) and the [changelog](CHANGELOG.md)).
+> **Status: alpha (0.7.0), the 1.0 candidate.** Text, headings, lists, tables, images, emphasis, links, footnotes and block quotes work well on the test corpus; `info`, `toc`, `--json` and an MCP server make it easy for agents to read only what they need (see [Limitations](#limitations) and the [changelog](CHANGELOG.md)).
 
 ```console
 $ pdfsift chrome.pdf          # two-column test document (in Portuguese)
@@ -106,14 +106,29 @@ Beyond the counts:
 
 On 14 structure-dependent questions over 18 PDFs (44 question × PDF pairs; [evals/](evals/)), the expected answer appears intact and in order in **100%** of pdfsift outputs (44/44), against 22% for `pdftotext` and 43% for `pdftotext -layout`, at about the same size as plain `pdftotext` (+4%) and 23% smaller than `-layout`. The questions were written by the authors on a corpus the heuristics were tuned on, so read this as an upper bound.
 
-Methodology and per-document results (in Portuguese): [text](docs/achados/011-primeira-saida-markdown.md), [tables](docs/achados/013-tabelas-minimas.md), [evaluation](docs/achados/021-avaliacao-agentes.md).
+**On real third-party PDFs** (8 documents, 165 pages, none used to tune the heuristics before they were added: IRS forms and instructions, a 62-page Census report, Word articles in Portuguese, a Google Docs article, Google Slides and PowerPoint decks; [evals/third_party.py](evals/third_party.py)):
+
+| | pdfsift | `pdftotext` | `pdftotext -layout` |
+|---|---:|---:|---:|
+| Whole paragraphs | **33/36** | 21/36 | 19/36 |
+| Headings found | **52/55** (4 false) | 42/55 | 35/55 |
+| Table rows with every cell in the right row | **18/22** | 8/22 | 15/22 |
+| Running headers/footers left | **74** | 139 | 139 |
+| Size (characters) | 845k | **516k** | 762k |
+
+pdfsift is larger overall because of one document: the Census report's dot leaders and wide tables make it 2.2× `pdftotext`. Without it, pdfsift's output is 2% smaller than `pdftotext`'s. Known failures are listed in [finding 041](docs/achados/041-corpus-terceiros.md).
+
+**Speed:** about 30 ms per page (release build, the whole corpus), about 3× `pdftotext`, which does no layout analysis ([finding 045](docs/achados/045-velocidade.md), [evals/bench.py](evals/bench.py)). The same PDF gives byte-identical output on Linux, macOS and Windows, checked in CI.
+
+Methodology and per-document results (in Portuguese): [text](docs/achados/011-primeira-saida-markdown.md), [tables](docs/achados/013-tabelas-minimas.md), [evaluation](docs/achados/021-avaliacao-agentes.md), [third-party corpus](docs/achados/041-corpus-terceiros.md).
 
 ## Limitations
 
 - **Tables** with merged cells in the body come out as a laid-out code block when the PDF has no tags (LaTeX, untagged LibreOffice).
 - No OCR: scanned pages are saved as images and reported on stderr.
 - A vector figure without any text label is not rendered; a rendered figure's rectangle can include nearby body text.
-- The output format may still change before 1.0.
+- Dot leaders (`. . . .`) in tables of contents and wide tables are kept, which inflates some reports.
+- The output format may still change before 1.0. The contract that 1.0 will freeze is written down in [docs/uso.md](docs/uso.md) (in Portuguese); the JSON is described by [docs/schema/pdfsift.schema.json](docs/schema/pdfsift.schema.json).
 
 ## Safety
 

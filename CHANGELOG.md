@@ -4,6 +4,26 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-02
+
+The 1.0 candidate: the output contract is written down, and quality and speed are measured on real third-party PDFs.
+
+### Added
+- The full output contract in `docs/uso.md`: every Markdown construct and JSON field, with what 1.0 freezes and what may still improve.
+- JSON: a `list` or `quote` that continues from the previous page has `"continued": true`, and a list item's paragraph that falls on the next page stays in the list instead of becoming a separate `paragraph`. A scanned page's image has `alt: "page N (scanned)"`, as in the Markdown.
+- `info` suggests running OCR when there are scanned pages without a text layer.
+- Tagged tables that cross a page break are joined from the tag rows: the header comes once and wrapped cells stay whole. Empty tag cells count, so a table with an empty column (a colour key, icons) is a GFM table instead of a laid-out block.
+- 8 third-party PDFs (IRS, Census, Word, Google Docs, slide decks) with an automatic comparison against `pdftotext` (`evals/third_party.py`) and a speed benchmark (`evals/bench.py`).
+- CI on Linux, macOS and Windows for every push.
+
+### Changed
+- Every warning and error follows one form: the file as given, what happened, then what to do (`error: x.pdf: encrypted; rerun with --password <password>`). The 77 messages and the `--help` texts are pinned by a test.
+- The minimum supported Rust is 1.88 (1.85 never built).
+
+### Fixed
+- The same PDF now gives the same output on every platform: a table with rotated headers depended on the system's substitute font.
+- PDFium lists a tag element's content IDs on every page it touches, so a repeated table header took a cell of the next page.
+
 ## [0.6.0] - 2026-12-02
 
 Robustness and the output contract on the way to 1.0 (decision 0010).
@@ -117,7 +137,8 @@ First alpha.
 - Debug commands `dump` (objects, marks, ActualText, structure tree, characters) and `blocks` (layout regions and blocks).
 - Prebuilt binaries for Linux, macOS and Windows (x86_64 and arm64) with PDFium bundled, on GitHub Releases, PyPI, npm and Homebrew; source on crates.io.
 
-[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.3.0...v0.4.0

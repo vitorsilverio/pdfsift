@@ -5,7 +5,7 @@ Estado atual para retomar uma sessão interrompida. Atualize ao fim de cada roda
 ## Prioridade (definida pelo usuário em 2026-11-29)
 Não precisamos ser perfeitos: **bom o bastante para ser a melhor opção**. Primeiro, ser claramente melhor que `pdftotext` e publicar rápido (alfa 0.1.0); depois, subir versões com melhorias.
 
-## Rodada atual (2026-12-02, em andamento): 0.7.0, 1.0 candidata
+## Rodada atual (2026-12-02): 0.7.0, 1.0 candidata. Integrada inteira; 0.7.0-z (README, CHANGELOG, versão) feita, publicação em seguida
 A 0.6.0 foi publicada em 2026-12-02 (a tag foi movida para d4d1977 depois de uma falha de build no Unix). Seis agentes em worktrees manuais (`.worktrees/<nome>`, branch `agent/<nome>`), com o modelo escolhido pela complexidade:
 
 | Branch | Microtarefa | Achado | Modelo |

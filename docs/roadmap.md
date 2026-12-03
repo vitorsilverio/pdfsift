@@ -173,7 +173,7 @@ Relato de um colega (PDF do Google Docs, fora do repositório):
 
 ### 0.7.0: 1.0 candidata (contrato escrito e benchmarks)
 - [x] Contrato de saída completo em [uso.md](uso.md) (cada construção de Markdown e cada campo do JSON), revisado contra os snapshots
-- [ ] Corpus de terceiros maior com comparação automática contra o `pdftotext`; benchmarks (qualidade e velocidade) no README
+- [x] Corpus de terceiros maior com comparação automática contra o `pdftotext`; benchmarks (qualidade e velocidade) no README
 - [x] Revisar mensagens de erro/aviso e `--help` como parte do contrato
 
 Microtarefas, 1ª leva (agentes em paralelo; modelo escolhido pela complexidade, para economizar tokens):
@@ -195,7 +195,7 @@ Achados da 2ª leva (achado 041, corpus de terceiros; o merge com d já juntou a
 
 - [x] **0.7.0-h** (`agent/determinismo`, achado 047, Sonnet): mesma saída em todas as plataformas (a CI achou a p. 8 da rotação diferente no Linux)
 
-2ª leva: **0.7.0-z** (coordenador): benchmarks e contrato no README, CHANGELOG, release.
+- [x] **0.7.0-z** (coordenador): benchmarks e contrato no README, CHANGELOG, release.
 
 ### 1.0.0: estável
 - [ ] Congelar o formato de saída ([uso.md](uso.md), decisão 0010)
