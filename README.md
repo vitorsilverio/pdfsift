@@ -4,7 +4,7 @@
 
 **PDF → structured Markdown, built for LLM agents.** Headings, paragraphs, lists and tables in reading order, with running headers, footers and line-end hyphens removed. Plain heuristics over what the PDF already contains: no AI model, no OCR, no network.
 
-> **Status: alpha (0.7.1), the 1.0 candidate.** Text, headings, lists, tables, images, emphasis, links, footnotes and block quotes work well on the test corpus; `info`, `toc`, `--json` and an MCP server make it easy for agents to read only what they need (see [Limitations](#limitations) and the [changelog](CHANGELOG.md)).
+> **Status: stable (1.0.0).** The output format is frozen ([docs/usage.md](docs/usage.md)); it changes only in a major version. Text, headings, lists, tables, images, emphasis, links, footnotes and block quotes work well on the test corpus; `info`, `toc`, `--json` and an MCP server make it easy for agents to read only what they need (see [Limitations](#limitations) and the [changelog](CHANGELOG.md)).
 
 ```console
 $ pdfsift chrome.pdf          # two-column test document (in Portuguese)
@@ -131,7 +131,7 @@ Methodology and per-document results (in Portuguese): [text](docs/achados/011-pr
 - No OCR: scanned pages are saved as images and reported on stderr.
 - A vector figure without any text label is not rendered; a rendered figure's rectangle can include nearby body text.
 - Dot leaders (`. . . .`) in tables of contents and wide tables are kept, which inflates some reports.
-- The output format may still change before 1.0. The contract that 1.0 will freeze is written down in [docs/usage.md](docs/usage.md) (output contract, warnings, exit codes, MCP setup); the JSON is described by [docs/schema/pdfsift.schema.json](docs/schema/pdfsift.schema.json).
+- The output contract, frozen since 1.0.0, is in [docs/usage.md](docs/usage.md) (output contract, warnings, exit codes, MCP setup); the JSON is described by [docs/schema/pdfsift.schema.json](docs/schema/pdfsift.schema.json).
 
 ## Safety
 

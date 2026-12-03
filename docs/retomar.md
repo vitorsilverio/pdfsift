@@ -5,8 +5,8 @@ Estado atual para retomar uma sessão interrompida. Atualize ao fim de cada roda
 ## Prioridade (definida pelo usuário em 2026-11-29)
 Não precisamos ser perfeitos: **bom o bastante para ser a melhor opção**. Primeiro, ser claramente melhor que `pdftotext` e publicar rápido (alfa 0.1.0); depois, subir versões com melhorias.
 
-## Rodada atual (2026-12-03, em andamento): rumo à 1.0
-A 0.7.0 foi publicada em 2026-12-03. Três agentes:
+## Rodada atual (2026-12-03): 1.0.0
+A 0.7.0 foi publicada em 2026-12-03. A 0.7.1 foi preparada e não publicada: virou a 1.0.0, com o formato congelado (decisão do usuário, sem nova rodada dos colegas). Depois da 1.0: rodada do experimento com agentes (kit no achado 048), registro MCP e listas (`docs/divulgacao/listas-e-registros.md`), posts de divulgação. Três agentes:
 
 | Branch | Tarefa | Achado | Modelo |
 |---|---|---|---|

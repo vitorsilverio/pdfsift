@@ -1,6 +1,6 @@
 # Usage and interface
 
-Command-line interface and the **output contract** that 1.0 freezes. Points marked **(?)** are in [questoes-abertas.md](questoes-abertas.md) (Portuguese). The decisions and findings linked below are in Portuguese. The sample documents in the examples are in Portuguese too: they are real snapshots from the test corpus.
+Command-line interface and the **output contract, frozen in 1.0.0**: a change to anything marked *Guaranteed* below needs a new major version (or a new `schema` in the JSON). Heuristic quality keeps improving in minor and patch releases. The decisions and findings linked below are in Portuguese. The sample documents in the examples are in Portuguese too: they are real snapshots from the test corpus.
 
 ## Commands
 

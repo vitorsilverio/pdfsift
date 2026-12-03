@@ -1,6 +1,6 @@
 # 0010: Pontos do contrato de saída para a 1.0
 
-- **Status:** aceita (escolha do usuário, 2026-12-01)
+- **Status:** aceita (escolha do usuário, 2026-12-01); **congelada na 1.0.0** (2026-12-03, escolha do usuário)
 - **Data:** 2026-12-01
 
 ## Contexto

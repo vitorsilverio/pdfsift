@@ -1,10 +1,12 @@
 # Changelog
 
-All notable changes to pdfsift are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/) (before 1.0, minor versions may change the output format).
+All notable changes to pdfsift are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/) (since 1.0.0 the output format in `docs/usage.md` changes only in a major version; before 1.0, minor versions could change it).
 
 ## [Unreleased]
 
-## [0.7.1] - 2026-12-03
+## [1.0.0] - 2026-12-03
+
+First stable release: the output format (Markdown, JSON with `"schema": 1`, warnings and exit codes, as written in `docs/usage.md`) is frozen. From now on a change to it needs a new major version; heuristic quality keeps improving in minor and patch releases. Includes the changes prepared as 0.7.1, which was not published.
 
 ### Fixed
 - Google Docs exports: two-line running headers and footers are removed (each page edge is read as a short stack of lines), bold-free numbered list items that the tags and outline call headings stay list items, and a first-line indent up to 3.5 em no longer splits a paragraph.
@@ -146,8 +148,8 @@ First alpha.
 - Debug commands `dump` (objects, marks, ActualText, structure tree, characters) and `blocks` (layout regions and blocks).
 - Prebuilt binaries for Linux, macOS and Windows (x86_64 and arm64) with PDFium bundled, on GitHub Releases, PyPI, npm and Homebrew; source on crates.io.
 
-[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v0.7.1...HEAD
-[0.7.1]: https://github.com/vitorsilverio/pdfsift/compare/v0.7.0...v0.7.1
+[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.7.0...v1.0.0
 [0.7.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.4.0...v0.5.0

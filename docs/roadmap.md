@@ -198,16 +198,16 @@ Achados da 2ª leva (achado 041, corpus de terceiros; o merge com d já juntou a
 - [x] **0.7.0-z** (coordenador): benchmarks e contrato no README, CHANGELOG, release.
 
 ### 1.0.0: estável
-- [ ] Congelar o formato de saída ([usage.md](usage.md), decisão 0010)
+- [x] Congelar o formato de saída (decisão 0010, `docs/usage.md`), 2026-12-03
 - [x] Benchmarks no README (0.7.0: corpus de terceiros e velocidade)
 - [ ] Registro MCP, listas awesome
-- [ ] Experimento com agentes reais (adocao.md, passos 2–3)
+- [ ] Experimento com agentes reais (adocao.md, passos 2–3): kit pronto (achado 048); rodada adiada para depois da 1.0 (não muda o formato)
 
 Microtarefas para a 1.0 (2026-12-03; modelo pela complexidade):
 - [ ] **1.0-a** (`agent/agentes-reais`, achado 048, Sonnet): kit do experimento com agentes reais (tarefas, prompts, pontuação); depois, rodada com agentes Haiku lançados pelo coordenador
 - [x] **1.0-b** (`agent/gdocs-mobilia`, achado 049, Sonnet): Google Docs: cabeçalho e rodapé removidos, itens numerados que viram título, parágrafo partido
 - [x] **1.0-c** (`agent/registro-mcp`, Sonnet): `context7.json`, `docs/usage.md` em inglês (o contrato de uso vira texto voltado ao usuário; o Context7 só indexa inglês), `server.json` do registro MCP oficial, lista de diretórios e listas "awesome" com textos prontos. Só prepara; o usuário submete
-- [ ] Retorno dos colegas sobre a 0.6.0/0.7.0 antes de congelar o formato
+- [x] ~~Retorno dos colegas~~: o usuário decidiu seguir sem nova rodada (2026-12-03)
 
 ### Depois da 1.0 (melhorias compatíveis, sem mudar o formato)
 - [ ] Desempenho (achado 045: ~29 ms/página, 3× o `pdftotext`): medir com profiler (`samply`) antes de mexer. Medido em 2026-12-02: as heurísticas de layout custam menos de 3 ms/página; o gasto está na extração de caracteres (12–31 ms/página: muitas chamadas FFI por caractere, documento e camada de texto carregados duas vezes, passada extra de direções) e, em PDFs com figuras, na análise de imagens mesmo com `--no-images`. Ler o PDF em si não é o gargalo (`pdftotext`: 36 ms no PDF da USGS)

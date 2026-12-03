@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://github.com/vitorsilverio/pdfsift",
-  "version": "0.7.1",
+  "version": "1.0.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@vitorsilverio/pdfsift",
-      "version": "0.7.1",
+      "version": "1.0.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
@@ -28,7 +28,7 @@
     {
       "registryType": "pypi",
       "identifier": "pdfsift",
-      "version": "0.7.1",
+      "version": "1.0.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
