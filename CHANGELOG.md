@@ -4,6 +4,9 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Fixed
+- Tables whose caption or notes are a cell spanning every column (tagged PDFs such as U.S. Census reports) no longer repeat that text in every cell: the caption comes out as a paragraph before the table, the notes as a paragraph after it, and a section label spanning the row stays in its first column. On the Census income report this cuts the Markdown by 44%. In `--json`, the notes are in the new `notes` field of a table.
+
 ## [1.0.0] - 2026-12-03
 
 First stable release: the output format (Markdown, JSON with `"schema": 1`, warnings and exit codes, as written in `docs/usage.md`) is frozen. From now on a change to it needs a new major version; heuristic quality keeps improving in minor and patch releases. Includes the changes prepared as 0.7.1, which was not published.

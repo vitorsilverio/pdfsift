@@ -1935,7 +1935,16 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
 ",
                     );
                 }
+                for cell in &t.above {
+                    out.push_str(&block_start(lifted_text(t, cell, ev, &opts.links)));
+                    out.push_str("\n\n");
+                }
                 out.push_str(&table_text(t, ev, &opts.links));
+                for cell in &t.below {
+                    out.push('\n');
+                    out.push_str(&block_start(lifted_text(t, cell, ev, &opts.links)));
+                    out.push('\n');
+                }
             }
             Item::Footnote { label, segs, .. } => {
                 out.push_str(&format!(
@@ -2193,7 +2202,7 @@ fn table_item<'a>(
     let single = || {
         let mut t = TableItem::single(&pages[at.0], tables[at.0][at.1].body.clone());
         t.caption = caption.clone();
-        Some(t)
+        Some(t.lifted())
     };
     let Some((chain, j)) = chains
         .iter()
@@ -2214,12 +2223,17 @@ fn table_item<'a>(
         _ => None,
     };
     match joined {
-        Some(jn) => Some(TableItem {
-            pages: rest.iter().map(|&(p, _)| &pages[p]).collect(),
-            shifts: jn.shifts,
-            body: jn.body,
-            caption,
-        }),
+        Some(jn) => Some(
+            TableItem {
+                pages: rest.iter().map(|&(p, _)| &pages[p]).collect(),
+                shifts: jn.shifts,
+                body: jn.body,
+                caption,
+                above: Vec::new(),
+                below: Vec::new(),
+            }
+            .lifted(),
+        ),
         None => single(),
     }
 }
@@ -2233,6 +2247,11 @@ pub(crate) struct TableItem<'a> {
     pub(crate) body: Body,
     /// The table's caption (achado 031), emitted right before it; empty when none.
     pub(crate) caption: Vec<Seg<'a>>,
+    /// Full-width rows taken off the top of the header and the foot of the body
+    /// ([`table::lift_full_width`], achado 050): each a paragraph, before the table
+    /// (after the caption) and after it.
+    pub(crate) above: Vec<table::Cell>,
+    pub(crate) below: Vec<table::Cell>,
 }
 
 impl<'a> TableItem<'a> {
@@ -2242,7 +2261,18 @@ impl<'a> TableItem<'a> {
             shifts: Vec::new(),
             body,
             caption: Vec::new(),
+            above: Vec::new(),
+            below: Vec::new(),
         }
+    }
+
+    /// Takes the full-width rows out of the grid into [`Self::above`] and
+    /// [`Self::below`].
+    fn lifted(mut self) -> Self {
+        let (above, below) = table::lift_full_width(&mut self.body);
+        self.above = above;
+        self.below = below;
+        self
     }
 
     /// The page the table starts on.
@@ -2278,6 +2308,13 @@ impl<'a> TableItem<'a> {
             })
             .collect()
     }
+}
+
+/// A full-width row taken out of a table ([`TableItem::above`], [`TableItem::below`])
+/// as paragraph text.
+fn lifted_text(t: &TableItem, cell: &table::Cell, ev: &DocEvidence, links: &[Link]) -> String {
+    let lines = t.cell_lines(cell);
+    rich_text(&TableItem::segs(&lines), ev, links, Context::Body)
 }
 
 /// A table as Markdown: a GFM pipe table for a grid (header = first row, cell lines

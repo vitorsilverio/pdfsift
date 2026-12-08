@@ -90,6 +90,11 @@ pub enum Node {
         /// repeated as a paragraph.
         #[serde(skip_serializing_if = "Option::is_none")]
         caption: Option<String>,
+        /// Text from full-width rows at the foot of the table (notes, sources; achado
+        /// 050), taken out of the rows. Full-width rows at the top of the header join
+        /// `caption`.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        notes: Option<String>,
         header: Vec<String>,
         rows: Vec<Vec<String>>,
         /// One of `left`, `right`, `center` per column.
@@ -431,11 +436,13 @@ fn resolve_calls(node: &mut Node) {
             header,
             rows,
             caption,
+            notes,
             ..
         } => header
             .iter_mut()
             .chain(rows.iter_mut().flatten())
             .chain(caption.iter_mut())
+            .chain(notes.iter_mut())
             .for_each(r),
         Node::FigureText { texts, .. } => texts.iter_mut().for_each(r),
         Node::Image { alt, title, .. } => {
@@ -455,7 +462,23 @@ fn resolve_calls(node: &mut Node) {
 /// pages (achado 027).
 fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> Node {
     let page = t.page();
-    let caption = (!t.caption.is_empty()).then(|| markdown::join_lines(&t.caption, ev));
+    let lifted = |cells: &[crate::layout::table::Cell]| -> Vec<String> {
+        cells
+            .iter()
+            .map(|cell| {
+                let lines = t.cell_lines(cell);
+                markdown::join_lines(&markdown::TableItem::segs(&lines), ev)
+            })
+            .collect()
+    };
+    let caption: Vec<String> = (!t.caption.is_empty())
+        .then(|| markdown::join_lines(&t.caption, ev))
+        .into_iter()
+        .chain(lifted(&t.above))
+        .collect();
+    let caption = (!caption.is_empty()).then(|| caption.join("\n"));
+    let notes = lifted(&t.below);
+    let notes = (!notes.is_empty()).then(|| notes.join("\n"));
     match &t.body {
         Body::Grid {
             align,
@@ -482,6 +505,7 @@ fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> No
             Node::Table {
                 page: page.number,
                 caption,
+                notes,
                 header,
                 rows,
                 align: align

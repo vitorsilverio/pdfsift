@@ -231,6 +231,58 @@ pub fn header_text<S: AsRef<str>>(levels: &[S]) -> String {
     parts.join(" / ")
 }
 
+/// Takes out of a grid the rows that are one cell across every column (achado 050).
+/// [`flatten`] repeats a merged cell in every slot, which is right for a value that
+/// belongs to some columns, but a cell over all of them belongs to none: a caption
+/// inside the table's tags (`Table A-4b. Selected Measures…` over `Year`), notes at
+/// its foot, a section label (`ALL RACES`). Repeated, the Census caption came out in
+/// every header cell and its notes in every cell of the last row: half the Markdown
+/// of the report.
+///
+/// Returns the top header rows taken out (emitted before the table) and the last body
+/// rows taken out (emitted after it). At least one header row and one body row stay.
+/// A full-width row in the middle of the body keeps its text in the first column only.
+/// A row counts only when its cells are the very same words (same boxes), so a row of
+/// equal values (`0 | 0 | 0`) is never one.
+pub fn lift_full_width(body: &mut Body) -> (Vec<Cell>, Vec<Cell>) {
+    let (mut above, mut below) = (Vec::new(), Vec::new());
+    let Body::Grid {
+        align,
+        rows,
+        header,
+    } = body
+    else {
+        return (above, below);
+    };
+    let ncols = align.len();
+    if ncols < 2 {
+        return (above, below);
+    }
+    let full = |row: &[Cell]| {
+        row.len() == ncols
+            && row[0].iter().any(|l| !l.is_empty())
+            && row.iter().all(|c| *c == row[0])
+    };
+    while *header > 1 && rows.len() > *header && full(&rows[0]) {
+        let mut row = rows.remove(0);
+        above.push(row.swap_remove(0));
+        *header -= 1;
+    }
+    while rows.len() > *header + 1 && rows.last().is_some_and(|r| full(r)) {
+        if let Some(mut row) = rows.pop() {
+            below.push(row.swap_remove(0));
+        }
+    }
+    below.reverse();
+    let head = *header;
+    for row in rows.iter_mut().skip(head) {
+        if full(row) {
+            row.iter_mut().skip(1).for_each(Vec::clear);
+        }
+    }
+    (above, below)
+}
+
 /// Finds the tables of a page. `eligible(i)` tells whether block `i` may be part of a
 /// table (the caller excludes headings, figure text and code).
 #[cfg(test)]
@@ -2453,6 +2505,72 @@ mod tests {
     }
 
     // ------------------------------------------------------------ achado 030
+
+    // ------------------------------------------------------------ achado 050
+
+    #[test]
+    fn full_width_rows_leave_the_grid() {
+        // Census Table A-4b: a caption cell and a notes cell over every column, a
+        // section label in the body; flattened, each repeats in all three slots.
+        let cell = |t: &str, x: f32, y: f32| -> Cell { vec![words(t, x, y)] };
+        let caption = cell("Table A-4b. Measures", 0.0, 10.0);
+        let label = cell("ALL RACES", 0.0, 40.0);
+        let notes = cell("Footnotes at end", 0.0, 70.0);
+        let mut body = Body::Grid {
+            align: vec![Align::Left; 3],
+            header: 2,
+            rows: vec![
+                vec![caption.clone(), caption.clone(), caption.clone()],
+                vec![
+                    cell("Year", 0.0, 20.0),
+                    cell("Gini", 50.0, 20.0),
+                    cell("Mean", 90.0, 20.0),
+                ],
+                vec![label.clone(), label.clone(), label.clone()],
+                vec![
+                    cell("1996", 0.0, 50.0),
+                    cell("0.455", 50.0, 50.0),
+                    cell("0", 90.0, 50.0),
+                ],
+                // Equal values in different places are data, not a spanning cell.
+                vec![
+                    cell("0", 0.0, 60.0),
+                    cell("0", 50.0, 60.0),
+                    cell("0", 90.0, 60.0),
+                ],
+                vec![notes.clone(), notes.clone(), notes.clone()],
+            ],
+        };
+        let (above, below) = lift_full_width(&mut body);
+        assert_eq!(above, vec![caption]);
+        assert_eq!(below, vec![notes]);
+        let Body::Grid { rows, header, .. } = &body else {
+            panic!("grid");
+        };
+        assert_eq!(*header, 1);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[1], vec![label, Vec::new(), Vec::new()]);
+        assert_eq!(rows[3].iter().filter(|c| !c.is_empty()).count(), 3);
+    }
+
+    #[test]
+    fn a_lone_header_row_spanning_the_table_stays() {
+        // With one header row, taking it out would turn the first data row into the
+        // header.
+        let cell = |t: &str, x: f32| -> Cell { vec![words(t, x, 10.0)] };
+        let title = cell("Results", 0.0);
+        let mut body = Body::Grid {
+            align: vec![Align::Left; 2],
+            header: 1,
+            rows: vec![
+                vec![title.clone(), title],
+                vec![cell("a", 0.0), cell("b", 50.0)],
+            ],
+        };
+        let before = body.clone();
+        assert_eq!(lift_full_width(&mut body), (Vec::new(), Vec::new()));
+        assert_eq!(body, before);
+    }
 
     #[test]
     fn flatten_repeats_spanning_values() {

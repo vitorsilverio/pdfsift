@@ -185,7 +185,11 @@
         "type": { "const": "table" },
         "page": { "$ref": "#/$defs/page_number" },
         "caption": {
-          "description": "The table's caption, absent when none was found (it is not repeated as a paragraph).",
+          "description": "The table's caption, absent when none was found (it is not repeated as a paragraph). Rows that span the whole table at the top of its header are added here, one per line.",
+          "type": "string"
+        },
+        "notes": {
+          "description": "Text of the rows that span the whole table at its foot (notes, sources), one per line; absent when none. They are not in rows.",
           "type": "string"
         },
         "header": { "type": "array", "items": { "type": "string" } },
