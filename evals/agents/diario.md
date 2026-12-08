@@ -110,3 +110,11 @@ Em C o Nemotron despejou as 200 primeiras linhas do `pdftotext` antes de procura
 | 3b | Nemotron | 2 | 2 → 2 | −17% e −61% |
 
 Leitura honesta: o pdfsift nunca errou onde o padrão acertou, acertou uma que o padrão errou, e é mais barato nas tarefas difíceis e com o modelo mais fraco. A vantagem sobre o Haiku em perguntas fáceis é pequena, porque o padrão já é bom e o custo fixo do harness (~34k tokens) dilui qualquer diferença. "Mais certeiro" ainda se apoia numa pergunta só: falta uma amostra em que o padrão erre mais (modelos mais fracos, tabelas sem `-layout`).
+
+## Entre as rodadas 3 e 4 — correções a partir das falhas achadas
+
+- **Hifenização** (`906c5ef`): um único hífen gravado como objeto próprio fazia o documento inteiro manter os hífens de fim de linha. Agora vale a maioria. PLAW-118publ5 e NASA TN D-4349 perderam as palavras partidas (`Rep-resentatives`, `ampli-fier`).
+- **Glifos sem Unicode** (`a09c44d`): o econi desenha os pontos de guia com um glifo sem mapeamento, que vira `�`. Palavras feitas só de dois ou mais `�` saem; o Markdown do econi ficou 17% menor, e a tabela "New Construction" voltou a ser detectada.
+- **`find`** (`a09c44d`): os níveis de seção comuns a todos os hits saem uma vez só (`all under: …`), e um termo da busca no título da seção conta no ranking. `find econi "New Construction" 2023` agora traz a linha certa em primeiro.
+- **`find` com 10 hits na lei:** não se repetiu. Com "fiscal year 2024" e "age", o trecho certo (53 anos) já vem em primeiro; a falha da rodada 3 veio da busca que o agente montou.
+- **`toc` do FEDS** (`fc0923b`): o PDF tem o outline errado (capa inserida depois: 10 entradas uma página antes, e o apêndice apontando para a p.2). O `toc` agora confere cada destino com o texto da página e corrige; a saída diz quantos corrigiu. Dos 39 PDFs do corpus com outline, só o FEDS mudou.
