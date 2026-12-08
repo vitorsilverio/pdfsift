@@ -4,12 +4,10 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
-### Added
-- JSON: a `table` item that continues a table from the previous page has `"continued": true` (additive, like lists and quotes); `find` uses it to give the continuation its table's caption and header.
-
 ## [1.1.0] - 2026-12-08
 
 ### Added
+- JSON: a `table` item that continues a table from the previous page has `"continued": true` (additive, like lists and quotes); `find` uses it to give the continuation its table's caption and header.
 - `pdfsift find <file.pdf> <term>... [--pages SPEC] [--max N] [--json]` and the MCP tool `pdf_search`: where a term appears, with its page, section path and the smallest useful unit (the sentence, the list item, or for a table the caption, header row and matched row). Case- and accent-insensitive, several terms OR-ed and ranked by how many they contain, searching the same text as the conversion. `find --json` is described by `#/$defs/find` in the schema.
 - `--line-breaks sentence` (MCP: `line_breaks`): opt-in that puts one sentence per line inside paragraphs, list items, quotes and footnotes, so `grep` returns about half the characters. The rendered Markdown is identical and the default (`joined`) output is unchanged byte for byte; JSON is unaffected.
 
@@ -22,6 +20,7 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 - Agents are steered to the cheapest route: `info` suggests `pdfsift find <file> <term>` first (MCP: `pdf_search`), the MCP descriptions of `pdf_info` and `pdf_to_markdown` say to search for a specific fact before converting, and the Agent Skill and AGENTS.md snippet in `integrations/` teach find → `--pages` for questions and info → toc → `--pages` for reading.
 
 ### Fixed
+- Known limit: PDFs whose fonts are not embedded are drawn by PDFium with a system font, so their output can differ slightly between Windows, Linux and macOS (still deterministic on each).
 - A grid table that continues on the next page keeps each row on its own page: the rows of the next page come after its `<!-- page: N -->` marker, as a table of their own (the header repeated when the source repeated it, otherwise its first row is the header row, as when the page is converted alone), instead of inside the first page's table, so `find` and `--json` cite the right page (NOAA KLM guide: channels 10-20 of the HIRS/3 table are on p. 13, not p. 12). In `--json` that is one `table` item per page. Tables shown as a code block stay whole on their first page.
 - A layout table whose column header and data rows were two code blocks (GPO Economic Indicators: the unemployment-rates and balance-of-payments tables) is one block again: a header of words followed, within 3 em, by at least three rows of numbers over the same width is joined.
 - Tables: a bold group label between the rows of a key-value table (NOAA KLM guide p. 4: `Commands`, `A/D Conversion`, `Data Sample Pulse from MIRP`) is kept in place as a group row (`| Commands | |`) instead of coming out as a heading after the table, so each row stays under its group.
