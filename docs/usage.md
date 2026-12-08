@@ -322,11 +322,12 @@ page size: 595 x 842 pt (A4)
 text: 3/4 pages; scanned: 4
 images: 4; figures: 1
 markdown: ~1.0k tokens (4049 chars); largest page: 2 (~385 tokens)
+next: pdfsift find images.pdf <term>
 next: pdfsift images.pdf
 next: run OCR on the scanned pages to get their text (e.g. ocrmypdf images.pdf images-ocr.pdf), then convert the new file
 ```
 
-(Output of `info` on `tests/corpus/generated/images/out/chrome.pdf`, cut at the metadata and with the path shortened.) Guaranteed: the schema's fields (`file` is the path as given, not just the name, so `info`'s JSON varies with the directory), `markdown_tokens` as an estimate (characters / 4), `page_tokens[0]` = page 1, `suggestions` as command lines and, with scanned pages without an OCR layer, a last suggestion in text (`run OCR on the scanned pages to get their text (e.g. ocrmypdf x.pdf x-ocr.pdf), then convert the new file`; `next: …` in `info`'s text). May change: `info`'s text lines (the text is for reading; programs read the JSON), the suggested next steps and the estimated numbers.
+(Output of `info` on `tests/corpus/generated/images/out/chrome.pdf`, cut at the metadata and with the path shortened.) Guaranteed: the schema's fields (`file` is the path as given, not just the name, so `info`'s JSON varies with the directory), `markdown_tokens` as an estimate (characters / 4), `page_tokens[0]` = page 1, `suggestions` as command lines (the first, when there is text, is `pdfsift find <file> <term>` with a `<term>` placeholder to fill in) and, with scanned pages without an OCR layer, a last suggestion in text (`run OCR on the scanned pages to get their text (e.g. ocrmypdf x.pdf x-ocr.pdf), then convert the new file`; `next: …` in `info`'s text). May change: `info`'s text lines (the text is for reading; programs read the JSON), the suggested next steps and the estimated numbers.
 
 `pdfsift toc file.pdf` prints the table of contents as text, with `--json` one line ([`#/$defs/toc`](schema/pdfsift.schema.json#/$defs/toc)):
 

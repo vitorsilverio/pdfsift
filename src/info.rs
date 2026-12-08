@@ -486,6 +486,11 @@ pub(crate) fn suggestions(info: &Info) -> Vec<String> {
         file.push_str(" --password <password>");
     }
     let mut out = Vec::new();
+    // To answer a question, searching is the cheapest route (achado 055, milestone 1.1):
+    // it comes first whenever there is text to search.
+    if info.text_pages > 0 {
+        out.push(format!("pdfsift find {file} <term>"));
+    }
     if info.outline_entries > 0 {
         out.push(format!("pdfsift toc {file}"));
     }
@@ -698,6 +703,7 @@ mod tests {
              text: 3/5 pages; scanned: 2-3 (OCR layer: 3); no text: 5\n\
              images: 2; figures: 1\n\
              markdown: ~25.0k tokens (100000 chars); largest page: 4 (~9.0k tokens)\n\
+             next: pdfsift find 'my doc.pdf' <term>\n\
              next: pdfsift toc 'my doc.pdf'\n\
              next: pdfsift 'my doc.pdf' --pages 1-2\n\
              next: run OCR on the scanned pages to get their text (e.g. ocrmypdf \

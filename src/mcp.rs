@@ -207,7 +207,9 @@ fn tools() -> Value {
             "title": "PDF info",
             "description": "Metadata and diagnosis of a PDF: page count, title, author, \
     whether pages have a text layer (scanned pages need OCR), whether it is tagged or \
-    encrypted. Cheap: call it first on a PDF you have not seen, to decide how much to read.",
+    encrypted, and its size in tokens. Cheap: call it first on a PDF you have not seen, to \
+    decide how much to read. To answer a question about a specific fact, call pdf_search \
+    instead.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "path": path_schema(), "password": password_schema() },
@@ -233,13 +235,18 @@ fn tools() -> Value {
         {
             "name": "pdf_search",
             "title": "Search a PDF",
-            "description": "Find where a term appears: returns each hit with its page, section     and (for tables) the caption and header row, plus the matched row. Prefer this over     converting the whole PDF when you look for a specific fact. Case, accents and spacing are     ignored; several terms match any of them, and hits with more of the terms come first.     Read more around a hit with pdf_to_markdown and \"pages\".",
+            "description": "Find where a term appears: returns each hit with its page, section \
+    and (for tables) the caption and header row, plus the matched row. Prefer this over \
+    converting the whole PDF when you look for a specific fact. Case, accents and spacing are \
+    ignored; several terms match any of them, and hits with more of the terms come first. \
+    Read more around a hit with pdf_to_markdown and \"pages\".",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "path": path_schema(),
                     "query": {
-                        "description": "Word or phrase to look for, or an array of them (any of     them matches).",
+                        "description": "Word or phrase to look for, or an array of them (any of \
+    them matches).",
                         "oneOf": [
                             { "type": "string" },
                             { "type": "array", "items": { "type": "string" }, "minItems": 1 }
@@ -266,8 +273,9 @@ fn tools() -> Value {
         {
             "name": "pdf_to_markdown",
             "title": "PDF to Markdown",
-            "description": "Convert a PDF, or some of its pages, into structured Markdown: \
-    headings, paragraphs, lists, tables and image links, with running headers and footers \
+            "description": "Convert a PDF, or some of its pages, into structured Markdown. To \
+    answer a question about a specific fact, call pdf_search first and convert only the \
+    pages it points to. Output: headings, paragraphs, lists, tables and image links, with running headers and footers \
     removed and columns in reading order. `<!-- page: N -->` comments mark where each page \
     starts, so you can cite pages. Images are written to a temporary directory and linked by \
     absolute path (open the file to see a figure); images=false skips them. Output longer \
@@ -430,6 +438,9 @@ pub(crate) fn next_steps_for_tools(text: &str) -> String {
         let mut args = Vec::new();
         let tool = if cmd.starts_with("toc ") {
             "pdf_toc"
+        } else if cmd.starts_with("find ") {
+            args.push("\"query\": the terms to look for".to_string());
+            "pdf_search"
         } else {
             if let Some((_, range)) = cmd.rsplit_once(" --pages ") {
                 args.push(format!("\"pages\": \"{range}\""));
