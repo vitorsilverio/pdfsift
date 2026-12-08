@@ -1,0 +1,36 @@
+{
+ "pdf": "tests/corpus/third-party/plos/journal.pone.0250887.pdf",
+ "pages": 11,
+ "note": "PLOS ONE article (Arbortext, untagged, single column) with a footer carrying the DOI and page counter on every page. Headings and the table row checked against page 6.",
+ "headings": [
+  "Objective",
+  "Design",
+  "1 Introduction",
+  "2 Methods",
+  "4.2 Strengths and limitations",
+  "5 Conclusion"
+ ],
+ "rows": [
+  [
+   "Mandates open data",
+   "57",
+   "33.3% (19)",
+   "61.4% (35)",
+   "16",
+   "0",
+   "41"
+  ],
+  [
+   "Does not mandate open data",
+   "94",
+   "20.2% (19)",
+   "22.3% (21)",
+   "10",
+   "8",
+   "76"
+  ]
+ ],
+ "furniture": [
+  "PLOS ONE | https://doi.org/10.1371/journal.pone.0250887"
+ ]
+}

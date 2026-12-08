@@ -1,0 +1,12 @@
+{
+ "pdf": "tests/corpus/third-party/fed/feds-2024036.pdf",
+ "pages": 37,
+ "note": "FEDS working paper (LaTeX, untagged, single column, 37 pages) with page-bottom footnotes. Headings checked against the text layer.",
+ "headings": [
+  "1. Introduction",
+  "2. Literature Review",
+  "3. Data",
+  "4. Results",
+  "5. Conclusion"
+ ]
+}

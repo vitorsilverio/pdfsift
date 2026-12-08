@@ -206,3 +206,143 @@ features = ["slide-deck", "powerpoint", "spanish", "16:9", "bullet-list", "repea
 expected = """
 720 x 405 pt, 13 slides. Slide 1 is a title slide whose text is drawn twice (a shadow copy, so pdftotext interleaves letters); slide 2 section title + subtitle; slides 3-13 one title and a bullet list each. The titles "Apoyo psicosocial básico" and "Fortalecimiento de la autonomía de mujeres y LGBTI+" repeat on two consecutive slides. Ground truth: evals/third_party/commons-material-es.json.
 """
+
+[[file]]
+path = "third-party/census/acsbr-023.pdf"
+source = "https://www2.census.gov/library/publications/2024/demo/acsbr-023.pdf"
+license = "public-domain"
+license_url = "https://www.copyright.gov/title17/92chap1.html#105"
+attribution = "U.S. Census Bureau. \"Household Income in States and Metropolitan Areas: 2023\", American Community Survey Briefs ACSBR-023, September 2024. U.S. Government work (17 U.S.C. 105). Unmodified."
+retrieved = "2026-12-07"
+sha256 = "3c787b7467dd3dd3b7160cf53bde335ff7bff1b67c8afa7aa310079b7f7d020d"
+producer = "Adobe InDesign 19.4 (Windows) / Adobe PDF Library 17.0; tagged"
+features = ["tagged", "tables-tagged", "full-width-table", "dot-leaders", "footnotes", "figures", "single-column", "government", "statistical-report"]
+expected = """
+Letter, 9 pages. Tables 1 (p3, 52 rows x 13 columns, caption in the first header row), 2 (p5), 3 (p7); maps and charts (Figures 1-4) on pp. 4, 6, 8. Dot leaders in the first column.
+"""
+
+[[file]]
+path = "third-party/gpo/econi-2025-01.pdf"
+source = "https://www.govinfo.gov/content/pkg/ECONI-2025-01/pdf/ECONI-2025-01.pdf"
+license = "public-domain"
+license_url = "https://www.copyright.gov/title17/92chap1.html#105"
+attribution = "Council of Economic Advisers for the Joint Economic Committee. \"Economic Indicators, January 2025\", Government Publishing Office (govinfo ECONI-2025-01). U.S. Government work (17 U.S.C. 105). Unmodified."
+retrieved = "2026-12-07"
+sha256 = "edbeb86fbc3f87b6b4aef86fde932d01a51c372a72092c0cb494c8aaed8d313d"
+producer = "Adobe InDesign 20.1 (Macintosh) / Adobe PDF Library 17.0; untagged"
+features = ["untagged", "tables-untagged", "wide-tables", "multi-level-headers", "charts", "statistical-report", "government", "running-footer", "40-pages"]
+expected = """
+567 x 738 pt, 40 pages: mostly alternating chart pages (vector charts with axis labels) and table pages (annual rows 2015-2024 and monthly rows, 8-14 numeric columns, 2-3 level headers, footnote marks). No tags, so tables come only from geometry.
+"""
+
+[[file]]
+path = "third-party/govinfo/PLAW-118publ5.pdf"
+source = "https://www.govinfo.gov/content/pkg/PLAW-118publ5/pdf/PLAW-118publ5.pdf"
+license = "public-domain"
+license_url = "https://www.copyright.gov/title17/92chap1.html#105"
+attribution = "U.S. Congress. \"Public Law 118-5, Fiscal Responsibility Act of 2023\" (H.R. 3746), 137 Stat. 10, June 3, 2023, Government Publishing Office (govinfo PLAW-118publ5). U.S. Government work (17 U.S.C. 105). Unmodified."
+retrieved = "2026-12-07"
+sha256 = "10744eeb112c588510e6420b9c8b6aad93204c9f6acf15a77bc67d328adcd55e"
+producer = "U.S. GPO G.S.D.D. / Acrobat Distiller 23.0 (Windows); untagged"
+features = ["untagged", "legal", "numbered-sections", "nested-lists", "margin-notes", "hanging-indent", "running-header", "table-of-contents", "41-pages"]
+expected = """
+Letter, 41 pages. Statutory text: DIVISION/TITLE/SEC. headings in capitals, subsections (a)/(1)/(A)/(i) nested by indent, a narrow left margin column with short side notes (statute citations, 'Effective date.'), running header (PUBLIC LAW 118-5--JUN. 3, 2023 / 137 STAT. n) and a GPO slug line. Page 40: Sec. 401 (debt limit) with (a)-(c) and (1)-(2).
+"""
+
+[[file]]
+path = "third-party/noaa/klm-users-guide-sec3.pdf"
+source = "https://www.ncei.noaa.gov/pub/data/cdo/documentation/podguides/N-15%20thru%20N-19/pdf/2.0%20Section%203.0%20Description%20of%20the%20NOAA%20KLM%20Sensor%20Package.pdf"
+license = "public-domain"
+license_url = "https://www.copyright.gov/title17/92chap1.html#105"
+attribution = "NOAA/NESDIS and NASA. \"NOAA KLM User's Guide, Section 3.0: Description of the NOAA KLM Sensor Package\", April 2014 revision, NOAA National Centers for Environmental Information. U.S. Government work (17 U.S.C. 105). Unmodified."
+retrieved = "2026-12-07"
+sha256 = "1c08008163a1f27e8be8ddaef0c919002b8cf449bd36c1317722dfb1b6d1c455"
+producer = "Acrobat PDFMaker 10.1 for Word / Adobe PDF Library 10.0; tagged"
+features = ["word", "tagged", "technical-manual", "key-value-tables", "numbered-headings", "figures", "captions", "running-footer", "79-pages"]
+expected = """
+79 pages. Word manual: numbered headings (3.0, 3.1, 3.1.1...), two-column key-value tables of instrument parameters (p4: Analog/Digital/Commands/A-D conversion/Uncompensated Momentum/Data Sample Pulse/Electronic Calibration), small data tables with captions (p5 Table 3.1.2.1-3), block diagrams, footer 'n-m NOAA KLM Users Guide - April 2014 Revision'.
+"""
+
+[[file]]
+path = "third-party/noaa/noaa-n-booklet.pdf"
+source = "https://www.cpc.ncep.noaa.gov/products/stratosphere/strat_a_f/NOAA-N.pdf"
+license = "public-domain"
+license_url = "https://www.copyright.gov/title17/92chap1.html#105"
+attribution = "NASA Goddard Space Flight Center and NOAA/NESDIS. \"NOAA-N\" launch booklet (NOAA-N/1 ... NOAA-N/40). U.S. Government work (17 U.S.C. 105). Unmodified. Downloaded from https://www.cpc.ncep.noaa.gov/products/stratosphere/strat_a_f/NOAA-N.pdf"
+retrieved = "2026-12-07"
+sha256 = "0e5d79671ff15ad4e5727f401d6607e6aa5d7104e8a3a025b5c74ef4a38e0b94"
+producer = "PageMaker 6.5 / Acrobat Distiller 3.0 for Power Macintosh; untagged"
+features = ["untagged", "pagemaker", "booklet", "sidebar-key-value", "two-columns", "figures", "hyphenated-text", "page-footer-label", "40-pages"]
+expected = """
+504 x 612 pt, 40 pages. Spacecraft booklet: narrow indented text, side boxes with key-value specs (p6: 'NOAA-N CHARACTERISTICS': Main body, Solar array, Weight, Lifetime, Load Power Requirements), instrument descriptions, footer label 'NOAA-N/n' at the bottom of every page (alternating left/right).
+"""
+
+[[file]]
+path = "third-party/fed/feds-2024036.pdf"
+source = "https://www.federalreserve.gov/econres/feds/files/2024036pap.pdf"
+license = "public-domain"
+license_url = "https://www.copyright.gov/title17/92chap1.html#105"
+attribution = "Damjan Pfajfar and Fabian Winkler (Board of Governors of the Federal Reserve System staff). \"Households' Preferences Over Inflation and Monetary Policy Tradeoffs\", FEDS 2024-036, https://doi.org/10.17016/FEDS.2024.036. Work of Federal Reserve Board employees (17 U.S.C. 105). Unmodified."
+retrieved = "2026-12-07"
+sha256 = "3716e6b0f843be64fb8815c31f5668f7fbdb3ff1f8df5dcb67cd3abb95229993"
+producer = "LaTeX with hyperref / pdfTeX-1.40.25; untagged"
+features = ["latex", "untagged", "long-prose", "footnotes", "numbered-sections", "equations", "tables", "figures", "references", "running-footer", "37-pages"]
+expected = """
+Letter, 37 pages, single column. Long prose with page-bottom footnotes (13+ in the first 8 pages: footnote 3 on p5, 7 on p6), numbered sections 1-5 (5. Conclusion on p25), subsections unnumbered, tables and figures with captions, references from p26, page number at the foot.
+"""
+
+[[file]]
+path = "third-party/plos/journal.pone.0250887.pdf"
+source = "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0250887"
+license = "CC-BY-4.0"
+license_url = "http://creativecommons.org/licenses/by/4.0/"
+attribution = "Luke A. McGuinness, Athena L. Sheppard. \"A descriptive analysis of the data availability statements accompanying medRxiv preprints and a comparison with their published counterparts\", PLOS ONE 16(5): e0250887 (2021), https://doi.org/10.1371/journal.pone.0250887. CC BY 4.0. Unmodified (printable PDF from journals.plos.org)."
+retrieved = "2026-12-07"
+sha256 = "352f7da063253bfe185f5084ab2eb6f61f81884a974f3c59555039fa2c641cf0"
+producer = "Arbortext Advanced Print Publisher 11.0.3521/W / PDFlib+PDI 9.0.6; untagged"
+features = ["untagged", "journal-article", "running-header", "running-footer-doi", "license-line", "tables", "numbered-headings", "references", "single-column", "11-pages"]
+expected = """
+Letter, 11 pages. Page 1: sidebar with citation, dates and CC BY license text next to the abstract; every page has a footer 'PLOS ONE | https://doi.org/10.1371/journal.pone.0250887 May 13, 2021 n / 11' and (p2 on) a running header 'PLOS ONE  Data availability in medRxiv preprints and their published counterparts'. Tables on pp. 4 (categorisation), 6 (policy comparison), 8; headings '1 Introduction' ... '5 Conclusion'.
+"""
+
+[[file]]
+path = "third-party/nasa/tn-d-4349.pdf"
+source = "https://ntrs.nasa.gov/citations/19680008785"
+license = "public-domain"
+license_url = "https://www.copyright.gov/title17/92chap1.html#105"
+attribution = "Theodore E. Fessler, NASA Lewis Research Center. \"Operational Amplifiers for Use in Nuclear Spectroscopy\", NASA Technical Note TN D-4349, March 1968 (NTRS 19680008785). U.S. Government work (17 U.S.C. 105). Unmodified. Downloaded from https://ntrs.nasa.gov/api/citations/19680008785/downloads/19680008785.pdf"
+retrieved = "2026-12-07"
+sha256 = "2da1d959c8852053bc5a35b4c24add12d60932b2f0709423f8196e6f8f108db8"
+producer = "VSIL - AFRL Digitizing Team / Adobe PDF Library 4.0; scanned pages with an OCR text layer"
+features = ["scanned", "ocr-layer", "ocr-errors", "1960s-typewriter", "equations", "circuit-figures", "references", "28-pages"]
+expected = """
+567 x 739 pt, 28 pages, every page a raster scan with an invisible OCR text layer (errors such as 'Resewch', 'CZeveZmd', 'lNTRODUCTlON', spaces inside words). p1 cover with 'LOAN COPY' stamp, p3 SUMMARY ('rise times as low as 10 nanoseconds') and INTRODUCTION, section headings in capitals (PHASE COMPENSATION p15, PRACTICAL CIRCUITS p22, CONCLUDING REMARKS p27), 'Slewing Rate' p12.
+"""
+
+[[file]]
+path = "third-party/usgs/fs107-01-spanish-ocr.pdf"
+source = "https://pubs.usgs.gov/fs/2001/0107/report.pdf"
+license = "public-domain"
+license_url = "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+attribution = "U.S. Geological Survey. \"Ciencia, Sociedad, Soluciones: Una Introduccion al USGS\", USGS Fact Sheet FS-107-01 (Spanish), October 2001. U.S. Government work (USGS-authored, U.S. public domain). Unmodified; this file is a 2010 scan of the printed fact sheet with an OCR layer, as served on pubs.usgs.gov."
+retrieved = "2026-12-07"
+sha256 = "e79135931f0cc5ec1e6b7f98ffbfa566908f1b2d8fb9ddd645d15b504c65ab08"
+producer = "SAFER Create 3.000 (scan, 2010); two JPEG 2000 page images at 400 ppi plus an OCR text layer; untagged"
+features = ["scanned", "ocr-layer", "ocr-errors", "spanish", "accents-lost", "headings", "two-pages", "government"]
+expected = """
+Letter, 2 pages, each a 3250 x 4350 px scan with an invisible OCR text layer (no accents: 'Introduccion', 'Mahana', 'talenlo'). Headings: Ciencia para Hoy y Manana, Valorado por la Nacion..., Personas y Productos, Oficinas del USGS (p1; '400 oficinas'), Enfoque Cientifico, Al Servicio de la Nacion, Para Mas Informacion (p2).
+"""
+
+[[file]]
+path = "third-party/nps/ccrp-newsletter-2025-01.pdf"
+source = "https://home.nps.gov/orgs/ccrp/upload/2025-01-CCRP-Newsletter.pdf"
+license = "public-domain"
+license_url = "https://www.nps.gov/aboutus/disclaimer.htm"
+attribution = "National Park Service Climate Change Response Program. \"Climate Change Response Newsletter, January 2025, Issue 121\". U.S. Government work (17 U.S.C. 105; photographs credited \"NPS Image\"). Unmodified."
+retrieved = "2026-12-07"
+sha256 = "d4377020f74345be523605a76e6b9e04882fdaee0835c1f90c4154e57086951e"
+producer = "Adobe InDesign 20.0 (Windows) / Adobe PDF Library 17.0; tagged"
+features = ["tagged", "newsletter", "multi-column", "drop-cap", "sidebars", "pull-quote", "hyperlinks", "images", "two-pages"]
+expected = """
+Letter, 2 pages, newsletter layout: masthead, 4-word band (UNDERSTAND ADAPT MITIGATE COMMUNICATE), article with a drop cap ('I' of 'In recent decades') in two columns beside a right sidebar column (about the newsletter, contact), photo with caption; p2 sidebar articles with screen captures and a pull-quote about Rock Creek Park.
+"""

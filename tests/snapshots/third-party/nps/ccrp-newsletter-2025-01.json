@@ -1,0 +1,226 @@
+{
+  "schema": 1,
+  "source": "ccrp-newsletter-2025-01.pdf",
+  "pages": {
+    "selected": [
+      1,
+      2
+    ],
+    "total": 2
+  },
+  "images_dir": "ccrp-newsletter-2025-01_assets/",
+  "warnings": [],
+  "items": [
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Climate Change Response Program National Park Service U.S. Department of the Interior"
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 1,
+      "text": "Climate Change Response Newsletter"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "January 2025, Issue 121"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "UNDERSTAND"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "ADAPT"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "MITIGATE"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "COMMUNICATE"
+    },
+    {
+      "type": "image",
+      "page": 1,
+      "path": "ccrp-newsletter-2025-01_assets/p001-01.jpg",
+      "alt": "A large yellow earth mover stands atop a dirt road with scenic hills in the background",
+      "kind": "image"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "NEW CLIMATE CHANGE QUICK GUIDE AVAILABLE FOR NATIONAL PARK SERVICE STAFF"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "n recent decades, professionals across multiple disciplines have shown I renewed interest in the use of checklists. In particular, numerous studies have documented beneficial outcomes from using checklists in the aviation and medical fields. These cognitive aids are often critical for safe and efficient operations in the face of complexity."
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "As impacts from our warming atmosphere manifest across the National Park System, they challenge our ability to operate efficiently, make wise investments, and secure the safety of our visitors and employees. When facing such complex tasks, simple cognitive aids can help."
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "The new Climate Change Quick Guide (DOI network only) is a simple reference that can guide response actions and track outcomes. The twopage menu of activities helps park teams coordinate across divisions and functions, respond effectively to resources at risk, reduce operational greenhouse gas emissions, and improve efficiency."
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "The Climate Change Quick Guide is an optional checklist to help guide annual work planning. It is scalable, taking into account the wide range of staff sizes and resources available to NPS units. The corresponding EZ Tracker is a way to document your park’s progress and next steps."
+    },
+    {
+      "type": "image",
+      "page": 1,
+      "path": "ccrp-newsletter-2025-01_assets/p001-02.png",
+      "alt": "",
+      "kind": "figure"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "Above: An earthmover repairs damage to roads in Death Valley National Park following extensive flash flooding in 2023. The Quick Guide helps staff think proactively about the vulnerability of resources and infrastructure using a variety of existing tools. NPS Image."
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "QUICK GUIDE COMMUNITY OF PRACTICE"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Do you want to join a Community of Practice that is testing the Climate Change Quick Guide, learning from each other, and providing feedback? You’re invited! Contact climate_change@ nps.gov to join this group and receive occasional email updates and quarterly meeting invites."
+    },
+    {
+      "type": "image",
+      "page": 2,
+      "path": "ccrp-newsletter-2025-01_assets/p002-01.jpg",
+      "alt": "Screen capture of the climate change quick guide",
+      "kind": "image"
+    },
+    {
+      "type": "image",
+      "page": 2,
+      "path": "ccrp-newsletter-2025-01_assets/p002-02.jpg",
+      "alt": "Screen capture of the E Z tracker",
+      "kind": "image"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Feedback from this group will help guide evolution of the Quick Guide to make it as useful to park staff as possible."
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "NEW PARK CLIMATE CHANGE PAGE GOES LIVE"
+    },
+    {
+      "type": "quote",
+      "page": 2,
+      "paragraphs": [
+        {
+          "text": "More than one-third of NPS units currently use their websites to interpret the site-specific relevance of climate change. This month, we’re shining a spotlight on a brand new park page!",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "image",
+      "page": 2,
+      "path": "ccrp-newsletter-2025-01_assets/p002-03.jpg",
+      "alt": "A stand of forest trees is seen bathed in twilight",
+      "kind": "image"
+    },
+    {
+      "type": "quote",
+      "page": 2,
+      "paragraphs": [
+        {
+          "text": "Rock Creek Park recently published a page exploring how such urban parks stand to be affected by climate change, and how they can serve as an oasis to nearby residents as temperatures climb. The park joins a steadily growing list of NPS units with dedicated climate change web pages.",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Left: The forests of Rock Creek Park help temper heat. On hot days, temperatures in the park can be much milder than temperatures in the rest of the city—at times, 17°F cooler!"
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 1,
+      "text": "CLIMATE-RELATED NEWS OF INTEREST"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Satellite imagery and remote sensing techniques provde a bird’s eye view of how vegetation communities are changing at Bryce Canyon National Park in response to climate change."
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "At Boston Harbor Islands National Recreation Area, understanding the past is the key to climate-informed adaptation and restoration efforts for the future."
+    },
+    {
+      "type": "image",
+      "page": 2,
+      "path": "ccrp-newsletter-2025-01_assets/p002-04.jpg",
+      "alt": "An outcroppoing of slate is seen along a coastal shoreline. A bridge, boat, and water are seen in the distance.",
+      "kind": "image"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "What does the climate-driven aridification of lands across the National Park System mean for North American amphibians? A new article by LaFrance et al. helps explain."
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Right: Grape Island—an important wildlife haven at Boston Harbor Islands National"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Recreation Area—is heavily influenced by tides."
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "GOT CLIMATE-RELATED NEWS?"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Do you have a climate-related project, publication, or update you’d like to share? Email your suggestions to climate_change@nps.gov."
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Submissions received by the 15th of each month may be published the following month, or held for future newsletters as necessary to meet our editorial calendar. Submissions may be edited to meet length requirements or adhere to editorial style."
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "This newsletter is distributed primarily—but not exclusively—to employees, volunteers, and partners of the National Park Service."
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "2"
+    }
+  ]
+}

@@ -1,0 +1,3604 @@
+{
+  "schema": 1,
+  "source": "tn-d-4349.pdf",
+  "pages": {
+    "selected": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28
+    ],
+    "total": 28
+  },
+  "images_dir": null,
+  "warnings": [
+    "pages 1-28 are scans: their text comes from an OCR layer and may contain recognition errors; check names and numbers against the PDF"
+  ],
+  "items": [
+    {
+      "type": "ocr_page",
+      "page": 1
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "N A S A T E C H N I C A L N O T E"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "NASA -"
+    },
+    {
+      "type": "code",
+      "page": 1,
+      "text": "TN D-4349"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "~~"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "/"
+    },
+    {
+      "type": "code",
+      "page": 1,
+      "text": "o*\nd"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "m"
+    },
+    {
+      "type": "code",
+      "page": 1,
+      "text": "P"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "n"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "LOAN COPY: RETUR"
+    },
+    {
+      "type": "code",
+      "page": 1,
+      "text": "z"
+    },
+    {
+      "type": "code",
+      "page": 1,
+      "text": "c"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "AFWL (WLIL-2)"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "4"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "KiRTLAND AFB, N 1"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "r/l"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "4"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "I"
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 2,
+      "text": "OPERATIONAL AMPLIFIERS FOR USE IN NUCLEAR SPECTROSCOPY"
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 2,
+      "text": "by Theodore E. Fessler"
+    },
+    {
+      "type": "heading",
+      "page": 1,
+      "level": 2,
+      "text": "Lewis Resewch Center CZeveZmd, Ohio"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "4"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "i"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "9 j"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "i"
+    },
+    {
+      "type": "code",
+      "page": 1,
+      "text": "t"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "$"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "r"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "NATIONAL AERONAUTICS AND SPACE ADMINISTRATION"
+    },
+    {
+      "type": "list",
+      "page": 1,
+      "ordered": false,
+      "items": [
+        {
+          "text": "WASHINGTON, D. C.",
+          "depth": 0
+        },
+        {
+          "text": "MARCH 1968",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "t"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "I"
+    },
+    {
+      "type": "paragraph",
+      "page": 1,
+      "text": "i"
+    },
+    {
+      "type": "code",
+      "page": 1,
+      "text": "i"
+    },
+    {
+      "type": "ocr_page",
+      "page": 2
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "TECH LIBRARY KAFB, NM"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "IlllIl 11lllllllill1ll1lIl11111"
+    },
+    {
+      "type": "code",
+      "page": 2,
+      "text": "0131471"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "OPERATIONAL AMPLIFIERS FOR USE IN NUCLEAR SPECTROSCOPY"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "By Theodore E. Fessler"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "Lewis Research Center Cleveland, Ohio"
+    },
+    {
+      "type": "heading",
+      "page": 2,
+      "level": 6,
+      "text": "NATIONAL AERONAUTICS AND SPACE ADMINISTRATION"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "For sale by the Clearinghouse for Federal Scientific and Technical Informotion Springfield, Virginia 22151 - CFSTl price $3.00"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "a"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "I"
+    },
+    {
+      "type": "paragraph",
+      "page": 2,
+      "text": "III-"
+    },
+    {
+      "type": "ocr_page",
+      "page": 3
+    },
+    {
+      "type": "heading",
+      "page": 3,
+      "level": 4,
+      "text": "OPERATIONAL AMPLIFIERS FOR USE IN NUCLEAR SPECTROSCOPY"
+    },
+    {
+      "type": "heading",
+      "page": 3,
+      "level": 3,
+      "text": "by Theodore E. Fessler"
+    },
+    {
+      "type": "heading",
+      "page": 3,
+      "level": 3,
+      "text": "Lewis Research Center"
+    },
+    {
+      "type": "heading",
+      "page": 3,
+      "level": 4,
+      "text": "SUMMARY"
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "The design of pulse amplifier systems for use in nuclear research can be greatly simplified by the use of fast operational amplifiers."
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "This report treats the design and use of operational amplifiers in circuits with rise times as low as 10 nanoseconds. specific amplifier circuit is used to illustrate real amplifier performance. compensation methods and their relation to open-loop amplifier properties are described. Some closed-loop amplifier circuits are used to demonstrate practical phase compensa-tion."
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "A"
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "Phase-"
+    },
+    {
+      "type": "heading",
+      "page": 3,
+      "level": 4,
+      "text": "lNTRODUCTlON"
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "Electronic pulse amplifiers for nuclear physics research must meet exacting re-quirements of linearity and stability (refs. 1 to 3)."
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "Typically, amplifiers that handle"
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "I-microsecond pulses are now required to have less than 1percent nonlinearity and less than 0.1 percent gain shift caused by temperature change or component aging. levels of performance are needed to take fulladvantage of recent developments in parti-cle accelerators and particle detectors (refs. 4 and 5)."
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "These"
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "The way to meet these requirements is to make liberal use of negative feedback (e. g., ref. 6). using the concept of operational amplifiers. de-coupled amplifier in which feedback governs the input -to-oukput response. Manykinds of response functions can be formed by choosing the proper feedback network."
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "And the best way to approach the design of feedback amplifiers is by"
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "An operational amplifier is a high-gain,"
+    },
+    {
+      "type": "code",
+      "page": 3,
+      "text": "The dif-"
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "ference between the operational amplifier approach and earlier methods of pulse ampli-fier design is in the amount of feedback used. negative feedback is used that the gain is determined almost entirely by the feedback network. gain stability are greatly improved."
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "With operational amplifiers, so much"
+    },
+    {
+      "type": "paragraph",
+      "page": 3,
+      "text": "Since the feedback network contains only passive components, linearity and"
+    },
+    {
+      "type": "ocr_page",
+      "page": 4
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "A complete pulse amplifier system contains several stages of amplification and pulse shaping. plifier systems for nuclear spectroscopy. ) The operational amplifier can serve as a building block in the design of such a system; each stage consists of an operational ampli-fier with an appropriate transfer function. tem can be divided into two parts: the development of a number of functional circuits, each containing an operational amplifier, * and the assembly of these circuits to synthesize the overall input -to-output transfer function."
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "(Ref. 1 gives a complete discussion of the current state of the art of pulse am-"
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "Thus, the design of a complete amplifier sys-"
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "There are currently available commercially a variety of inexpensive solid-state op-erational amplifiers, both discrete -device types and integrated circuits. fiers were designed for use in analog computers and servomechanisms. part, their high-frequency response is inadequate for use in nuclear instrumentation. But by tailoring circuits specifically for good high-frequency response and by using the newer fast transistors, operational amplifiers can be used in fast pulse amplifiers."
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "These ampli-For the most"
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "This report deals with the use of operational amplifiers in fast functional circuits. A specific amplifier design is used to show the relation of various open-loop parameters to the circuit component values. phase compensation needed in closed -loop circuits. described which use this sample amplifier."
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "These open-loop parameters are then used to predict the"
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "Finally, some functional circuits are"
+    },
+    {
+      "type": "heading",
+      "page": 4,
+      "level": 5,
+      "text": "IDEAL AND REAL OPERATIONAL AMPLIFIERS"
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "An operational amplifier is a high-gain, dc- coupled amplifier designed to remain stable with large amounts of negative feedback from output to input. plifiers are single ended. minal. nals."
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "Some of these am-"
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "That is, some have only one input terminal and one output ter-"
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "A ground lead serves as the reference potential for both input and output termi-"
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "A more versatile type of amplifier is one with differential input (i. e., an amplifier with two input leads). With this kind of amplifier, a positive signal at the positive input terminal produces a positive signal at the output. the output terminal."
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "The conventional symbol for such an amplifier is shown in figure 1."
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "A signal at the negative input terminal appears inverted at"
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "a-Inputs>=: output"
+    },
+    {
+      "type": "paragraph",
+      "page": 4,
+      "text": "Figure 1. - Conventional symbol for differential-input operational am plifier."
+    },
+    {
+      "type": "ocr_page",
+      "page": 5
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": ".-"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "Input output"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "i"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "1 . 3"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "Figure 2. - Basic amplifier circuit."
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "Figure 2 shows the circuit of a simple differential amplifier. input stage with transistors Q1and Q2, and the output stage with transistor Q3. coupling between these stages is made possible by using a PNP transistor for Q3 and NPN transistors at Q1and Q2. erence for the emitter of transistor Q3. sinks."
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "It has two stages: the"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "Direct"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "The Zener diode 2 and the capacitor C provide a voltage ref-"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "The three resistors act as constant current"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "If the component values are chosen properly, the circuit of figure 2 can be made to have nearly zero offset voltage. causes zero output voltage. gain. isfy the following equation:"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "Offset voltage is the voltage at the amplifier input which"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "A small offset voltage is important in amplifiers with de"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "When the amplifier output is zero, the current flowing in resistor 82 must sat-where collector current of Q2"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "IC, 2"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "base current of Q3"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "'b, 3 base-emitter voltage of Q3 vb, 3"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "vz"
+    },
+    {
+      "type": "paragraph",
+      "page": 5,
+      "text": "voltage across Zener diode"
+    },
+    {
+      "type": "code",
+      "page": 5,
+      "text": "3"
+    },
+    {
+      "type": "ocr_page",
+      "page": 6
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "At the same time, if transistors Q1 and Q2 are identical, equal currents will flow in them when both amplifier inputs are grounded."
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "Under these conditions, the collector current must satisfy the following equation:"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "IC,"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "+ Ib, 2)Rl = V2 - V"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "2(Ic, b, 2 where I is the base current of Q2 and V is the base-emitter voltage of Q2."
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "b, 2 b, 2"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "Since Ib is usually negligible compared with IC, equations (1)and (2) can be combined to obtain"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "'z V2 - Vb,2"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "' 'b,"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "3"
+    },
+    {
+      "type": "list",
+      "page": 6,
+      "ordered": false,
+      "items": [
+        {
+          "text": "R2- -",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "(3)"
+    },
+    {
+      "type": "code",
+      "page": 6,
+      "text": "R1"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "as the relation between R1 and R2 which produces a minimum offset voltage."
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "The output current capacity of the circuit of figure 2 is much greater for positive output signals than for negative ones because the negative output current is limited by resistor R3. output signals, the complementary transistor polarities would be preferred to those shown in figure 2. an NPN transistor. would complete the change of polarity."
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "If the amplifier were required to have a high current capacity for negative"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "In other words, Q1 and Q2 would be PNP transistors and Q3 would be"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "Reversing the polarity of the supply voltages and of the Zener diode"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "Negative feedback in circuits using operational amplifiers is obtained by connecting a feedback network Zf between the amplifier output and the negative input (fig. 3). When this connection is made, the circuit behaves in the manner of a self -balancing bridge. The output voltage attains whatever value is necessary to cause a current in the feedback that keeps the differential input voltage nearly zero. current introduced on the negative input terminal (Ii in fig. 3). these conditions are met depends on the quality of the operational amplifier."
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "This current must just equal any"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "The degree to which"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "Ideally, the"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "Figure 4. - Input network Zs converts"
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "Figure 3. - Application of negative signal input voltage Ei to input current."
+    },
+    {
+      "type": "paragraph",
+      "page": 6,
+      "text": "feedback element Zf which main- tains null input."
+    },
+    {
+      "type": "ocr_page",
+      "page": 7
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "differential input voltage is idenGcally zero, and the amplifier input currents are also zero."
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "In pulse amplifiers the input signal is usually a voltage rather than a current. case, an additional impedance (Zs in fig. 4)is placed in series with the negative input. For example, if both Zs and Zf are resistors, the circuit becomes a simple voltage am-plifier."
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "In this"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "In the limit of an ideal operational amplifier (with infinite open-loop gain), the voltage gain would be -Zf/Zs. other functional circuits are possible. gether with their transfer functions."
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "By using reactive or nonlipear elements in Zs and Zf,"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "Reference 6 gives a variety of these circuits to-"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "The extent to which these operational amplifier methods can be applied to fast pulse amplifiers depends on how much the real circuit departs from the ideal."
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "For instance, since the open-loop gain of a real amplifier is finite, the input voltage will not be exactly zero. comes important insofar as it determines the input terminal current. open-loop gain varies with frequency."
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "And since the input voltage is not exactly zero, the amplifier input impedance be-"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "F’urthermore, the"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "It can be high at low frequencies but decreases"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "And of rapidly above some frequency which is characteristic of the particular amplifier. course, any amplifier is limited in the amount of voltage and current that it can deliver to an external load. sents the desired function of the input."
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "Whenever these limits are exceeded, the output signal no longer repre-"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "At high signal speeds, there is also a limit on the maximum rate of change of the output voltage."
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "This limit is called the slewing-rate limit."
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "These real amplifier characteristics are considered in the next section."
+    },
+    {
+      "type": "heading",
+      "page": 7,
+      "level": 3,
+      "text": "0PEN -LOOP PRO PERTIES"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "The open-loop properties of concern are voltage gain, phase lag, input and output impedance, slewing-rate limit, and input offset voltage and current."
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "A test amplifier based on the circuit in figure 2 was built in order that real performance characteristics could be considered. any way superior to others."
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "This circuit was chosen only for its simplicity, not because it is in"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "The component values used in the test amplifier are listed in table I. All measurements discussed in this section were made on this amplifier."
+    },
+    {
+      "type": "heading",
+      "page": 7,
+      "level": 3,
+      "text": "Voltage Gain"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "Figure 5 shows the test circuit used to measure the open-loop voltage gain of the test amplifier. signal source to the test amplifier. ometer are used to adjust the amplifier-output voltage to zero."
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "The 10-ohm and 1-kilohm resistors present a low-level, low-impedance"
+    },
+    {
+      "type": "paragraph",
+      "page": 7,
+      "text": "The 15-kilohm resistor and the 20-kilohm potenti-"
+    },
+    {
+      "type": "ocr_page",
+      "page": 8
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "TABLE I, - COMPONENT VALUES USED IN"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "TEST AMPLIFIER"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "Zener diode, Z"
+    },
+    {
+      "type": "code",
+      "page": 8,
+      "text": "3.9 wz"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "4.7 kC2 16V"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "i"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "R3R2"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "i"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "1 Voltage, V l a n d V 2"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "1"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "20 kn (Offset adjust) -16 V --- +t 1 6 V"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "\"6'"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "_iep"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "To oscilloscope probe"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "__)_"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "Figure 5. - Circuit used to measure open-loop voltage gain and phase lag of test amplifier."
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "The voltage gain is a complex function (with both real and imaginary parts) of the sig-nal frequency. Figure 6 shows the measured variation of voltage gain with signalfrequency. sults were obtained under small-output conditions. this section are known as. Bode plots. )"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "In this section, the magnitude and phase factors are discussed separately."
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "These re-"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "(The logarithmic plots discussed in"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "The results presented in figure 6 show that below about 100 kilohertz, the voltage gain of the test amplifier is constant with frequency. determined by the de gain p of the transistors. ahertz, the voltage gain decreases as l/f. increasing frequency because of the base-to-collector capacity in transistor Q3."
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "In this region, the amplifier gain is Between 100 kilohertz and about 10 meg-"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "In this range, the voltage gain decreases with"
+    },
+    {
+      "type": "paragraph",
+      "page": 8,
+      "text": "This"
+    },
+    {
+      "type": "ocr_page",
+      "page": 9
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "Signalfrequency, Hz"
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "Figure 6. - Measured open-loop gain of test amplifier show-variationregions."
+    },
+    {
+      "type": "code",
+      "page": 9,
+      "text": "2"
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "ing l/f and 1/f"
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "capacity (about 12 p F in the 2N3702) produces a degenerafive feedback effect. impedance of this feedback capacity varies as l/f, the voltage gain also varies as l/f."
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "Since the"
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "At"
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "Above 10 megahertz, the open-loop gafn drops still more sharply with frequency. these high frequencies, the current gain of the input transistors is also decreasing with frequency with the result that the voltage gain varies approximately as 1/f2 gion."
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "in this re-"
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "Finally, the voltage gain becomes less than 1near 100 megahertz."
+    },
+    {
+      "type": "heading",
+      "page": 9,
+      "level": 3,
+      "text": "Phase Lag"
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "The phase lag of the test amplifier was also measured with the circuit shown in figure 5. amplifier output phase relative to that which would be obtained from a perfect inverting amplifier."
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "The results are presented in figure 7, where the phase shifts are given as the"
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "Phase lag is related to the gain-frequency behavior. fier acts as a straight inverter without additional phase change. voltage gain decreases as l/f, the phase lag increases to 90'."
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "At low frequencies, the ampli-"
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "In the range where the The reason is that the capacitive reactance of the base -to -collector capacity of Q3 is the gain-controlling factor."
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "2"
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "Above 10 megahertz, where the open-loop gain decreases as l/f , the phase lag increas-"
+    },
+    {
+      "type": "code",
+      "page": 9,
+      "text": "es to 180'."
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "In this region, the transit times of Q1 and QZ have become important."
+    },
+    {
+      "type": "paragraph",
+      "page": 9,
+      "text": "These phase-shift regions are shown by the dashed horizontal lines in figure 7."
+    },
+    {
+      "type": "ocr_page",
+      "page": 10
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "p\""
+    },
+    {
+      "type": "code",
+      "page": 10,
+      "text": "1801"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "J"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "$ 1"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "."
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "0 lo4"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "lo5"
+    },
+    {
+      "type": "code",
+      "page": 10,
+      "text": "106"
+    },
+    {
+      "type": "code",
+      "page": 10,
+      "text": "lo7"
+    },
+    {
+      "type": "code",
+      "page": 10,
+      "text": "108"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "Signal frequency, Hz"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "Figure 7. - Measured phase lag of test amplifier."
+    },
+    {
+      "type": "heading",
+      "page": 10,
+      "level": 5,
+      "text": "Input and Output Impedances"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "Ideally, the input voltage of an operational amplifier is always zero as a result of the self-balancing action of negative feedback. In this ideal limit, input terminal impedance is of no concern. the open-loop gain is not infinite. put impedance as an added element in the feedback network."
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "But for real amplifiers, the input terminal voltage is not zero because"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "It is therefore necessary to consider the amplifier in-"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "The finite open-loop gain of real amplifiers also makes it necessary to consider the amplifier output impedance, par-ticularly when low -impedance loads are involved."
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "Figure 8 shows the circuit used to measure the open-loop input impedance of the test"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "20 kS2 (Offset adjust)"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "loom"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "I"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "amplifier"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "Input"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "To oscilloscope"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "-3-p%...o- probe"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "--)---"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "I --"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "1 -"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "Figure 8. - Circuit used to measure amplifier input impedance."
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "-s3*"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "Ip;"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "8 *.:-"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "I"
+    },
+    {
+      "type": "paragraph",
+      "page": 10,
+      "text": "_"
+    },
+    {
+      "type": "ocr_page",
+      "page": 11
+    },
+    {
+      "type": "code",
+      "page": 11,
+      "text": "1010"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "InputInput"
+    },
+    {
+      "type": "code",
+      "page": 11,
+      "text": "cc"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "00 InvertingInverting DD NoninvertingNoninverting"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "ss ."
+    },
+    {
+      "type": "code",
+      "page": 11,
+      "text": "a"
+    },
+    {
+      "type": "code",
+      "page": 11,
+      "text": "0"
+    },
+    {
+      "type": "code",
+      "page": 11,
+      "text": "5a 1"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "E"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": ".,-I"
+    },
+    {
+      "type": "code",
+      "page": 11,
+      "text": "22"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "s"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "."
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "I"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": ","
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "I"
+    },
+    {
+      "type": "code",
+      "page": 11,
+      "text": "t"
+    },
+    {
+      "type": "code",
+      "page": 11,
+      "text": "- 1"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "lo5"
+    },
+    {
+      "type": "code",
+      "page": 11,
+      "text": "IO6"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "lo7"
+    },
+    {
+      "type": "code",
+      "page": 11,
+      "text": "108"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "Signalfrequency, Hz"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "Figure 9. - Measured single-input input impedances of test amplifier."
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "amplifier. be a measure of the input impedance. is purely resistive. ) Each input was tested separately. values for both input connections."
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "The value of resistor R which would halve the output signal was conszdered to"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "(These values are equal only if the input impedance"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "Figure 9 gives the measured"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "At low frequencies, the impedance at the input is 10 kilohms. the sum of the base-to-emitter resistances of Q1 and QZ. put impedance begins to decrease as l/� mostly as a result of the decreasing impedance of the emitter -base junction capacity."
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "This value is equal to"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "At about 100 kilohertz, the in-"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "However, there is a small effect of base-to -collector feedback in QZ which makes the impedance of the noninverting input lower than that of the inverting input. quency is a factor to be considered in selecting the feedback network in a closed-loop am-plifier."
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "The decrease in input impedance with increasing signal fre-"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "The amplifier output impedance can be measured in a similar way by determining the value of load resistance which just halves the output signal. At low frequencies, the out-put impedance of the test amplifier is about 4kilohms, the parallel combination of R3 (see fig. 2) and the collector impedance of Q3, which is about 20 kilohms. 100 kilohertz and 10 megahertz, the output impedance decreased just as does the voltage gain (fig. 6), as a result of the negative feedback effect of the basefo-collector capacity"
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "Between"
+    },
+    {
+      "type": "code",
+      "page": 11,
+      "text": "of Q3."
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "At 1 megahertz, the measured amplifier output impedance is only 100 ohms."
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "This low value is the dynamic output impedance, that is, the small signal impedance at a particular frequency. pability of the amplifier."
+    },
+    {
+      "type": "paragraph",
+      "page": 11,
+      "text": "It cannot be used to predict the output power or output voltage ca-"
+    },
+    {
+      "type": "ocr_page",
+      "page": 12
+    },
+    {
+      "type": "heading",
+      "page": 12,
+      "level": 5,
+      "text": "Slewing Rate"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "As ever larger step pulses are applied to the input of an amplifier, a level is reached where the rate of change of the amplifier output no longer is proportional to the input. This limiting rate of change is called the slewing rate."
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "The slewing rate is reached whenever the amplifier input is momentarily large enough to cause one of the transistors in the amplifier to reach saturation or cutoff."
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "Limiting conditions that occur in the test amplifier are presented schematically in figure 10."
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "First, consider pulses which result in a positive amplifier output (fig. lO(a))."
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "‘bc"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "~"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "vO"
+    },
+    {
+      "type": "code",
+      "page": 12,
+      "text": "-2­"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "VO"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "‘ CL"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "I3 1"
+    },
+    {
+      "type": "list",
+      "page": 12,
+      "ordered": false,
+      "items": [
+        {
+          "text": "(b) Negative output",
+          "depth": 0
+        },
+        {
+          "text": "(a) Positive output.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "Figure IO. - Simplified circuit diagrams used in analysis of slewing-rate limits."
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "-."
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "If the input step signal is big enough, transistor Q1will reach cutoff, and its quiescent current will then flow through Q2 from the base lead of Q3."
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "This current is labeled Ib."
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "The current actually drawn from the base-emitter junction of Q3 is less than Ib by the amount of displacement current Id arising from the base -collector junction capacity"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "When the output voltage Vo changes rapidly, this displacement current can greatly cbc. reduce the base current drive available to Q3."
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "This condition then puts an upper limit (the slew-"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "Obviously, Id cannot exceed Ib. ing rate) on the rate of change of the output voltage Vo which is"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "(4)"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "Vo‘bc"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "“b"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "ForLiTEckest amplifier, Ib = 1.7 milliamperes and Cbc = 12 picofarads. slewing rate limit is therefore approximately 140 volts per microsecond."
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "The positive"
+    },
+    {
+      "type": "paragraph",
+      "page": 12,
+      "text": "To determine the slewing rate for pulses that give a negative output, it is necessary"
+    },
+    {
+      "type": "ocr_page",
+      "page": 13
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "to determine whether transistor Q2 or Q 3 is the first to reach cutoff. rent I3 in figure 1O(b) is large enough to prevent Q 3 from being cutoff before Q2, the situation is the same as for positive output signals, and equation (4)applies as before. But if I3 is smaller than Ib, o r if there is appreciable load capacity CL, transistor Q3 will reach cutoff first. At the moment Q3 is cut off, its collector current is zero, and the slewing rate can be calculated from the equation"
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "If the drain cur-"
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "For example, for the test amplifier I3 = 3.4 milliamperes. load capacitance of 20 picofarads, equation (5) predicts a slewing rate of -106 volts per microsecond."
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "With the assumption of a"
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "This rate is smaller than the value obtained from equation (2), and, therefore, Q3 must reach cutoff before Q2."
+    },
+    {
+      "type": "heading",
+      "page": 13,
+      "level": 3,
+      "text": "input Offset Voltage and Current"
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "Input offset voltage is the voltage that must be applied between the amplifier input terminals to obtain zero output. Ideally, an amplifier should produce exactly zero output for zero input, but this cannot be realized in practice because of small mismatches be-tween components in a real circuit."
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "The output of a real amplifier will therefore have a"
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "In amplifier stages with high gain, this off -dc offset even when there is no input signal. set voltage can become intolerably large."
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "A fixed input offset voltage is not an insurmountable problem because biasing circuits can be added to cancel it. simplicity of differential input amplifiers is lost."
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "But, if that should be necessary, then some of the attractive"
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "On the other hand, drift of the offset with time or temperature must be regarded as a form of noise. The input offset voltage is dependent on three kinds of circuit imbalance: (1)Physical differences in the individual transistors in the input stage"
+    },
+    {
+      "type": "list",
+      "page": 13,
+      "ordered": false,
+      "items": [
+        {
+          "text": "(2) Unbalance of the quiescent currents in the input-stage transistors under zero",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "output conditions"
+    },
+    {
+      "type": "list",
+      "page": 13,
+      "ordered": false,
+      "items": [
+        {
+          "text": "(3) Differences in the operating temperatures of the input transistors",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "As a result of variations in the manufacturing process, the base-to-emitter voltage at a given collector current varies, even between transistors of the same type."
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "For the"
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "2N2925 transistor used in the test amplifier, these variations average about 5 millivolts from one specimen to another."
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "The quiescent collector currents in the input-stage transistors can be made equal by proper sizing of the resistors."
+    },
+    {
+      "type": "paragraph",
+      "page": 13,
+      "text": "(For example, eq. (3) gives the correct values for the"
+    },
+    {
+      "type": "ocr_page",
+      "page": 14
+    },
+    {
+      "type": "quote",
+      "page": 14,
+      "paragraphs": [
+        {
+          "text": "circuit in fig. 2.) By using 10-percent-tolerance resistors, these currents can be matched within 10 percent of one another. culated from the current-voltage relation for forward-biased junctions:",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "The effect of a current imbalance can be cal-"
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "4."
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "_a; - k dV"
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "In silicon, the constant k is approximately 40 volt-'."
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "Therefore, a 10-percent differ-"
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "I"
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "ence in current is equivalent to an offset voltage of 2. 5 millivolts. These two sources of input offset voltage can be eliminated by carefully adjusting the currents for a specific set of transistors. not adjustable. room temperature is -1.6 millivolts per OC. Therefore, it is important that the two in-put transistors be at the same temperature. transistors should be kept small and nearly equal. this. ) Also, the transistors should not be placed near other power-dissipating parts."
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "But the third source of circuit imbalance is"
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "In silicon, the temperature coefficient of a forward-biased junction at"
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "For instance, the power dissipation in these"
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "(The circuit of fig. 2 accomplishes"
+    },
+    {
+      "type": "quote",
+      "page": 14,
+      "paragraphs": [
+        {
+          "text": "Input offset current is the difference between the input bias currents at zero ampli-fier output.",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "If these two bias currents are nearly equal (zero offset), their effect can be canceled by making the impedance to ground equal at both inputs. circuit in a simple voltage amplifier. are equivalent to an input voltage offset and can cause the same problems."
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "Figure 11 shows this"
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "However, differences in the input bias currents"
+    },
+    {
+      "type": "quote",
+      "page": 14,
+      "paragraphs": [
+        {
+          "text": "Input offset currents are caused by differences in transistor current gain and by un-equal base currents in the input transistors at zero output conditions. fier, the base currents of Q1 and Q2 can range from about 8 to 4 microamperes because the current gain of individual 2N2925 transistors ranges from 200 to 400.",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "For the test ampli-"
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "A s a result,"
+    },
+    {
+      "type": "paragraph",
+      "page": 14,
+      "text": "Figure 11. - Voltage amplifier circuit showing method of making impedance to ground equal a t both inputs."
+    },
+    {
+      "type": "ocr_page",
+      "page": 15
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "the input offset current in the test amplifier can range as high as 4microamperes with the average lying between 1and 2 microamperes for pairs of transistors selected at ran-dom."
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "If the input transistors are selected to have equal current gains, and if their qui-escent currents are balanced (by using eq. (3)) to within 10 percent of one another, then the residual offset current in the test amplifier will be less than 1microampere."
+    },
+    {
+      "type": "heading",
+      "page": 15,
+      "level": 4,
+      "text": "PHASE COMPENSATION"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "In any amplifier with feedback, the phase of the feedback signal must be controlled to avoid oscillation. use always involves large amounts of feedback. alter the natural frequency response of the amplifier by adding an appropriate resistance-capacitance (RC) network to the amplifier. compensation."
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "This fact is particularly true of operational amplifiers because their"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "Therefore, it is usually necessary to"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "These adjustments are referred to as phase"
+    },
+    {
+      "type": "heading",
+      "page": 15,
+      "level": 3,
+      "text": "Frequency-Response Requi rements"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "It is common practice to design operational amplifiers to have an open-loop gain which at high frequencies decreases as l/f. 6 -dB -per -octave rolloff. ) An amplifier with this frequency response will have at most a"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "(This decrease is also referred to as a"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "Hence, it is stable under any amount"
+    },
+    {
+      "type": "code",
+      "page": 15,
+      "text": "90'"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "phase shift throughout its entire active range."
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "of resistive feedback and is termed fully compensated."
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "Figure 12 shows again the natural frequency response of the test amplifier. the test amplifier is not fully compensated. begins to drop as l/f, pensate the test amplifier fully, it is necessary to alter the open-loop frequency response so that f2 occurs beyond the point where the gain decreases to 1. This can be done by adding an appropriate RC network somewhere in the amplifier. must be to reduce the gain between f1 and f2. tion must be at least a factor of 10 and can represent a serious loss."
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "Clearly,"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "At the corner frequency fly the voltagegain"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "2 but beyond the corner at fa, the gain varies as l/f . To com-"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "The effect of this network"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "For the test amplifier, this gain reduc-"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "It is not always necessary to take this loss if less than full compensation can be ac-cepted. time. used is only as much as needed in each particular case, which usually means only that amount required to remove overshoot. plifier response to a sudden change in the input voltage. ) Therefore, in terms of fig-ure 12, it is not always necessary or even desirable to remove the high-frequency corner"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "The pulse amplifier designer is often interested in minimizing amplifier rise-Shorter amplifier risetime can be obtained if the amount of phase compensation"
+    },
+    {
+      "type": "paragraph",
+      "page": 15,
+      "text": "(Overshoot refers to a damped oscillation in am-"
+    },
+    {
+      "type": "ocr_page",
+      "page": 16
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "I"
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "I"
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "4 I"
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "106 lo7"
+    },
+    {
+      "type": "code",
+      "page": 16,
+      "text": "108"
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "Signal frequency, Hz"
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "Figure 12. - Open-loop frequency response of test amplifier showing location of two corner frequencies."
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "altogether. is a simple relation between these two corner frequencies that can be used."
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "For amplifiers that have only two corners in their frequency response, there"
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "Once again consider the voltage amplifier circuit in figure 11. The closed-loop volt-age gain of this circuit is given by"
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "Vout ---"
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "-K"
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "'in l + -RS+ K -"
+    },
+    {
+      "type": "code",
+      "page": 16,
+      "text": "RS"
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "where K is the dc open-loop voltage gain and where the input impedances of the amplifier have been ignored. put and the amplifier input is given by"
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "The attenuation k of the feedback network between the amplifier out -"
+    },
+    {
+      "type": "code",
+      "page": 16,
+      "text": "RS"
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "k ="
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "Rs + Rf"
+    },
+    {
+      "type": "paragraph",
+      "page": 16,
+      "text": "(Ag-aia-the amplifier input and output impedances have been ignored for simplicity. ) There w i l E h o overshoot in the amplifier response if"
+    },
+    {
+      "type": "list",
+      "page": 16,
+      "ordered": false,
+      "items": [
+        {
+          "text": "2 2kK fl",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "ocr_page",
+      "page": 17
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "(This result is derived from an analysis of the response of two-pole systems to a step function disturbance. system response and the configuration of the poles and zeroes of the transfer function of that system .)"
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "Reference 8 contains a complete discussion of the relations between"
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "The largest possible value of k is 1.0 (Itf = 0). that f2 = 2Kfl. sion is equivalent to saying that f2 must occur at o r beyond the point where the open-loop gain has fallen to 1/2."
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "In this case, equation (9) requires"
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "Since the open-loop gain falls as 1/f between fl and fa, this expres-"
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "If a voltage amplifier with a closed-loop gain of 100 is de-sired, k will be only 0.01 and equation (7) yields f2/f1 = 100 (K s 5000 for the test am-plifier). l/f or greater than 100 without adding phase compensation. ted amplifier with a closed-loop gain of 100 would cause the amplifier risetime to be more than a factor of 10 larger than necessary."
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "In figure 12, f2/fl region of the test amplifier is large enough to accommodate closed-loop gain equal to is 100 without any phase compensation."
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "In other words, the"
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "In fact, using a fully compensa-"
+    },
+    {
+      "type": "heading",
+      "page": 17,
+      "level": 3,
+      "text": "Phase-Compensation Network"
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "The easiest way to effect phase compensation is to increase the amplifier time con-stant that causes the corner at f1 (fig. 12). For the test amplifier, this increase requires adding capacitance between the base and collector of Q3. loop gain by a constant factor at frequencies greater than fl, figure 13."
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "This addition reduces the open-as shown by curve A in"
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "Frequency f2 is unchanged."
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "Better results are obtained if a small resistance is put in series with this compensat-ing capacitor. If this resistance is equal to the reactance of the capacitor at frequency f2, the corner at f2 is replaced by a corner at a higher frequency (curve B, fig. 13). In network theory, this procedure is called pole-zero cancellation. does not cause any further loss in open-loop gain."
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "Figure 14 shows this compensation included in the basic amplifier circuit."
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "This improvemen� (in the ratio f2/f1)"
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "The required values of resistance and capacitance can be determined either by trial and error o r by calculation."
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "If the open-loop behavior of the amplifier is known, it is a simple matter to calculate the values needed for any amount of feedback (e. g., in the calculation of the values for full compensation, k = I, 0)."
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "The uncompensated amplifier corner frequencies are related by f2/f1 full compensation, equation (7) requires fi/fi = lo4, where the primes indicate the com-pensated corner frequencies. is possible to increase fi/f2"
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "E 100."
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "For"
+    },
+    {
+      "type": "quote",
+      "page": 17,
+      "paragraphs": [
+        {
+          "text": "By using the compensation network shown in figure 14, 3 by the same amount as fl/fi.",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 17,
+      "text": "Therefore,"
+    },
+    {
+      "type": "ocr_page",
+      "page": 18
+    },
+    {
+      "type": "heading",
+      "page": 18,
+      "level": 1,
+      "text": "lo4F"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "loo"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "'\\, * \\\\B"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "I"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "I"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "I"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "."
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "I ."
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "J"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "10-1 La"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "$ 1"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "lo4"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "lo5"
+    },
+    {
+      "type": "code",
+      "page": 18,
+      "text": "IO6"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "lo7"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "lo8 lo9"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "Signal frequency, Hz"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "Figure i3. - Open-loop frequency response of test amplifier with and without phase compensation."
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "--"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "Input"
+    },
+    {
+      "type": "code",
+      "page": 18,
+      "text": "+ o"
+    },
+    {
+      "type": "paragraph",
+      "page": 18,
+      "text": "Figure 14. - Basic amplifier circuit with phase compensation applied across output transistor Q3."
+    },
+    {
+      "type": "ocr_page",
+      "page": 19
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "and the required ratio becomes"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "The compensation capacity Cr is determined from"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "PI cb or"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "For the 2N3702 transistor, the base-to-collector capacity ccb is 12 picofarads, and so CT should be 110 picofarads."
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "Then, the series resistance rr should be equal to the re-"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "7"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "At higher closed-loop gains (low-actance of 110 picofarads at f2(10 Hz), or 150 ohms. er k) the required ratio of fl/f; are needed."
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "is smaller, with the result that smaller values of Cr"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "Table II(a) lists the proper values of Cr and rTfor several values of k."
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "Phase compensation is also possible with the network shown in figure 15. cuit contains two poles and two zeros. are canceled and replaced by new ones; one at a lower frequency P1 and the other at '5."
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "This cir-"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "In other words, both open-loop response corners"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "TABLE II. - COMPONENT VALUES FOR PHASE-COMPENSATION CIRCUITS THAT"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "OPTIMIZE AMPLIFER RISE TIME"
+    },
+    {
+      "type": "list",
+      "page": 19,
+      "ordered": false,
+      "items": [
+        {
+          "text": "(a) Circuit shown in figure 14",
+          "depth": 0
+        },
+        {
+          "text": "(b) Circuit shown in fi-gure 15",
+          "depth": 1
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "Feedbacknetwork 1 Resistance"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "1"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "Capacitance"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "1"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "attenuation, res&tance, attenuation, k"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "200"
+    },
+    {
+      "type": "paragraph",
+      "page": 19,
+      "text": "300"
+    },
+    {
+      "type": "ocr_page",
+      "page": 20
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "Input"
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "R'"
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "F:t"
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "+-"
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "Figure 15. - Basic amplifier circuit with resistance-capacitance phase-compensation network at amplifier input."
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "-"
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "Since the test amplifier input imped-"
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "Again, suppose that full compensation is desired. ance varies with frequency, it is important to make the value of r' (fig. 15) smaller than the amplifier input impedance at all frequencies up to fi . actance of the amplifier input will introduce another (unwanted) pole in the compensation network. C' should have a reactance equal to r' at fl"
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "Otherwise, the capacitive re-"
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "From figure 9, an r' of 100 ohms would appear to be adequately low."
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "Then, in order to cancel that corner."
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "Since"
+    },
+    {
+      "type": "code",
+      "page": 20,
+      "text": "5"
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "fl = 10 hertz, C' amount of open-loop-gain reduction required between fl should be 0.015 microfarad."
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "Resistance R' is then determined by the and f2, that is, or"
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "R1=[-: - 13."
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": ". ._"
+    },
+    {
+      "type": "code",
+      "page": 20,
+      "text": "18"
+    },
+    {
+      "type": "code",
+      "page": 20,
+      "text": ",e­"
+    },
+    {
+      "type": "paragraph",
+      "page": 20,
+      "text": "-"
+    },
+    {
+      "type": "ocr_page",
+      "page": 21
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "Full compensation requires that R' be 900 ohms. equal R' at frequency f2 in order to cancel that corner. should be 16 picofarads. of k also."
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "Finally, the reactance of c' must"
+    },
+    {
+      "type": "code",
+      "page": 21,
+      "text": "7"
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "Since f2 is 10 hertz, c'"
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "Table II(b) lists values for C', R', c', and r' for other values"
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "A third method of phase compensation is to put all or part of the compensation into the feedback network. distinguish it from the methods already discussed, in which compensation was achieved by altering the open-loop response of the amplifier. compensation are closely related to the circuit in figure 15. This similarity is even more apparent in figure 16. An open-loop phase-compensated unity -gain follower (volt-age gain of +l)(fig. 16(a)) is compared with an inverting amplifier with closed-loop com-pensation (fig. 16(b)). Again, pole-zero cancellation has been used to change the system response."
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "This method is sometimes called closed-loop compensation to"
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "The circuits used in closed-loop"
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "1-"
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "t"
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "I"
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "C"
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "Input"
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "P-"
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "-"
+    },
+    {
+      "type": "list",
+      "page": 21,
+      "ordered": false,
+      "items": [
+        {
+          "text": "(a) Unity-gain follower with open-loop phase",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "compensation."
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "i t"
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "I"
+    },
+    {
+      "type": "list",
+      "page": 21,
+      "ordered": false,
+      "items": [
+        {
+          "text": "(b) Inverting amplifier with closed-loop compensation.",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 21,
+      "text": "Figure 16. - Similarity between open-loop and closed-loop compensation circuits."
+    },
+    {
+      "type": "ocr_page",
+      "page": 22
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "Equation (8) does not apply to closed-loop-compensated circuits because the feedback networks are not purely resistive. loop compensation: The values of the components used in the compensation network are uniquely dependent on the closed-loop gain of the amplifier stage and on the particular choice of resistance values used to achieve that gain. pensation is often best accomplished by a semiempirical approach."
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "This fact reveals the chief disadvantage of closed-"
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "For this reason, closed-loop com-"
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "The choice of which type of phase compensation to use depends partly on the use to which the amplifier is put. figure 14 is that only one resistor and one capacitor are needed. this method is that the slewing rate is greatly reduced. the test amplifier with full compensation by this method (k = 1 in table II(a)) is only 14 volts per microsecond as compared with 140 volts per microsecond for the uncompen-sated amplifier."
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "The advantage of phase compensation by the circuit shown in"
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "The disadvantage of"
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "For example, the slewing rate of"
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "Phase compensation by the circuit shown in figure 15 or by closed-loop compensation does not degrade the output slewing rate. noise generated within the amplifier is passed on to the output unattenuated."
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "But a disadvantage of these methods is that"
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "These meth-ods of compensation would therefore not be used in a low-level amplifier where noise is a consideration."
+    },
+    {
+      "type": "heading",
+      "page": 22,
+      "level": 5,
+      "text": "PRACTICAL CIRCUITS"
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "'"
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "The circuits described in this section were chosen to show how operational amplifier techniques can be used in pulse amplifiers. These circuits also show how phase compen-sation can be applied to real circuits."
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "Unless otherwise noted, the amplifier indicated by the differential amplifier symbol (fig. 1, p. 2) is the test amplifier of table I."
+    },
+    {
+      "type": "heading",
+      "page": 22,
+      "level": 5,
+      "text": "Gain -of -10 Voltage Amplifier"
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "Figure 17 shows schematically a voltage amplifier with a gain of 10 and a rise time of about 20 nanoseconds (1 nsec = lo-' sec)."
+    },
+    {
+      "type": "paragraph",
+      "page": 22,
+      "text": "The values of resistance and capacitance used in the compensating network are standard values nearest those listed in table II(b) for k = 0.1."
+    },
+    {
+      "type": "ocr_page",
+      "page": 23
+    },
+    {
+      "type": "code",
+      "page": 23,
+      "text": "100"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "Input"
+    },
+    {
+      "type": "code",
+      "page": 23,
+      "text": "i"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "Figure 17."
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "Gain-of-10 voItage amplifier."
+    },
+    {
+      "type": "heading",
+      "page": 23,
+      "level": 3,
+      "text": "Differential Voltage Amp1ifier"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "Figure 18 shows a differential voltage amplifier with a gain of 5. sisting of the 1-kilohm, S-kiLohm, 164-ohm, and 820-ohm resistors was chosen to give good common-mode rejection and equal input terminal impedances (1000 a). Differential amplifiers are used to reject cable noise pickup and to switch pulse polarity."
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "The network con-"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "The phase compensation consists of the attenuation from the 470-ohm resistor and the 0.005-microfarad capacitor across the amplifier input terminals and from the 3.6-picofarad phase-lead capacitor."
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "This circuit is an example of closed-loop compen-"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "1 kQ"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "5 ks1"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "output"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "T"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "Inverting input"
+    },
+    {
+      "type": "code",
+      "page": 23,
+      "text": "0.005"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "T"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "a20 c2"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "{ I1"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "Noninvertjng input"
+    },
+    {
+      "type": "paragraph",
+      "page": 23,
+      "text": "Figure 18. - Gain-of-5 differential amplifier."
+    },
+    {
+      "type": "ocr_page",
+      "page": 24
+    },
+    {
+      "type": "heading",
+      "page": 24,
+      "level": 5,
+      "text": "l1llll11 111I1111l Ill II II I111 I1 I I I II"
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "The odd value of the 3.6-picofarad capacitor was determined experimentally to sation. produce the optimum pulse shape at the amplifier output. rise time of about 20 nanoseconds."
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "This amplifier also shows a"
+    },
+    {
+      "type": "heading",
+      "page": 24,
+      "level": 5,
+      "text": "Pulse-S haping Amplifier"
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "Linear pulse amplifiers usually have one or more pulse-shaping stages."
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "Figure 19 shows a pulse -shaping voltage amplifier stage that contains a differentiating RC network (3.6 k!2 in series with 275 pF) followed by an integrating RC network (100 pF in parallel with 10 ka). a voltage gain of -1 and time constants of 1 microsecond each. -network consists of the 910- and 100-ohm resistors and the 15-picofarad and 0.02 micro-farad capacitors. cancels the dc offset voltage caused by amplifier input bias currents."
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "The values of resistance and capacitance in each of these networks provide"
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "The phase-compensation"
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "The 11-kilohm resistor to ground from the positive amplifier input"
+    },
+    {
+      "type": "heading",
+      "page": 24,
+      "level": 4,
+      "text": "c"
+    },
+    {
+      "type": "code",
+      "page": 24,
+      "text": "100 DF"
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "*"
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "4"
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "*I+"
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "Input output"
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "1"
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "1 -"
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "101ki2"
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "1 1"
+    },
+    {
+      "type": "code",
+      "page": 24,
+      "text": "910 Q"
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "Figure 19. - Pulse-shaping amplifier."
+    },
+    {
+      "type": "paragraph",
+      "page": 24,
+      "text": "Values shown provide voltage gain of -1 and differentiating and integrating times of 1 microsecond."
+    },
+    {
+      "type": "ocr_page",
+      "page": 25
+    },
+    {
+      "type": "heading",
+      "page": 25,
+      "level": 4,
+      "text": "High-Level, Low-Impedance Amplifier"
+    },
+    {
+      "type": "paragraph",
+      "page": 25,
+      "text": "One of the most difficult amplifier stages to design is the output stage. stage of a linear pulse amplifier that uses delay-line pulse shaping is a good example of extreme circuit requirements. tered:"
+    },
+    {
+      "type": "paragraph",
+      "page": 25,
+      "text": "The output"
+    },
+    {
+      "type": "paragraph",
+      "page": 25,
+      "text": "The following requirements are typical of those encoun-"
+    },
+    {
+      "type": "paragraph",
+      "page": 25,
+      "text": "(1)The capability to drive terminated coaxial cables with impedances as low as"
+    },
+    {
+      "type": "paragraph",
+      "page": 25,
+      "text": "50 oh?.ns"
+    },
+    {
+      "type": "list",
+      "page": 25,
+      "ordered": false,
+      "items": [
+        {
+          "text": "(2) The ability to handle pulses with amplitudes to &lo volts",
+          "depth": 0
+        },
+        {
+          "text": "(3) The ability to handle bipolar pulses (pulses that swing both positively and nega-",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 25,
+      "text": "tively in voltage about the mean value)"
+    },
+    {
+      "type": "list",
+      "page": 25,
+      "ordered": false,
+      "items": [
+        {
+          "text": "(4) A rise time of less than 100 nanoseconds",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 25,
+      "text": "The test amplifier considered herein is not able to meet these requirements."
+    },
+    {
+      "type": "paragraph",
+      "page": 25,
+      "text": "In the first place, the sink current in resistor R3 (fig. 2) is too small to drive a 50-ohm load. And it cannot be made sufficiently large without destroying transistor Q3."
+    },
+    {
+      "type": "paragraph",
+      "page": 25,
+      "text": "Secondly, the ability to handle large pulses with short rise times requires a high slewing.rate. A IO-volt pulse of 100-nanosecond rise time has in initial slope of about 200 volt,c per mi-"
+    },
+    {
+      "type": "paragraph",
+      "page": 25,
+      "text": "output"
+    },
+    {
+      "type": "paragraph",
+      "page": 25,
+      "text": "Figure 20 - - Circuit diagram of test ampLifier as modified for output-stage use."
+    },
+    {
+      "type": "ocr_page",
+      "page": 26
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "crosecond, which is greater than the slewing-rate limit of the test amplifier."
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "The amplifier circuit in figure 20 is an extension of the basic circuit that was design-ed to meet the four requirements previously listed."
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "This circuit contains all the compo-nents of figure 2 except R3, and these components are labeled the same in both figures."
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "The most important change in the circuit is the addition of the two output transistors. These transistors act as current boosters which make it possible to drive low-impedance cables. 1N6.47 silicon diodes produce the proper bias currents under zero output conditions."
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "The two 10-ohm resistors in the emitter leads of these transistors and the two"
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "The other circuit modification is the replacement of R3 with a constant current sink consisting of a 2N2925 transistor, a Zener diode, and the 330-ohm and 10-kilohm resis-tors."
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "This change makes possible a full swing in output voltage to -10 volts."
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "The cur-rent into this sink has been increased over that produced by the 4.7-kilohm value of R3 in the test amplifier."
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "Similarly, the currents in Ql and Q2 have been increased by re-ducing the size of R1 and R2. These changes were made to increase the slewing-rate capability of the amplifier. differs from that shown in figure 6. pensation network differ from those given in table II(b) for the test amplifier."
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "The open-loop frequency response of the modified amplifier"
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "As a result, values shown in figure 21 in the com-"
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "__"
+    },
+    {
+      "type": "list",
+      "page": 26,
+      "ordered": false,
+      "items": [
+        {
+          "text": "",
+          "depth": 0
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "330 D"
+    },
+    {
+      "type": "paragraph",
+      "page": 26,
+      "text": "Figure 21. - Gain-of-5 voltage amplifier which uses operational amplifier shown in figure 20."
+    },
+    {
+      "type": "ocr_page",
+      "page": 27
+    },
+    {
+      "type": "heading",
+      "page": 27,
+      "level": 5,
+      "text": "CONCLUDING REMARKS"
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "The"
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "A simple operational amplifier built from discrete components was described. use of this amplifier was shown by giving specific circuit examples. was given to the problem of phase compensation and to the matter of amplifier slewing rate."
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "Particular attention"
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "As integrated-circuit operational amplifiers with high-frequency response become available, it can be expected that they will be widely used in nuclear instruments. too, it is important to consider the amplifier open-loop properties in order to realize the fullfrequency capabilities of each circuit. to these circuits as well as to discrete component amplifiers."
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "Here"
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "The methods described herein are applicable"
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "Lewis Research Center,"
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "National Aeronautics and Space Administration,"
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "Cleveland, Ohio, October 31, 1967,"
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "124-09-01-05-22."
+    },
+    {
+      "type": "heading",
+      "page": 27,
+      "level": 5,
+      "text": "REFERENCES"
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "Nucl. Instr. Methods, vol. 43,"
+    },
+    {
+      "type": "list",
+      "page": 27,
+      "ordered": true,
+      "items": [
+        {
+          "text": "Guillon, E. : Review of Basic Instruments and Trends.",
+          "depth": 0,
+          "number": 1
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "no. 1, Aug. 1966, pp. 230-239."
+    },
+    {
+      "type": "list",
+      "page": 27,
+      "ordered": true,
+      "items": [
+        {
+          "text": "Fairstein, E.; and Hahn, J. : Nuclear Pulse Amplifiers - Fundamentals and Design",
+          "depth": 0,
+          "number": 2
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "Practice."
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "Part I. Nucleonics, vol. 23, no. 7, July 1965, pp. 56-61; PartII, vol."
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "23, no. 9, Sept. 1965, pp. 81-86, 88; Partm, vol. 23, no. 11, Nov. 1965, pp. 50-55."
+    },
+    {
+      "type": "list",
+      "page": 27,
+      "ordered": true,
+      "items": [
+        {
+          "text": "Fairstein, E.; and Hahn, J. : Nuclear Pulse Amplifiers - Fundamentals and Design",
+          "depth": 0,
+          "number": 3
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "Practice. vol. 24, no. 3, Mar. 1966, pp. 68, 90-72."
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "PartIV."
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "Nucleonics, vol. 24, no. 1, Jan. 1966, pp. 54-58, 60; PartV,"
+    },
+    {
+      "type": "list",
+      "page": 27,
+      "ordered": true,
+      "items": [
+        {
+          "text": "Goulding, F. S. : Semiconductor Detectors for Nuclear Spectrometry, I. Nucl. Instr.",
+          "depth": 0,
+          "number": 4
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "Methods, vol. 43, no. 1, Aug. 1966, pp. 1-54."
+    },
+    {
+      "type": "list",
+      "page": 27,
+      "ordered": true,
+      "items": [
+        {
+          "text": "Hollander, J. M. : The Impact of Semiconductor Detectors on Gamma-Ray and",
+          "depth": 0,
+          "number": 5
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "Electron Spectroscopy. Nucl. Instr. Methods, vol. 43, no. 1, Aug. 1966, pp. 65109."
+    },
+    {
+      "type": "list",
+      "page": 27,
+      "ordered": true,
+      "items": [
+        {
+          "text": "Frmz, K.: The Stabilization of Pulse Amplitudes in Amplifiers with Negative Feed-",
+          "depth": 0,
+          "number": 6
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "back."
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "Nucl. Instr. Methods, vol. 47, no. 2, Feb. 1967, pp. 217-226."
+    },
+    {
+      "type": "list",
+      "page": 27,
+      "ordered": true,
+      "items": [
+        {
+          "text": "Anon. : Operational Amplifiers and Their Applications.",
+          "depth": 0,
+          "number": 7
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "Tektronix, Inc., 1965."
+    },
+    {
+      "type": "list",
+      "page": 27,
+      "ordered": true,
+      "items": [
+        {
+          "text": "Harris, L. Dale: Introduction to Feedback Systems.",
+          "depth": 0,
+          "number": 8
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "John Wiles and Sons, Inc. ,"
+    },
+    {
+      "type": "paragraph",
+      "page": 27,
+      "text": "1961, ch. 5."
+    },
+    {
+      "type": "ocr_page",
+      "page": 28
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "POSTAGE AN D FEES PAID NATIONAL AERONAUTICS ANLI SPACE ADhUNISlRATION"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "FIRST CLASS MAIL"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "National Aeronautics and Space Administntioa"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "WASHINGTON. D. C."
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "OFFICIAL BUSINESS"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "08U 0 0 1 4‘-1"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "5 1 3 U S"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "6805‘3"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "0030.3"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "A I R"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "F O K C f"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "LdEAPONS t A B O R A T D R Y / A F W L . /"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "K I R T L A N D A I R k-LiKCE tZASEz I d t W M E X I C O 8 7 1 1 7"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "POSTMASTER:"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "If Undeliverable (Section 158 Postal Manual) Do Not Return"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "“The aeronautical and space activities of the United States shall be conducted so ru to contribute . . . to the expansion of human howl-edge of phenomena in the atmosphere and space. shall provide for the widest practicable and appropriate dissemination of information concerning its activities and the results thereof.”"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "The Administration"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "-NATIONALhRONAIJllCS AND SPACB ACT OF 1958"
+    },
+    {
+      "type": "heading",
+      "page": 28,
+      "level": 3,
+      "text": "NASA SCIENTIFIC AND TECHNICAL PUBLICATIONS"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "TECHNICAL REPORTS: Scient& important, complete, and a lasting contribution to existing .knowldge."
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "and technical information considered"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "TECHNICAL NOTES: Information less broad in scope but nevertheless of importance as a contribution to existing knowledge."
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "TECHNICAL MEMORANDUMS: Information receiving limited distribu-tion because of preliminary data, securityclassification, or other reasons."
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "CONTRACTOR REPORTS: under a NASA contract or grant and ,considered an important contribution to existing knowledge."
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "Scientific and I technical information generated a foreign"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "TECHNICAL TRANSLATIONS: language considered to merit NASA distribution in English."
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "Information published in"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "SPECIAL PUBLICATIONS: activities. compilations, handbooks, sourcebooks, and special bibliographies."
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "Information derived from or of value to NASA"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "Publications include conference proceedings, monographs, data"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "TECHNOLOGY UTILIZATION PUBLICATIONS; nology used by NASA that may be of particular interest in commercial and other non-aerospace applications. Publications include Tech Briefs, Technology Utilization Reports and Notes, and Technology Surveys."
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "Information on tech-"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "Details on the availability of these publications may be obtained from:"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "SCIENTIFIC AND TECHNICAL INFORMATION DIVISION"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "NATIONAL AERONAUTICS AND SPACE ADMINISTRATION"
+    },
+    {
+      "type": "paragraph",
+      "page": 28,
+      "text": "Washington, D.C."
+    },
+    {
+      "type": "code",
+      "page": 28,
+      "text": "PO546"
+    }
+  ]
+}

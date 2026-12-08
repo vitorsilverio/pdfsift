@@ -1,0 +1,19 @@
+{
+ "pdf": "tests/corpus/third-party/govinfo/PLAW-118publ5.pdf",
+ "pages": 41,
+ "note": "Public Law 118-5 (GPO, untagged): capitalised DIVISION/TITLE headings, nested (a)/(1) subsections and a margin column of side notes. Headings and the Sec. 401(a) paragraph checked against page 40.",
+ "headings": [
+  "DIVISION D—INCREASE IN DEBT LIMIT",
+  "TITLE II—SNAP EXEMPTIONS",
+  "DIVISION C—GROW THE ECONOMY"
+ ],
+ "paragraphs": [
+  {
+   "start": "(a) IN GENERAL.—Section 3101(b) of title 31",
+   "end": "ending on January 1, 2025."
+  }
+ ],
+ "furniture": [
+  "PUBLIC LAW 118–5--JUN. 3, 2023"
+ ]
+}

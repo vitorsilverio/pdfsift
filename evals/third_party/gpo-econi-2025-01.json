@@ -1,0 +1,49 @@
+{
+ "pdf": "tests/corpus/third-party/gpo/econi-2025-01.pdf",
+ "pages": 40,
+ "note": "Economic Indicators, January 2025 (InDesign, untagged): chart pages alternating with wide untagged tables with 2-3 level headers. Rows checked against the text layer of pages 14 (unemployment, Chart 12) and 21 (new construction).",
+ "rows": [
+  [
+   "2020",
+   "8.1",
+   "7.4",
+   "8.0",
+   "17.9",
+   "7.3",
+   "11.4",
+   "8.7",
+   "10.4",
+   "4.9",
+   "9.6",
+   "7.7",
+   "10.0"
+  ],
+  [
+   "2023",
+   "3.6",
+   "3.5",
+   "3.2",
+   "11.2",
+   "3.3",
+   "5.5",
+   "3.0",
+   "4.6",
+   "1.9",
+   "4.6",
+   "3.6",
+   "4.0"
+  ],
+  [
+   "2023",
+   "2,023.7",
+   "1,573.0",
+   "866.9",
+   "536.2",
+   "706.1",
+   "24.3",
+   "84.3",
+   "137.1",
+   "193.1"
+  ]
+ ]
+}

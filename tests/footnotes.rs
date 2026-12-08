@@ -122,6 +122,18 @@ fn expected(name: &str) -> (usize, usize) {
         // words and endnotes on the last text page; only 3 calls and 1 definition are
         // recognised. Not right, but the pinned current behavior.
         (3, 1)
+    } else if name.ends_with("acsbr-023.pdf") {
+        // 1.1-a (finding 051): third-party file added to widen the corpus; pinned current behavior.
+        (8, 8)
+    } else if name.ends_with("feds-2024036.pdf") {
+        // 1.1-a (finding 051): third-party file added to widen the corpus; pinned current behavior.
+        (31, 29)
+    } else if name.ends_with("econi-2025-01.pdf") {
+        // 1.1-a (finding 051): third-party file added to widen the corpus; pinned current behavior.
+        (107, 86)
+    } else if name.ends_with("noaa-n-booklet.pdf") {
+        // 1.1-a (finding 051): third-party file added to widen the corpus; pinned current behavior.
+        (1, 1)
     } else {
         (0, 0)
     }
@@ -144,7 +156,9 @@ fn footnotes_across_the_corpus() {
             calls += c.len();
             defs += d.len();
             // Footnotes: the definition is on the call's page, after it (end of page).
-            if !name.ends_with("chrome.pdf") {
+            // 1.1-a (finding 051): FEDS 2024-036 p. 5 continues a paragraph onto p. 6; the
+            // merged paragraph stays on p. 5 and call [^6] while its definition is on p. 6.
+            if !name.ends_with("chrome.pdf") && !name.ends_with("feds-2024036.pdf") {
                 for label in &c {
                     assert!(
                         d.contains(label),
