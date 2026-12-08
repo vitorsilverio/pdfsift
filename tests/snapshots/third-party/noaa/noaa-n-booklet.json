@@ -1539,12 +1539,7 @@
     {
       "type": "table_layout",
       "page": 32,
-      "text": "             Channel              Half Power      Anticipated\nChannel     Frequency      µm      Bandwidth      Max. Scene     Specified   Design\nNumber        (cm⁻¹)                 (cm⁻¹)     Temperature (K)  Sensitivity[^1]  Goal"
-    },
-    {
-      "type": "table_layout",
-      "page": 32,
-      "text": "                                       3              280           3.00       0.75\n    2          680        14.71        10             265           0.67       0.25\n    3          690        14.49        12             240           0.50       0.25\n    4          703        14.22        16             250           0.31       0.20\n    5          716        13.97        16             265           0.21       0.20\n    6          733        13.64        16             280           0.24       0.20\n    7          749        13.35        16             290           0.20       0.20\n    8          900        11.11        35             330           0.10       0.10\n    9         1,030        9.71        25             270           0.15       0.15\n    10         802        12.47        16             300           0.15       0.10\n    11        1,365        7.33        40             275           0.20       0.20\n    12        1,533        6.52        55             255           0.20       0.07\n    13        2,188        4.57        23             300           0.006      0.002\n    14        2,210        4.52        23             290           0.003      0.002\n    15        2,235        4.47        23             280           0.004      0.002\n    16        2,245        4.45        23             270           0.004      0.002\n    17        2,420        4.13        28             330           0.002      0.002\n    18        2,515        4.00        35             340           0.002      0.002\n    19        2,660        3.76       100             340           0.001      0.001\n    20        14,500       0.69      1,000          100% A          0.10% A    ———\n1              2      -1"
+      "text": "             Channel              Half Power      Anticipated\nChannel     Frequency      µm      Bandwidth      Max. Scene     Specified   Design\nNumber        (cm⁻¹)                 (cm⁻¹)     Temperature (K)  Sensitivity[^1]  Goal\n                                       3             280          3.00        0.75\n    2          680       14.71        10             265          0.67        0.25\n    3          690       14.49        12             240          0.50        0.25\n    4          703       14.22        16             250          0.31        0.20\n    5          716       13.97        16             265          0.21        0.20\n    6          733       13.64        16             280          0.24        0.20\n    7          749       13.35        16             290          0.20        0.20\n    8          900       11.11        35             330          0.10        0.10\n    9         1,030       9.71        25             270          0.15        0.15\n    10         802       12.47        16             300          0.15        0.10\n    11        1,365       7.33        40             275          0.20        0.20\n    12        1,533       6.52        55             255          0.20        0.07\n    13        2,188       4.57        23             300          0.006       0.002\n    14        2,210       4.52        23             290          0.003       0.002\n    15        2,235       4.47        23             280          0.004       0.002\n    16        2,245       4.45        23             270          0.004       0.002\n    17        2,420       4.13        28             330          0.002       0.002\n    18        2,515       4.00        35             340          0.002       0.002\n    19        2,660       3.76       100             340          0.001       0.001\n    20       14,500       0.69       1,000          100% A        0.10% A    ———\n1              2      -1"
     },
     {
       "type": "paragraph",
@@ -2284,13 +2279,25 @@
           "Gigabit",
           "MIRP",
           "Manipulated Information Rate Processor"
-        ],
-        [
-          "mph",
-          "miles per hour",
-          "SATCOM",
-          "Satellite Communications Network"
-        ],
+        ]
+      ],
+      "align": [
+        "left",
+        "left",
+        "left",
+        "left"
+      ]
+    },
+    {
+      "type": "table",
+      "page": 39,
+      "header": [
+        "mph",
+        "miles per hour",
+        "SATCOM",
+        "Satellite Communications Network"
+      ],
+      "rows": [
         [
           "mps",
           "meters per second",

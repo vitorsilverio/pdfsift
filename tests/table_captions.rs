@@ -57,15 +57,28 @@ fn pdfs(doc: &str) -> Vec<PathBuf> {
 fn captions(pdf: &Path) -> Option<Vec<Option<String>>> {
     let json = run(pdf, &["--json"])?;
     let doc: Value = serde_json::from_str(&json).expect("valid JSON");
-    Some(
-        doc["items"]
-            .as_array()
-            .expect("items")
-            .iter()
-            .filter(|i| i["type"] == "table" || i["type"] == "table_layout")
-            .map(|i| i["caption"].as_str().map(str::to_string))
-            .collect(),
-    )
+    // A table cut by a page break is one item per page, each row on its own page (NOAA
+    // KLM guide p. 12-13), the header repeated on the next page: a captionless table with
+    // the header of the table before it, one page later, is its continuation.
+    let mut prev: Option<(u64, Value)> = None;
+    let mut out = Vec::new();
+    for i in doc["items"].as_array().expect("items") {
+        if i["type"] != "table" && i["type"] != "table_layout" {
+            continue;
+        }
+        let page = i["page"].as_u64().unwrap_or(0);
+        let caption = i["caption"].as_str().map(str::to_string);
+        let continuation = caption.is_none()
+            && i["type"] == "table"
+            && prev
+                .as_ref()
+                .is_some_and(|(p, h)| page == p + 1 && *h == i["header"]);
+        prev = Some((page, i["header"].clone()));
+        if !continuation {
+            out.push(caption);
+        }
+    }
+    Some(out)
 }
 
 /// Captions of `source.md`, one per pipe/grid table, in order: pandoc's `Table: x` and

@@ -1208,14 +1208,27 @@
           "9.71",
           "25",
           "0.15"
-        ],
-        [
-          "10",
-          "802",
-          "12.47",
-          "16",
-          "0.15"
-        ],
+        ]
+      ],
+      "align": [
+        "left",
+        "left",
+        "left",
+        "left",
+        "left"
+      ]
+    },
+    {
+      "type": "table",
+      "page": 13,
+      "header": [
+        "10",
+        "802",
+        "12.47",
+        "16",
+        "0.15"
+      ],
+      "rows": [
         [
           "11",
           "1.365",
@@ -3507,12 +3520,23 @@
           "61",
           "27-91",
           "Patch Temp Expanded, 13 bits x 5 times"
-        ],
-        [
-          "",
-          "92-156",
-          "First Stage Temp, 13 bits x 5 times"
-        ],
+        ]
+      ],
+      "align": [
+        "right",
+        "left",
+        "left"
+      ]
+    },
+    {
+      "type": "table",
+      "page": 33,
+      "header": [
+        "",
+        "92-156",
+        "First Stage Temp, 13 bits x 5 times"
+      ],
+      "rows": [
         [
           "",
           "157-221",

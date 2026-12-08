@@ -118,7 +118,10 @@ Tabela 1 - Número de indivíduos, frequência relativa por espécie identificad
 | *Cedrela angustifólia* | Cedro | 7 | 0,30% | E |
 | *Clusia fluminensis* | Clusia | 6 | 0,26% | E |
 | *Bougainvillea glabra* | Bougainville | 6 | 0,26% | E |
+
+<!-- page: 7 -->
 | *Dracaena spp.* | Drassena | 6 | 0,26% | E |
+|---|---|---|---|---|
 | *Paubrasilia echinata* | Pau-brasil | 6 | 0,26% | N |
 | *Duranta erecta aurea* | Pingo-de-ouro | 5 | 0,21% | E |
 | *Filicium decipiens* | Felício | 5 | 0,21% | E |
@@ -168,7 +171,6 @@ Tabela 1 - Número de indivíduos, frequência relativa por espécie identificad
 | *Leea coccínea* | Léa-verde | 2 | 0,09% | E |
 | *Caryota mitis* | Palmeira-rabo-de-peixe | 2 | 0,09% | E |
 
-<!-- page: 7 -->
 <!-- page: 8 -->
 ```
  Euphorbia tirucalli       Avelós               1             0,04%         E

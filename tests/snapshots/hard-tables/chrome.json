@@ -376,7 +376,25 @@
           "Levantamento dos documentos existentes, incluindo contratos antigos, atas de reunião e correspondências trocadas com os fornecedores.",
           "Coordenação de arquivo",
           "15 dias"
-        ],
+        ]
+      ],
+      "align": [
+        "left",
+        "left",
+        "left",
+        "right"
+      ]
+    },
+    {
+      "type": "table",
+      "page": 3,
+      "header": [
+        "Etapa",
+        "Descrição",
+        "Responsável",
+        "Prazo"
+      ],
+      "rows": [
         [
           "2",
           "Digitalização e conferência da qualidade das imagens.",

@@ -96,7 +96,8 @@ fn table_row_of_a_continued_table_takes_the_first_pages_header() {
     let Some(out) = find(&pdf, &["dracaena"]) else {
         return;
     };
-    assert!(out.starts_with("p.6 · Tabela 1"), "{out}");
+    // The row is on p. 7 (pdftotext -f 7): the join used to put it on p. 6.
+    assert!(out.starts_with("p.7 · Tabela 1"), "{out}");
     assert!(out.contains("| NOME CIENTÍFICO | NOME POPULAR |"), "{out}");
     assert!(
         out.contains("| Dracaena spp. | Drassena | 6 | 0,26% | E |"),

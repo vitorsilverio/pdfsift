@@ -72,11 +72,14 @@ Cronograma do projeto de digitalização do acervo.
 | Etapa | Descrição | Responsável | Prazo |
 |---|---|---|---:|
 | 1 | Levantamento dos documentos existentes, incluindo contratos antigos, atas de reunião e correspondências trocadas com os fornecedores. | Coordenação de arquivo | 15 dias |
+
+<!-- page: 3 -->
+| Etapa | Descrição | Responsável | Prazo |
+|---|---|---|---:|
 | 2 | Digitalização e conferência da qualidade das imagens. | Equipe técnica | 30 dias |
 | 3 | Extração do texto, revisão manual das tabelas e marcação dos títulos, das listas e das notas de rodapé de cada documento. | Equipe técnica e revisores externos | 45 dias |
 | 4 | Publicação. | Comunicação | 5 dias |
 
-<!-- page: 3 -->
 # Tabela sem bordas junto de texto justificado
 
 O parágrafo abaixo é justificado e cheio de palavras longas, para que o compositor estique os espaços entre as palavras. Logo depois vem uma tabela sem bordas e sem legenda. Um detector de colunas que olha uma linha só confunde os espaços largos do parágrafo com fronteiras de colunas.

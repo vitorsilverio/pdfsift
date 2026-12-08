@@ -138,16 +138,30 @@ fn source_tables(pdf: &Path) -> Vec<Table> {
     pipe_tables(&pipe.join("\n"))
 }
 
+/// A table cut by a page break comes out as one pipe table per page, the header repeated
+/// on the continuation (each row follows its own page marker: NOAA KLM guide p. 12-13):
+/// a table with the same header as the one before is that table's next part.
+fn joined_parts(tables: Vec<Table>) -> Vec<Table> {
+    let mut out: Vec<Table> = Vec::new();
+    for t in tables {
+        match out.last_mut() {
+            Some(prev) if prev[0] == t[0] => prev.extend(t.into_iter().skip(1)),
+            _ => out.push(t),
+        }
+    }
+    out
+}
+
 /// Every pipe table of the source, exactly, in every producer. Chrome splits
 /// hard-tables' "Células com várias linhas" across pages 2 and 3 (header repeated); the
-/// two parts are joined into one grid (achado 027).
+/// two parts are emitted one per page and joined back here.
 #[test]
 fn source_pipe_tables_come_out_cell_by_cell() {
     let mut failures = Vec::new();
     for doc in ["kitchen-sink", "hard-tables"] {
         for pdf in corpus(&format!("generated/{doc}/out")) {
             let Some(md) = convert(&pdf) else { return };
-            let got = pipe_tables(&md);
+            let got = joined_parts(pipe_tables(&md));
             for want in source_tables(&pdf) {
                 if !got.contains(&want) {
                     failures.push(format!("{}: table {:?} not found", pdf.display(), want[0]));
@@ -266,16 +280,22 @@ fn merged_cells_become_a_layout_block() {
     }
 }
 
-/// A table cut by a page break is one table, at the page where it starts (achado 027):
-/// LaTeX's merged-cell table (pages 1 → 2, header repeated) is one layout block whose
-/// `18,4` row follows `Margem 21,0`, with the header once; Chrome's multi-line table
-/// (pages 2 → 3) is one grid before the page-3 marker. With `--pages` on the second page
-/// alone, its part comes out alone, with its own header.
+/// A table cut by a page break is analysed whole (achado 027): LaTeX's merged-cell table
+/// (pages 1 → 2, header repeated) is one layout block whose `18,4` row follows
+/// `Margem 21,0`, with the header once. A grid is emitted one table per page, each row
+/// after its own page marker and the header repeated: Chrome's multi-line table (pages
+/// 2 → 3) has row 1 on page 2 and rows 2-4 after the page-3 marker. With `--pages` on the
+/// second page alone, its part comes out alone, with its own header.
 #[test]
 fn tables_cut_by_a_page_break_are_joined() {
     for pdf in corpus("generated/hard-tables/out") {
         let Some(md) = convert(&pdf) else { return };
-        assert_eq!(md.matches("| Etapa |").count(), 1, "{}", pdf.display());
+        let etapa = md.matches("| Etapa |").count();
+        assert!(
+            etapa == 1 || etapa == 2,
+            "{}: {etapa} headers",
+            pdf.display()
+        );
         if tagged(&pdf) {
             // The merged-cell table is a grid there (merged_cells_become_a_layout_block).
             continue;
@@ -303,8 +323,14 @@ fn tables_cut_by_a_page_break_are_joined() {
     let chrome = dir.join("chrome.pdf");
     let Some(md) = convert(&chrome) else { return };
     let (p2, p3) = md.split_once("<!-- page: 3 -->").expect("page 3 marker");
-    assert!(p2.contains("| 1 | Levantamento") && p2.contains("| 4 | Publicação. |"));
-    assert!(!p3.contains("Etapa"));
+    assert!(p2.contains("| 1 | Levantamento") && !p2.contains("| 4 | Publicação. |"));
+    // The continuation opens page 3 with the repeated header, and its rows are there.
+    assert!(
+        p3.trim_start()
+            .starts_with("| Etapa | Descrição | Responsável | Prazo |"),
+        "{p3}"
+    );
+    assert!(p3.contains("| 2 | Digitalização") && p3.contains("| 4 | Publicação. |"));
     let Some(only3) = convert_with(&chrome, &["--pages", "3"]) else {
         return;
     };
@@ -320,15 +346,11 @@ fn tables_cut_by_a_page_break_are_joined() {
     };
     assert!(only2.contains("Indicador") && only2.contains("18,4"));
     assert!(!only2.contains("21,0"));
-    // JSON: one table item, on the first page.
+    // JSON: one table item per page, each row on its own page.
     let Some(json) = convert_with(&chrome, &["--json"]) else {
         return;
     };
-    assert_eq!(json.matches("\"Etapa\"").count(), 1, "{json}");
-    assert!(!json.contains(
-        "Levantamento dos documentos existentes,
-"
-    ));
+    assert_eq!(json.matches("\"Etapa\"").count(), 2, "{json}");
 }
 
 /// A monospace cell stays in its table as inline code (achado 022: `cargo test` used to

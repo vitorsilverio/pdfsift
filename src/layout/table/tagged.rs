@@ -596,6 +596,7 @@ pub(super) fn join(parts: &[(&Page, &Table)]) -> Option<Joined> {
         shifts.push(Shift {
             from: last + MIN_STEP * size / 2.0,
             offset,
+            repeats_header: k > 0,
         });
         for mut row in kept {
             for f in &mut row {

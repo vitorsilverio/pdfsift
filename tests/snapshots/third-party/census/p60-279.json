@@ -2093,7 +2093,6 @@
       "type": "table",
       "page": 22,
       "caption": "Table A-2. Households by Total Money Income, Race, and Hispanic Origin of Householder: 1967 to 2022—Con. (Income in 2022 dollars, adjusted using the C-CPI-U (2000–2022) and R-CPI-U-RS (pre-2000). Households as of March of the following year. Information on confidentiality protection, sampling error, nonsampling error, and definitions is available at <https://www2.census.gov/programs-surveys/cps/techdocs/cpsmar23.pdf>)",
-      "notes": "Footnotes provided at end of table.",
       "header": [
         "Race and Hispanic origin of householder and year",
         "Number (thou- sands)",
@@ -2778,7 +2777,49 @@
           "",
           "",
           ""
-        ],
+        ]
+      ],
+      "align": [
+        "left",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right"
+      ]
+    },
+    {
+      "type": "table",
+      "page": 23,
+      "header": [
+        "Race and Hispanic origin of householder and year",
+        "Number (thou- sands)",
+        "Percent distribution / Total",
+        "Percent distribution / Under $15,000",
+        "Percent distribution / $15,000 to $24,999",
+        "Percent distribution / $25,000 to $34,999",
+        "Percent distribution / $35,000 to $49,999",
+        "Percent distribution / $50,000 to $74,999",
+        "Percent distribution / $75,000 to $99,999",
+        "Percent distribution / $100,000 to $149,999",
+        "Percent distribution / $150,000 to $199,999",
+        "Percent distribution / $200,000 and over",
+        "Median income (dollars) / Estimate",
+        "Median income (dollars) / Margin of ¹ error (±)",
+        "Mean income (dollars) / Estimate",
+        "Mean income (dollars) / Margin of ¹ error (±)"
+      ],
+      "rows": [
         [
           "1989",
           "93,350",
@@ -3498,7 +3539,50 @@
           "",
           "",
           ""
-        ],
+        ]
+      ],
+      "align": [
+        "left",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right"
+      ]
+    },
+    {
+      "type": "table",
+      "page": 24,
+      "notes": "Footnotes provided at end of table.",
+      "header": [
+        "Race and Hispanic origin of householder and year",
+        "Number (thou- sands)",
+        "Percent distribution / Total",
+        "Percent distribution / Under $15,000",
+        "Percent distribution / $15,000 to $24,999",
+        "Percent distribution / $25,000 to $34,999",
+        "Percent distribution / $35,000 to $49,999",
+        "Percent distribution / $50,000 to $74,999",
+        "Percent distribution / $75,000 to $99,999",
+        "Percent distribution / $100,000 to $149,999",
+        "Percent distribution / $150,000 to $199,999",
+        "Percent distribution / $200,000 and over",
+        "Median income (dollars) / Estimate",
+        "Median income (dollars) / Margin of ¹ error (±)",
+        "Mean income (dollars) / Estimate",
+        "Mean income (dollars) / Margin of ¹ error (±)"
+      ],
+      "rows": [
         [
           "⁷ 2009",
           "95,490",
@@ -4319,7 +4403,6 @@
       "type": "table",
       "page": 27,
       "caption": "Table A-2. Households by Total Money Income, Race, and Hispanic Origin of Householder: 1967 to 2022—Con. (Income in 2022 dollars, adjusted using the C-CPI-U (2000–2022) and R-CPI-U-RS (pre-2000). Households as of March of the following year. Information on confidentiality protection, sampling error, nonsampling error, and definitions is available at <https://www2.census.gov/programs-surveys/cps/techdocs/cpsmar23.pdf>)",
-      "notes": "Footnotes provided at end of table.",
       "header": [
         "Race and Hispanic origin of householder and year",
         "Number (thou- sands)",
@@ -5004,7 +5087,50 @@
           "",
           "",
           ""
-        ],
+        ]
+      ],
+      "align": [
+        "left",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right"
+      ]
+    },
+    {
+      "type": "table",
+      "page": 28,
+      "notes": "Footnotes provided at end of table.",
+      "header": [
+        "Race and Hispanic origin of householder and year",
+        "Number (thou- sands)",
+        "Percent distribution / Total",
+        "Percent distribution / Under $15,000",
+        "Percent distribution / $15,000 to $24,999",
+        "Percent distribution / $25,000 to $34,999",
+        "Percent distribution / $35,000 to $49,999",
+        "Percent distribution / $50,000 to $74,999",
+        "Percent distribution / $75,000 to $99,999",
+        "Percent distribution / $100,000 to $149,999",
+        "Percent distribution / $150,000 to $199,999",
+        "Percent distribution / $200,000 and over",
+        "Median income (dollars) / Estimate",
+        "Median income (dollars) / Margin of ¹ error (±)",
+        "Mean income (dollars) / Estimate",
+        "Mean income (dollars) / Margin of ¹ error (±)"
+      ],
+      "rows": [
         [
           "⁷ 2009",
           "14,730",
@@ -5933,7 +6059,6 @@
       "type": "table",
       "page": 34,
       "caption": "Table A-2. Households by Total Money Income, Race, and Hispanic Origin of Householder: 1967 to 2022—Con. (Income in 2022 dollars, adjusted using the C-CPI-U (2000–2022) and R-CPI-U-RS (pre-2000). Households as of March of the following year. Information on confidentiality protection, sampling error, nonsampling error, and definitions is available at <https://www2.census.gov/programs-surveys/cps/techdocs/cpsmar23.pdf>)",
-      "notes": "Footnotes provided on next page.",
       "header": [
         "Race and Hispanic origin of householder and year",
         "Number (thou- sands)",
@@ -6546,7 +6671,50 @@
           "",
           "",
           ""
-        ],
+        ]
+      ],
+      "align": [
+        "left",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right"
+      ]
+    },
+    {
+      "type": "table",
+      "page": 35,
+      "notes": "Footnotes provided on next page.",
+      "header": [
+        "Race and Hispanic origin of householder and year",
+        "Number (thou- sands)",
+        "Percent distribution / Total",
+        "Percent distribution / Under $15,000",
+        "Percent distribution / $15,000 to $24,999",
+        "Percent distribution / $25,000 to $34,999",
+        "Percent distribution / $35,000 to $49,999",
+        "Percent distribution / $50,000 to $74,999",
+        "Percent distribution / $75,000 to $99,999",
+        "Percent distribution / $100,000 to $149,999",
+        "Percent distribution / $150,000 to $199,999",
+        "Percent distribution / $200,000 and over",
+        "Median income (dollars) / Estimate",
+        "Median income (dollars) / Margin of ¹ error (±)",
+        "Mean income (dollars) / Estimate",
+        "Mean income (dollars) / Margin of ¹ error (±)"
+      ],
+      "rows": [
         [
           "1989",
           "5,933",
@@ -9433,7 +9601,6 @@
       "type": "table",
       "page": 42,
       "caption": "Table A-5. Selected Measures of Equivalence-Adjusted Income Dispersion: 1967 to 2022—Con. (Further explanation of income inequality measures is available in “The Changing Shape of the Nation’s Income Distribution: 1947–1998,” Current Population Reports, Series P60-204. Information on confidentiality protection, sampling error, nonsampling error, and definitions is available at <https://www2.census.gov/programs-surveys/cps/techdocs/cpsmar23.pdf>)",
-      "notes": "Footnotes provided on next page.",
       "header": [
         "Year",
         "Measures of income dispersion / Shares of equivalence-adjusted income quintiles / Lowest quintile",
@@ -10063,7 +10230,48 @@
           "",
           "",
           ""
-        ],
+        ]
+      ],
+      "align": [
+        "left",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right",
+        "right"
+      ]
+    },
+    {
+      "type": "table",
+      "page": 43,
+      "notes": "Footnotes provided on next page.",
+      "header": [
+        "Year",
+        "Measures of income dispersion / Shares of equivalence-adjusted income quintiles / Lowest quintile",
+        "Measures of income dispersion / Shares of equivalence-adjusted income quintiles / Second quintile",
+        "Measures of income dispersion / Shares of equivalence-adjusted income quintiles / Third quintile",
+        "Measures of income dispersion / Shares of equivalence-adjusted income quintiles / Fourth quintile",
+        "Measures of income dispersion / Shares of equivalence-adjusted income quintiles / Highest quintile",
+        "Measures of income dispersion / Equivalence-adjusted income ratios at selected percentiles / 90th/10th",
+        "Measures of income dispersion / Equivalence-adjusted income ratios at selected percentiles / 90th/50th",
+        "Measures of income dispersion / Equivalence-adjusted income ratios at selected percentiles / 50th/10th",
+        "Measures of income dispersion / Summary measures / Gini index of income inequality",
+        "Measures of income dispersion / Summary measures / Mean logarithmic deviation of income",
+        "Measures of income dispersion / Summary measures / Theil",
+        "Measures of income dispersion / Summary measures / Atkinson / e=0.25",
+        "Measures of income dispersion / Summary measures / Atkinson / e=0.50",
+        "Measures of income dispersion / Summary measures / Atkinson / e=0.75"
+      ],
+      "rows": [
         [
           "1989",
           "4.4",

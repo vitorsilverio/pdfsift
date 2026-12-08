@@ -2221,32 +2221,64 @@ fn table_item<'a>(
     else {
         return single();
     };
-    if chain.parts[..j]
-        .iter()
-        .any(|&(p, _)| selected(pages[p].number))
-    {
-        return None;
+    // The table was analysed whole, but every row is emitted on its own page (NOAA KLM
+    // guide p. 12-13: channels 10-20 sit on p. 13, after its `<!-- page: 13 -->`, and a
+    // hit on them must cite p. 13). A page marker cannot sit inside a GFM table, so each
+    // page gets its own table, the header repeated on the continuations.
+    let whole = TableItem {
+        pages: chain.parts.iter().map(|&(p, _)| &pages[p]).collect(),
+        shifts: chain.joined.shifts.clone(),
+        body: chain.joined.body.clone(),
+        caption: caption.clone(),
+        above: Vec::new(),
+        below: Vec::new(),
+        part: 0,
     }
-    let rest = &chain.parts[j..];
-    let joined = match j {
-        0 => Some(chain.joined.clone()),
-        _ if rest.len() >= 2 => table::join(&part_refs(pages, tables, rest)),
-        _ => None,
-    };
-    match joined {
-        Some(jn) => Some(
-            TableItem {
-                pages: rest.iter().map(|&(p, _)| &pages[p]).collect(),
-                shifts: jn.shifts,
-                body: jn.body,
-                caption,
-                above: Vec::new(),
-                below: Vec::new(),
+    .lifted();
+    let last = chain.parts.len() - 1;
+    let Some(mut piece) = whole.split_part(j) else {
+        // A layout block's later parts are in the first one.
+        if matches!(whole.body, Body::Layout { .. }) {
+            // A layout block cut by page breaks stays whole on the first selected page
+            // of its parts: the later parts give nothing when an earlier one is
+            // selected, and when only later pages are selected the first of them takes
+            // the parts that follow it.
+            if chain.parts[..j]
+                .iter()
+                .any(|&(p, _)| selected(pages[p].number))
+            {
+                return None;
             }
-            .lifted(),
-        ),
-        None => single(),
+            let rest = &chain.parts[j..];
+            let joined = (rest.len() >= 2)
+                .then(|| table::join(&part_refs(pages, tables, rest)))
+                .flatten();
+            return match joined {
+                Some(jn) => Some(
+                    TableItem {
+                        pages: rest.iter().map(|&(p, _)| &pages[p]).collect(),
+                        shifts: jn.shifts,
+                        body: jn.body,
+                        caption: caption.clone(),
+                        above: Vec::new(),
+                        below: Vec::new(),
+                        part: 0,
+                    }
+                    .lifted(),
+                ),
+                None => single(),
+            };
+        }
+        return single();
+    };
+    if j > 0 {
+        piece.caption.clear();
+        piece.above.clear();
     }
+    if j < last {
+        piece.below.clear();
+    }
+    Some(piece)
 }
 
 /// A table on its page, or joined across page breaks (achado 027): the parts' pages in
@@ -2263,6 +2295,9 @@ pub(crate) struct TableItem<'a> {
     /// (after the caption) and after it.
     pub(crate) above: Vec<table::Cell>,
     pub(crate) below: Vec<table::Cell>,
+    /// Which of [`Self::pages`] this piece of a joined table is emitted on (0 when the
+    /// table is on one page).
+    pub(crate) part: usize,
 }
 
 impl<'a> TableItem<'a> {
@@ -2274,6 +2309,62 @@ impl<'a> TableItem<'a> {
             caption: Vec::new(),
             above: Vec::new(),
             below: Vec::new(),
+            part: 0,
+        }
+    }
+
+    /// The rows of a joined grid that come from page part `k`, as a table of their own
+    /// (the header rows repeated on a continuation when the source repeated them); `None` when the part has no body row. A
+    /// layout block stays whole in part 0 and gives nothing for the others.
+    fn split_part(&self, k: usize) -> Option<TableItem<'a>> {
+        let mut piece = self.clone();
+        piece.part = k;
+        if self.shifts.is_empty() {
+            return Some(piece);
+        }
+        match &self.body {
+            Body::Grid {
+                align,
+                rows,
+                header,
+            } => {
+                let head = (*header).min(rows.len());
+                // The continuation opens with the header only when the source repeated
+                // it. Otherwise its first row is the header row of the piece (a GFM table
+                // needs one), as when the page is converted alone, and `find` knows it
+                // (it takes the earlier table's caption and header); copying the real
+                // header or a data row would invent text (Zenodo trees p. 7).
+                let repeated = k == 0 || self.shifts.get(k - 1).is_some_and(|s| s.repeats_header);
+                let mut keep: Vec<Vec<table::Cell>> = if repeated {
+                    rows[..head].to_vec()
+                } else {
+                    Vec::new()
+                };
+                let mut part = 0;
+                let mut any = false;
+                for row in &rows[head..] {
+                    let word = row.iter().flatten().flatten().next();
+                    if let Some(w) = word {
+                        part = table::locate(&self.shifts, w).0;
+                    }
+                    if part == k {
+                        keep.push(row.clone());
+                        any = true;
+                    }
+                }
+                any.then(|| {
+                    piece.body = Body::Grid {
+                        align: align.clone(),
+                        rows: keep,
+                        header: if repeated { *header } else { 1 },
+                    };
+                    piece
+                })
+            }
+            // Rows of a layout block have no header to repeat, and a row alone under
+            // another page's marker would lose its columns (LaTeX hard-tables: the
+            // `18,4` row of `Margem`): the block stays whole, on its first page.
+            Body::Layout { .. } => (k == 0).then_some(piece),
         }
     }
 
@@ -2289,7 +2380,7 @@ impl<'a> TableItem<'a> {
 
     /// The page the table starts on.
     pub(crate) fn page(&self) -> &'a Page {
-        self.pages[0] // invariant: built with at least one page
+        self.pages[self.part] // invariant: `part` indexes `pages`
     }
 
     /// A cell's lines, each with its page and its words back in page coordinates (the
@@ -3282,6 +3373,70 @@ mod tests {
             figure: None,
             flat: false,
         }
+    }
+
+    /// NOAA KLM guide p. 12-13: a table joined across a page break is emitted one piece
+    /// per page, so every row follows its own page marker; the continuation repeats the
+    /// header when the source did (a page marker cannot sit inside a GFM table).
+    #[test]
+    fn a_joined_table_is_split_back_into_one_piece_per_page() {
+        let pages = doc(&[&[("a", 10.0, R, 0.0)], &[("b", 10.0, R, 0.0)]]);
+        let ev = DocEvidence::from_pages(&[], true);
+        // Part 1 was moved 500 pt down to follow part 0 (`Shift`).
+        let cell = |t: &str, y: f32| vec![vec![word(t, 0.0, y)]];
+        let row = |a: &str, b: &str, y: f32| vec![cell(a, y), cell(b, y)];
+        let whole = TableItem {
+            pages: pages.iter().collect(),
+            shifts: vec![table::Shift {
+                from: 400.0,
+                offset: 500.0,
+                repeats_header: true,
+            }],
+            body: Body::Grid {
+                align: vec![Align::Left, Align::Right],
+                header: 1,
+                rows: vec![
+                    row("Ch", "Wave", 100.0),
+                    row("1", "669", 112.0),
+                    row("10", "802", 600.0),
+                    row("11", "1365", 612.0),
+                ],
+            },
+            caption: Vec::new(),
+            above: Vec::new(),
+            below: Vec::new(),
+            part: 0,
+        };
+        let first = whole.split_part(0).expect("part 0");
+        let second = whole.split_part(1).expect("part 1");
+        assert_eq!(
+            table_text(&first, &ev, &[]),
+            "| Ch | Wave |
+|---|---:|
+| 1 | 669 |
+"
+        );
+        assert_eq!(
+            table_text(&second, &ev, &[]),
+            "| Ch | Wave |
+|---|---:|
+| 10 | 802 |
+| 11 | 1365 |
+"
+        );
+        // The source did not repeat the header: the piece opens with its first row (as
+        // when the page is converted alone), and nothing is copied.
+        let mut bare = whole.clone();
+        bare.shifts[0].repeats_header = false;
+        assert_eq!(
+            table_text(&bare.split_part(1).expect("part 1"), &ev, &[]),
+            "| 10 | 802 |
+|---|---:|
+| 11 | 1365 |
+"
+        );
+        assert_eq!(second.page().number, pages[1].number);
+        assert_eq!(first.page().number, pages[0].number);
     }
 
     #[test]

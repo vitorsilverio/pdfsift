@@ -78,7 +78,23 @@
           "N6. Arquivada",
           "",
           "Demanda encerrada sem atendimento, mantida apenas para consulta."
-        ],
+        ]
+      ],
+      "align": [
+        "left",
+        "left",
+        "left"
+      ]
+    },
+    {
+      "type": "table",
+      "page": 2,
+      "header": [
+        "Nível",
+        "Cor",
+        "Utilização"
+      ],
+      "rows": [
         [
           "N7. Bloqueada",
           "",
@@ -207,11 +223,21 @@
         [
           "Orçamento",
           "Demanda que depende de aprovação de verba e fica parada até que a área financeira responda ao pedido feito pela equipe."
-        ],
-        [
-          "Contrato",
-          "Demanda ligada a um contrato em vigor."
-        ],
+        ]
+      ],
+      "align": [
+        "left",
+        "left"
+      ]
+    },
+    {
+      "type": "table",
+      "page": 4,
+      "header": [
+        "Contrato",
+        "Demanda ligada a um contrato em vigor."
+      ],
+      "rows": [
         [
           "Legal",
           "Demanda que exige parecer da área jurídica antes de qualquer entrega ao solicitante."
@@ -291,11 +317,21 @@
         [
           "Urgente depois",
           "Demanda marcada como urgente por engano e que voltou ao nível normal depois da conferência feita pelo responsável."
-        ],
-        [
-          "Aprovada",
-          "Demanda cuja entrega foi aceita pelo solicitante e que aguarda apenas o fechamento."
-        ],
+        ]
+      ],
+      "align": [
+        "left",
+        "left"
+      ]
+    },
+    {
+      "type": "table",
+      "page": 5,
+      "header": [
+        "Aprovada",
+        "Demanda cuja entrega foi aceita pelo solicitante e que aguarda apenas o fechamento."
+      ],
+      "rows": [
         [
           "Reprovada",
           "Demanda cuja entrega foi recusada, com a justificativa registrada no próprio cadastro para consulta da equipe e do solicitante."

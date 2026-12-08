@@ -388,7 +388,10 @@ One level each scan line
 | 7 | 749 | 13.35 | 16 | 0.20 |
 | 8 | 900 | 11.11 | 35 | 0.10 |
 | 9 | 1,030 | 9.71 | 25 | 0.15 |
+
+<!-- page: 13 -->
 | 10 | 802 | 12.47 | 16 | 0.15 |
+|---|---|---|---|---|
 | 11 | 1.365 | 7.33 | 40 | 0.20 |
 | 12 | 1,533 | 6.52 | 55 | 0.20 |
 | 13 | 2,188 | 4.57 | 23 | 0.006 |
@@ -401,7 +404,6 @@ One level each scan line
 | 20\* | 14,500 | 0.690 | 1,000 | 0.10% albedo |
 | \*Visible Channel | | | | |
 
-<!-- page: 13 -->
 3.2.1.2
 
 System Description
@@ -1034,7 +1036,10 @@ Command Status is a tabulation of the state of the command relays and its comple
 | | 157-221 | Filter Housing Temp. #3, 13 bits x 5 times |
 | | 222-286 | Filter Housing Temp. #4, 13 bits x 5 times |
 | 61 | 27-91 | Patch Temp Expanded, 13 bits x 5 times |
+
+<!-- page: 33 -->
 | | 92-156 | First Stage Temp, 13 bits x 5 times |
+|---:|---|---|
 | | 157-221 | Filter Housing Control Power/Temp, 13 bits x 5 times |
 | | 222-286 | Electronic Calibration DAC, 13 bits x 5 times |
 | | 27-39 | Scan Mirror Temp |
@@ -1060,7 +1065,6 @@ Command Status is a tabulation of the state of the command relays and its comple
 | | 274-286 | Analog Ground |
 | 63 | 27-39 | Line Count |
 
-<!-- page: 33 -->
 <!-- page: 34 -->
 | | 40 | Fill Zero | |
 |---|---|---|---|

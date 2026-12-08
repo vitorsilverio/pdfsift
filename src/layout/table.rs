@@ -84,6 +84,28 @@ pub const RULED_COVER: f32 = 0.9;
 pub const CONT_GAP: f32 = 0.5;
 pub const CONT_ALIGN: f32 = 0.1;
 
+/// A header-only group and the data-only group below it are one table when the gap
+/// between their cores is at most this (em) and their x-extents agree
+/// ([`HEADER_DATA_OVERLAP`]). GPO Economic Indicators p. 14 (`Selected Unemployment
+/// Rates`): the 13-line column header (words) ends 2.2 em above the first data row
+/// (numbers), without a rule in the gap, so [`MERGE_GAP`] left two tables. Separate
+/// tables of a page are 4.79 em or more apart (achado 013).
+pub const HEADER_DATA_GAP: f32 = 3.0;
+
+/// Share of numeric words (a digit and no letter) at or below which a group is a
+/// header (the econi header has 8 of 50 words with digits) and at or above which it
+/// is data (p. 14 rows 100 %; p. 39 rows 69 % by this count, with `2022: I` labels and
+/// every other column a number; headers 5-33 %).
+pub const HEADER_NUMERIC_MAX: f32 = 0.3;
+pub const DATA_NUMERIC_MIN: f32 = 0.6;
+
+/// The data group needs at least [`MIN_MULTI_ROWS`] physical rows: the axis labels under
+/// a chart (GPO Economic Indicators p. 14, `2021 2022 2023 2024 2025` under the
+/// percent labels) are numbers under words too, but one row.
+///
+/// Smaller of the two x-extents that the other must cover to join header and data.
+pub const HEADER_DATA_OVERLAP: f32 = 0.8;
+
 /// A candidate needs this many physical rows with text from two blocks or more
 /// (achado 002: 3 rows minimum, the smallest table of the corpus has 6).
 pub const MIN_MULTI_ROWS: usize = 3;
@@ -413,7 +435,7 @@ pub fn detect_labeled(
         }
     }
     out.sort_by_key(|t| t.blocks.first().copied());
-    out
+    join_header_data(page, out)
 }
 
 /// Smallest number of rows (blocks) a grid needs before a label may join it: two
@@ -706,6 +728,131 @@ fn candidates(
         out.push(g.blocks);
     }
     out
+}
+
+/// A number as GPO prints it: [`is_numeric`] plus the en dash as a minus sign (`–6,535`,
+/// Economic Indicators p. 39).
+fn number_like(text: &str) -> bool {
+    text.chars().any(|c| c.is_ascii_digit())
+        && text
+            .chars()
+            .all(|c| c.is_ascii_digit() || ".,%+-−–()$€R/".contains(c))
+}
+
+/// Share of the words of `ids` that are numbers (a digit, no letter), 0 without words.
+fn numeric_share(blocks: &[Block], ids: &[usize]) -> f32 {
+    let words: Vec<&Word> = ids
+        .iter()
+        .filter_map(|&b| blocks.get(b))
+        .flat_map(|b| &b.lines)
+        .flat_map(|l| &l.words)
+        .filter(|w| w.len > 0)
+        .collect();
+    let numeric = words.iter().filter(|w| number_like(&w.text)).count();
+    if words.is_empty() {
+        0.0
+    } else {
+        numeric as f32 / words.len() as f32
+    }
+}
+
+/// Whether `upper` is the header (words) and `lower` the data (numbers) of one table:
+/// the same x-extent within [`HEADER_DATA_OVERLAP`] of the narrower one.
+fn header_then_data(blocks: &[Block], upper: &Table, lower: &Table) -> bool {
+    let both_layout = matches!(
+        (&upper.body, &lower.body),
+        (Body::Layout { .. }, Body::Layout { .. })
+    );
+    let (Some(u), Some(l)) = (extent(blocks, &upper.blocks), extent(blocks, &lower.blocks)) else {
+        return false;
+    };
+    let common = u.right.min(l.right) - u.left.max(l.left);
+    let narrow = (u.right - u.left).min(l.right - l.left);
+    let size = u.size.max(l.size);
+    both_layout
+        && narrow > 0.0
+        && common >= HEADER_DATA_OVERLAP * narrow
+        && l.top - u.bottom <= HEADER_DATA_GAP * size
+        && l.top >= u.bottom
+        && numeric_share(blocks, &upper.blocks) <= HEADER_NUMERIC_MAX
+        && numeric_share(blocks, &lower.blocks) >= DATA_NUMERIC_MIN
+        && row_count(blocks, &lower.blocks) >= MIN_MULTI_ROWS
+}
+
+/// Joins a header-only layout table with the data-only layout table right below it
+/// ([`header_then_data`]), analysing the two together; the pair stays as it was when the
+/// whole is not a table (a grid or a layout block: the grid is the better outcome).
+fn join_header_data(page: &Page, tables: Vec<Table>) -> Vec<Table> {
+    let mut out: Vec<Table> = Vec::new();
+    for t in tables {
+        if let Some(u) = out.last()
+            && header_then_data(&page.blocks, u, &t)
+        {
+            let blocks: Vec<usize> = {
+                let mut b = u.blocks.clone();
+                b.extend(&t.blocks);
+                b.sort_unstable();
+                b.dedup();
+                b
+            };
+            let lines: Vec<(usize, &crate::layout::Line)> = blocks
+                .iter()
+                .flat_map(|&b| page.blocks[b].lines.iter().map(move |l| (b, l)))
+                .collect();
+            if let Some(body) = analyze(&lines, &page.rules) {
+                out.pop();
+                out.push(Table { blocks, body });
+                continue;
+            }
+        }
+        out.push(t);
+    }
+    out
+}
+
+/// Core extent of the lines of `ids`, with the dominant (largest) size.
+fn extent(blocks: &[Block], ids: &[usize]) -> Option<Group> {
+    let mut g = Group {
+        blocks: ids.to_vec(),
+        top: f32::INFINITY,
+        bottom: f32::NEG_INFINITY,
+        left: f32::INFINITY,
+        right: f32::NEG_INFINITY,
+        size: 0.0,
+    };
+    for l in ids
+        .iter()
+        .filter_map(|&b| blocks.get(b))
+        .flat_map(|b| &b.lines)
+    {
+        let (top, bottom) = core(l);
+        g.top = g.top.min(top);
+        g.bottom = g.bottom.max(bottom);
+        g.left = g.left.min(l.bbox.left);
+        g.right = g.right.max(l.bbox.right);
+        g.size = g.size.max(l.size);
+    }
+    (g.size > 0.0).then_some(g)
+}
+
+/// Distinct baselines (within [`BASELINE_TOL`]) of the lines of `ids`.
+fn row_count(blocks: &[Block], ids: &[usize]) -> usize {
+    let mut ys: Vec<(f32, f32)> = ids
+        .iter()
+        .filter_map(|&b| blocks.get(b))
+        .flat_map(|b| &b.lines)
+        .map(|l| (l.baseline, l.size))
+        .collect();
+    ys.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut n = 0;
+    let mut last: Option<f32> = None;
+    for (y, size) in ys {
+        if last.is_none_or(|l| y - l > BASELINE_TOL * size) {
+            n += 1;
+            last = Some(y);
+        }
+    }
+    n
 }
 
 /// Whether `upper` and `lower` (upper above) are boxed rows of one ruled grid: rules
@@ -1494,6 +1641,9 @@ pub const PART_X_TOL: f32 = 0.5;
 pub struct Shift {
     pub from: f32,
     pub offset: f32,
+    /// The part opened with the table's header again (Chrome `thead`, `longtable`), which
+    /// the join dropped. Without it the part's page has no header of its own.
+    pub repeats_header: bool,
 }
 
 /// A table joined across page breaks (achado 027).
@@ -1658,6 +1808,7 @@ pub fn join(parts: &[(&Page, &Table)]) -> Option<Joined> {
         shifts.push(Shift {
             from: last + step - BASELINE_TOL * size,
             offset,
+            repeats_header: k > 0,
         });
         acc.extend(lines);
     }
@@ -1846,6 +1997,70 @@ mod tests {
             .map(|(i, t)| (*t, x(t), y(i)))
             .collect();
         block(&ls)
+    }
+
+    /// GPO Economic Indicators p. 14: the column header (words, side by side) ends 2.2 em
+    /// above the first data row (numbers), farther than [`MERGE_GAP`], and the two
+    /// came out as two layout blocks.
+    fn header_and_data(gap_rows: f32, data_rows: usize) -> Page {
+        let head = |t: &str, x: f32| block(&[(t, x, 100.0), ("workers", x, 112.0)]);
+        let num = |x: f32, base: f32| {
+            let ls: Vec<(String, f32, f32)> = (0..data_rows)
+                .map(|i| (format!("{}.{}", 3 + i, i), x, base + 12.0 * i as f32))
+                .collect();
+            block(
+                &ls.iter()
+                    .map(|(t, x, b)| (t.as_str(), *x, *b))
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let base = 112.0 + gap_rows;
+        page(vec![
+            head("Period", 50.0),
+            head("Men", 150.0),
+            head("Women", 250.0),
+            num(50.0, base),
+            num(150.0, base),
+            num(250.0, base),
+        ])
+    }
+
+    fn layout_pair() -> Vec<Table> {
+        let layout = |blocks: Vec<usize>| Table {
+            blocks,
+            body: Body::Layout { rows: Vec::new() },
+        };
+        vec![layout(vec![0, 1, 2]), layout(vec![3, 4, 5])]
+    }
+
+    #[test]
+    fn a_header_only_layout_joins_the_data_below_it() {
+        let p = header_and_data(33.0, 4);
+        let out = join_header_data(&p, layout_pair());
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].blocks, vec![0, 1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn header_and_data_stay_apart_when_far_or_when_the_data_is_one_row() {
+        // 8 em of white space: another table.
+        let p = header_and_data(100.0, 4);
+        assert_eq!(join_header_data(&p, layout_pair()).len(), 2);
+        // One row of numbers under words (the axis of a chart): not a table's data.
+        let p = header_and_data(33.0, 1);
+        assert_eq!(join_header_data(&p, layout_pair()).len(), 2);
+    }
+
+    #[test]
+    fn a_grid_below_a_header_is_left_alone() {
+        let p = header_and_data(33.0, 4);
+        let mut t = layout_pair();
+        t[1].body = Body::Grid {
+            align: vec![Align::Left],
+            rows: Vec::new(),
+            header: 1,
+        };
+        assert_eq!(join_header_data(&p, t).len(), 2);
     }
 
     #[test]

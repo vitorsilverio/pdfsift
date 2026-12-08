@@ -17,6 +17,10 @@
 | N4. Sugestão | | Ideia registrada para avaliação futura, sem compromisso de atendimento. |
 | N5. Revisão | | Demanda que volta à fila depois de uma entrega reprovada e mantém o nível original até nova avaliação. |
 | N6. Arquivada | | Demanda encerrada sem atendimento, mantida apenas para consulta. |
+
+<!-- page: 2 -->
+| Nível | Cor | Utilização |
+|---|---|---|
 | N7. Bloqueada | | Demanda que depende de uma resposta externa e não pode andar enquanto ela não chegar. Deve ser revista toda semana. |
 | N8. Em análise | | Demanda ainda sem nível definido. |
 | N9. Repetida | | Demanda igual a outra já cadastrada, a ser unificada com ela. |
@@ -25,7 +29,6 @@
 | N12. Auditoria | | Pedido de verificação feito por área externa, com data marcada. |
 | N13. Treinamento | | Preparação ou participação em treinamento. |
 
-<!-- page: 2 -->
 1.3. Quando duas demandas tiverem o mesmo nível, vale a ordem de chegada. A única exceção é a de nível N0, que passa na frente de todas as outras.
 
 <!-- page: 3 -->
@@ -53,7 +56,10 @@
 | **Publicada** | Demanda já entregue e em uso, mantida na lista até o fechamento mensal do quadro. |
 | **Fechada** | Demanda que passou pelo fechamento mensal e só pode ser consultada, nunca alterada. |
 | **Orçamento** | Demanda que depende de aprovação de verba e fica parada até que a área financeira responda ao pedido feito pela equipe. |
+
+<!-- page: 4 -->
 | **Contrato** | Demanda ligada a um contrato em vigor. |
+|---|---|
 | **Legal** | Demanda que exige parecer da área jurídica antes de qualquer entrega ao solicitante. |
 | **Segurança** | Demanda que trata de vulnerabilidade, acesso indevido ou perda de dados, e deve ser comunicada ao responsável pela segurança no mesmo dia. |
 | **Interna** | Demanda aberta pela própria equipe, sem solicitante externo. |
@@ -74,12 +80,13 @@
 | **Sem dono** | Demanda aberta que ainda não foi atribuída a nenhuma pessoa da equipe e que deve ser distribuída na reunião de segunda-feira. |
 | **Em teste** | Demanda cujo resultado está sendo conferido pela equipe antes de seguir para a homologação com o solicitante. |
 | **Urgente depois** | Demanda marcada como urgente por engano e que voltou ao nível normal depois da conferência feita pelo responsável. |
+
+<!-- page: 5 -->
 | **Aprovada** | Demanda cuja entrega foi aceita pelo solicitante e que aguarda apenas o fechamento. |
+|---|---|
 | **Reprovada** | Demanda cuja entrega foi recusada, com a justificativa registrada no próprio cadastro para consulta da equipe e do solicitante. |
 | **Cobrada** | Demanda que gera cobrança a uma área ou empresa e que deve trazer o centro de custo preenchido. |
 | **Gratuita** | Demanda sem cobrança. |
 | **Recorrente** | Demanda que se repete todo mês, com os mesmos responsáveis e a mesma descrição, apenas com novas datas. |
 
-<!-- page: 4 -->
-<!-- page: 5 -->
 2.2. Os rótulos de apoio podem ser combinados com qualquer nível.

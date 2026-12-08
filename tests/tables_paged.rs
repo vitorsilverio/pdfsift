@@ -37,6 +37,47 @@ fn content(md: &str) -> Vec<String> {
         .collect()
 }
 
+/// A table cut by a page break comes out one table per page, each row after its own page
+/// marker (NOAA KLM guide p. 12-13). The continuation opens with the table's header when
+/// the source repeated it, else its first row is the piece's header row (a GFM table
+/// needs one): this takes the repeated header and the extra delimiter line out, so the
+/// rows can be compared with the source.
+fn without_repeated_headers(md: &str) -> String {
+    let lines: Vec<&str> = md.lines().collect();
+    let mut seen: Vec<&str> = Vec::new();
+    let mut out: Vec<&str> = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        let l = lines[i];
+        // A piece opens a table right after another table (a marker or a blank line,
+        // which the page markers are, between them).
+        let last = out
+            .iter()
+            .rev()
+            .find(|p| !p.is_empty() && !p.starts_with("<!--"));
+        let after_table = last.is_some_and(|p| p.starts_with('|'));
+        let after_break = i > 0 && (lines[i - 1].is_empty() || lines[i - 1].starts_with("<!--"));
+        let delimiter = lines.get(i + 1).is_some_and(|d| d.starts_with("|---"));
+        let empty = l.chars().all(|c| c == '|' || c == ' ');
+        if l.starts_with('|') && delimiter && after_table && after_break {
+            if !(empty || seen.contains(&l)) {
+                out.push(l);
+            }
+            i += 2;
+            continue;
+        }
+        if l.starts_with('|') && delimiter {
+            seen.push(l);
+        }
+        out.push(l);
+        i += 1;
+    }
+    out.join(
+        "
+",
+    )
+}
+
 #[test]
 fn tables_cut_by_page_breaks_match_their_source() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/generated/tables-paged");
@@ -52,12 +93,34 @@ fn tables_cut_by_page_breaks_match_their_source() {
 ",
         )
         .expect("source.md has front matter");
-    assert_eq!(content(&md), content(body), "output:\n{md}");
+    assert_eq!(
+        content(&without_repeated_headers(&md)),
+        content(body),
+        "output:
+{md}"
+    );
 
     let lines = content(&md);
-    // One header per table: the one repeated on page 2 is dropped.
+    // The header comes again on the table's second page, after its page marker.
     let headers = lines.iter().filter(|l| l.starts_with("| Nível |")).count();
-    assert_eq!(headers, 1, "repeated header kept:\n{md}");
+    assert_eq!(
+        headers, 2,
+        "header per page:
+{md}"
+    );
+    // Row N7 is on page 2, under the header again (the page marker, when on, sits
+    // between the two tables).
+    let second = md
+        .rsplit_once("| Nível | Cor | Utilização |")
+        .expect("header")
+        .1;
+    assert!(
+        second.trim_start().starts_with(
+            "|---|---|---|
+| N7."
+        ),
+        "{md}"
+    );
     // The colour column is a column of its own, empty, and no row lost its first cell.
     assert!(lines.contains(&"| Nível | Cor | Utilização |".to_string()));
     assert!(
