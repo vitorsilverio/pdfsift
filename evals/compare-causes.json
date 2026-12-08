@@ -1,0 +1,16 @@
+{
+ "census-a4a-p90-2015": "figura em comentário HTML (linha única) + pontilhado",
+ "census-heading-income-inequality": "linhas longas (parágrafo por linha)",
+ "census-nativity-second": "linhas longas (parágrafo por linha)",
+ "arbor-dypsis-decaryi": "sintaxe de tabela (diferença pequena)",
+ "arbor-footnote-doi": "rodapé corrido removido (conteúdo perdido)",
+ "elec-barrier-6": "alcance do contexto: lista longe do título",
+ "elec-objective-3": "alcance do contexto: lista longe do título",
+ "arxiv-dewey-third": "alcance do contexto: lista longe do título",
+ "usgs-criterion-3": "alcance do contexto: lista longe do título",
+ "manut-heading-33": "linhas longas (parágrafo por linha)",
+ "f1040es-std-deduction": "tabela com pontilhado (células vazias)",
+ "slides-en-94pct": "linhas longas (parágrafo por linha)",
+ "slides-es-centros": "linhas longas (parágrafo por linha)",
+ "arxiv-meanflowse-wer": "linhas longas (parágrafo por linha)"
+}
