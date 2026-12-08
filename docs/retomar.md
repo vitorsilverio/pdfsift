@@ -5,14 +5,13 @@ Estado atual para retomar uma sessão interrompida. Atualize ao fim de cada roda
 ## Prioridade (definida pelo usuário em 2026-11-29)
 Não precisamos ser perfeitos: **bom o bastante para ser a melhor opção**. Primeiro, ser claramente melhor que `pdftotext` e publicar rápido (alfa 0.1.0); depois, subir versões com melhorias.
 
-## Rodada atual (2026-12-08): 1.1.0 publicada; experimento com agentes continua
-A 1.1.0 está em todos os canais, e as correções seguintes estão na `main` (para uma 1.1.1). Critério do usuário: agentes com pdfsift devem ser **mais certeiros e mais baratos** que o fluxo padrão. O registro completo está em `evals/agents/diario.md`. Até aqui:
+## Rodada atual (2026-12-08): 1.1.2 publicada; experimento com agentes continua
+A 1.1.2 está em todos os canais (1.1.0, 1.1.1 e 1.1.2 no mesmo dia). Rodada 5 com o Haiku feita (20/20, custo igual ao da rodada 3 depois das correções da 1.1.2). Publicação: disparar PyPI e crates.io com `--ref main` (o ambiente de deploy recusa a tag); o runner macOS arm64 costuma ficar sem máquina, e aí é só repetir. Critério do usuário: agentes com pdfsift devem ser **mais certeiros e mais baratos** que o fluxo padrão. O registro completo está em `evals/agents/diario.md`. Até aqui:
 - **Mais barato:** confirmado nas tarefas difíceis e nas armadilhas (rodada 4: −8% de tokens na média, −54% de chamadas).
 - **Mais certeiro:** o Haiku desconfia das armadilhas do pdftotext e se recupera pagando tokens. Só o Nemotron (gratuito) errou pelo caminho padrão (1 caso, rodada 4b).
 
 Próximos passos:
 1. Rodada 5 com o Nemotron nas 12 tarefas de `tasks-round4.json` (`opencode_sandbox.py`). A cota do OpenRouter (50 requisições/dia) renova às 00:00 UTC; cabem cerca de 5 tarefas por dia, nas duas condições.
-2. Rodada 5 com o Haiku, repetindo as tarefas das rodadas 2 e 3, para a curva antes/depois.
 3. Blocos de layout entre páginas: ainda saem inteiros na primeira página.
 4. Custo do cabeçalho repetido nas tabelas do Census (a cada página onde o PDF o repete).
 5. Fontes não embutidas: a saída difere entre plataformas (`docs/questoes-abertas.md`).
