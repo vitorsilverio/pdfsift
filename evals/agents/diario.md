@@ -161,3 +161,15 @@ Mesma caixa de areia da 3b, binário `69ae92c`. O plano: 3 tarefas da rodada 4. 
 - **Cabeçalho de tabela de layout separado dos dados** (`5f8baaf`; econi p.14): os dois blocos viram um só quando o de cima é texto e o de baixo é número.
 - **Pontos de guia fora do texto** (`71820f2`; ruído do 1040-ES): saem dos parágrafos e dos blocos de layout, mas continuam visíveis para a detecção de tabelas (removê-los antes desfazia a tabela de vencimentos do 1040-ES). Census P60-279: −8,4% de tokens; 1040-ES: −9,2%; corpus inteiro: −2,4%.
 - **Ainda aberto:** a lista do 1040-ES para quem não é casado (`$2,050 $4,100` separados dos rótulos) é erro de estrutura, não de ruído.
+
+## Publicação da 1.1.0 e correções seguintes (2026-12-08)
+
+- **1.1.0 publicada** em todos os canais (GitHub Release, npm, Homebrew, PyPI, crates.io). A publicação esbarrou em três coisas que não eram código:
+  - **Saída diferente no Linux** em três PDFs com fontes não embutidas (NASA TN D-4349, guia KLM, booklet NOAA-N). O PDFium desenha essas fontes com uma fonte do sistema, cuja métrica muda entre Windows e Linux: uma referência partiu em dois, linhas de status trocaram de ordem. Reproduzido no WSL com o PDFium da CI. Esses três PDFs agora são comparados só no Windows. Isso é uma **ameaça à validade** do experimento: as rodadas rodaram no Windows, e um agente no Linux leria uma saída um pouco diferente nesses documentos.
+  - **Timeout de rede** do runner macOS x86_64 ao verificar a atestação do PDFium.
+  - **Fila sem runner macOS arm64** no PyPI, cancelada depois de 15 min.
+  As duas últimas resolveram com um rerun.
+- **JSON `continued` nas tabelas:** o pedaço de tabela que continua de outra página vem marcado. O `find` usa essa marca em vez de adivinhar pela forma do cabeçalho.
+- **1040-ES, lista para quem não é casado** (aberto desde a rodada 4): com só duas linhas, ela ficava abaixo do mínimo de 3 da detecção de tabelas. A exceção vale para linhas com pontos de guia; com menos de 3 linhas, só contam as fronteiras onde o agrupamento separou blocos. Agora sai `| 65 or older or blind | $2,050 |`, como a lista de quem é casado. Nenhuma outra mudança no corpus.
+- **Legenda dentro da tabela** (12 tabelas do guia KLM, achada ao conferir o `find "channel 13"`): a árvore de estrutura punha a legenda centrada numa célula da primeira linha. A legenda virava o cabeçalho, e o cabeçalho real virava linha de dados. Agora sai como legenda.
+- **Frase sem resultado no `find`:** `"channel 13"` não acha `Channel No. 13`, e um agente via MCP que passa a pergunta como uma string cai nisso. A mensagem agora diz como buscar as palavras separadas.
