@@ -33,7 +33,7 @@ Sec. 101. Discretionary spending limits. Sec. 102. Special adjustments for fisca
 
 TITLE II—BUDGET ENFORCEMENT IN THE HOUSE OF REPRESENTATIVES
 
-Sec. 111. Authority for Fiscal Year 2024 Budget Resolution in the House of Rep-resentatives.
+Sec. 111. Authority for Fiscal Year 2024 Budget Resolution in the House of Representatives.
 
 Sec. 112. Limitation on Advance Appropriations in the House of Representatives. Sec. 113. Exercise of rulemaking powers.
 
@@ -67,7 +67,7 @@ TITLE IV—TERMINATION OF SUSPENSION OF PAYMENTS ON FEDERAL
 
 STUDENT LOANS; RESUMPTION OF ACCRUAL OF INTEREST AND COL-LECTIONS
 
-Sec. 271. Termination of suspension of payments on Federal student loans; resump-tion of accrual of interest and collections.
+Sec. 271. Termination of suspension of payments on Federal student loans; resumption of accrual of interest and collections.
 
 DIVISION C—GROW THE ECONOMY
 
@@ -153,7 +153,7 @@ Control of 1985 is
 
 tional new budget authority; and
 
-‘‘(XII) for fiscal year 2025, $1,630,000,000 in addi-tional new budget authority.’’.
+‘‘(XII) for fiscal year 2025, $1,630,000,000 in additional new budget authority.’’.
 
 - (2) HEALTH CARE FRAUD AND ABUSE CONTROL.—Section 251(b)(2)(C)(i) of such Act is amended—
       - (A) in subclause (IX), by striking ‘‘and’’ at the end;
@@ -162,7 +162,7 @@ tional new budget authority; and
 
 tional new budget authority; and
 
-‘‘(XII) for fiscal year 2025, $630,000,000 in addi-tional new budget authority.’’.
+‘‘(XII) for fiscal year 2025, $630,000,000 in additional new budget authority.’’.
 
 - (3) DISASTER FUNDING.—Section 251(b)(2)(D)(i) of such Act is amended—
       - (A) in the matter preceding subclause (I), by striking ‘‘for fiscal years 2012 through 2021’’ and inserting ‘‘for fiscal years 2024 and 2025’’; and
@@ -188,9 +188,9 @@ ASSESS-
 - (B) in subclause (IV), by striking the period and inserting a semicolon; and
 - (C) by inserting after subclause (IV) the following:
 
-‘‘(V) for fiscal year 2024, $265,000,000 in addi-tional new budget authority; and
+‘‘(V) for fiscal year 2024, $265,000,000 in additional new budget authority; and
 
-‘‘(VI) for fiscal year 2025, $271,000,000 in addi-tional new budget authority.’’.
+‘‘(VI) for fiscal year 2025, $271,000,000 in additional new budget authority.’’.
 
 - (c) CONFORMING AMENDMENTS RELATING TO SEQUESTRATION
 
@@ -213,7 +213,7 @@ TOXIC
 
 EXPOSURES
 
-FUND.—In addition to amounts otherwise available for such pur-poses, there are appropriated, out of any money in the Treasury not otherwise appropriated, for investment in the delivery of vet-erans’ health care associated with exposure to environmental haz-ards, the expenses incident to the delivery of veterans’ health care and benefits associated with exposure to environmental hazards, and medical and other research relating to exposure to environ-mental hazards, as authorized by section 324 of title 38, United States Code—
+FUND.—In addition to amounts otherwise available for such purposes, there are appropriated, out of any money in the Treasury not otherwise appropriated, for investment in the delivery of veterans’ health care associated with exposure to environmental hazards, the expenses incident to the delivery of veterans’ health care and benefits associated with exposure to environmental hazards, and medical and other research relating to exposure to environmental hazards, as authorized by section 324 of title 38, United States Code—
 
 - (1) $20,268,000,000, which shall become available on October 1, 2023, and shall remain available until September 30, 2028; and
 - (2) $24,455,000,000, which shall become available on October 1, 2024, and shall remain available until September 30, 2029.
@@ -231,7 +231,7 @@ COMMERCE
 
 NON-
 
-- (1) IN GENERAL.—In addition to amounts otherwise avail-able, there is appropriated to the Department of Commerce Nonrecurring Expenses Fund for fiscal year 2023, out of any money
+- (1) IN GENERAL.—In addition to amounts otherwise available, there is appropriated to the Department of Commerce Nonrecurring Expenses Fund for fiscal year 2023, out of any money
 
 $22,000,000,000, to remain available until expended, of which— in the
 
@@ -239,15 +239,15 @@ Treasury not otherwise appropriated,
 
 - (A) $11,000,000,000 is to carry out programs related to Government efficiencies in fiscal year 2024; and
 - (B) $11,000,000,000 is to carry out programs related to Government efficiencies in fiscal year 2025.
-- (2) LIMITATION ON TRANSFER.—Funds provided by para-graph (1) shall not be subject to any transfer authority provided by law.
+- (2) LIMITATION ON TRANSFER.—Funds provided by paragraph (1) shall not be subject to any transfer authority provided by law.
 
 Applicability.
 
 - (3) REPORT REQUIREMENTS.—Reporting requirements in section 111(a) of division B of Public Law 116–93 shall apply to funds provided by paragraph (1).
-- (4) STATUTORY PAYGO SCORECARDS.—The budgetary effects of this subsection shall not be entered on either PAYGO score-card maintained pursuant to section 4(d) of the Statutory Pay As-You-Go Act of 2010.
+- (4) STATUTORY PAYGO SCORECARDS.—The budgetary effects of this subsection shall not be entered on either PAYGO scorecard maintained pursuant to section 4(d) of the Statutory Pay As-You-Go Act of 2010.
 - (5) SENATE PAYGO SCORECARDS.—The budgetary effects of this subsection and each succeeding division shall not be entered on any PAYGO scorecard maintained for purposes of section 4106 of H. Con. Res. 71 (115th Congress).
 
-(6) standing Rule 3 of the Budget Scorekeeping Guidelines set forth in the joint explanatory statement of the committee of conference accompanying Conference Report 105–217 and sec-tion 250(c)(7) and (c)(8) of the Balanced Budget and Emergency Deficit Control Act of 1985, the budgetary effects of this sub-section shall be estimated for purposes of section 251 of such Act and as appropriations for discretionary accounts for pur-poses of the allocation to the Committee on Appropriations pursuant to section 302(a) of the Congressional Budget Act of 1974 and the concurrent resolution on the budget.
+(6) standing Rule 3 of the Budget Scorekeeping Guidelines set forth in the joint explanatory statement of the committee of conference accompanying Conference Report 105–217 and section 250(c)(7) and (c)(8) of the Balanced Budget and Emergency Deficit Control Act of 1985, the budgetary effects of this subsection shall be estimated for purposes of section 251 of such Act and as appropriations for discretionary accounts for purposes of the allocation to the Committee on Appropriations pursuant to section 302(a) of the Congressional Budget Act of 1974 and the concurrent resolution on the budget.
 
 CLASSIFICATION
 
@@ -283,11 +283,11 @@ Section 251 of the Balanced Budget and Emergency Deficit Control Act of 1985 is 
 
 ‘‘(1) IN GENERAL.—Subject to paragraph (3), if on or after January 1, 2024, there is in effect an Act making continuing appropriations for part of fiscal year 2024 for any discretionary budget account, the discretionary spending limits specified in subsection (c)(9) for fiscal year 2024 shall be adjusted in the final sequestration report, in accordance with paragraph (2), as follows:
 
-‘‘(A) For the revised security category, the amount that is equal to the total budget authority for such category for base funding, as published in the Congressional Budget Office cost estimate for the applicable appropriations Acts for the preceding fiscal year (table 1–S of H.R. 2617, pub-lished on December 21, 2022), reduced by one percent.
+‘‘(A) For the revised security category, the amount that is equal to the total budget authority for such category for base funding, as published in the Congressional Budget Office cost estimate for the applicable appropriations Acts for the preceding fiscal year (table 1–S of H.R. 2617, published on December 21, 2022), reduced by one percent.
 
-‘‘(B) For the revised non-security category, the amount that is equal to the total budget authority for such category for base funding as published in the Congressional Budget Office cost estimate for the applicable appropriations Acts for the preceding fiscal year (table 1–S of H.R. 2617, pub-lished on December 21, 2022), reduced by one percent. ‘‘(2) FINAL REPORT; SEQUESTRATION ORDER.—If the condi-tions specified in paragraph (1) are met during fiscal year 2024, the final sequestration report for such fiscal year pursu-ant to section 254(f)(1) and any order pursuant to section 254(f)(5) shall be issued on the earlier of—
+‘‘(B) For the revised non-security category, the amount that is equal to the total budget authority for such category for base funding as published in the Congressional Budget Office cost estimate for the applicable appropriations Acts for the preceding fiscal year (table 1–S of H.R. 2617, published on December 21, 2022), reduced by one percent. ‘‘(2) FINAL REPORT; SEQUESTRATION ORDER.—If the conditions specified in paragraph (1) are met during fiscal year 2024, the final sequestration report for such fiscal year pursuant to section 254(f)(1) and any order pursuant to section 254(f)(5) shall be issued on the earlier of—
 
-‘‘(A) 10 days, not including weekends and holidays, for the Congressional Budget Office and 15 days, not including weekends and holidays, for the Office of Manage-ment and Budget and the President, after the enactment into law of annual full-year appropriations for all budget accounts that normally receive such annual appropriations (or the enactment of the applicable full-year appropriations Acts without any provision for such accounts); or
+‘‘(A) 10 days, not including weekends and holidays, for the Congressional Budget Office and 15 days, not including weekends and holidays, for the Office of Management and Budget and the President, after the enactment into law of annual full-year appropriations for all budget accounts that normally receive such annual appropriations (or the enactment of the applicable full-year appropriations Acts without any provision for such accounts); or
 
 ‘‘(B) April 30, 2024. ‘‘(3) REVERSAL.—If, after January 1, 2024, there are enacted into law each of the full year discretionary appropriation Acts, then the adjustment to the applicable discretionary spending limits in paragraph (1) shall have no force or effect, and the discretionary spending limits for the revised security category and revised nonsecurity category for the applicable fiscal year shall be such limits as in effect on December 31 of the applicable fiscal year. ‘‘(e) REVISED DISCRETIONARY SPENDING LIMITS FOR FISCAL YEAR
 
@@ -296,11 +296,11 @@ Section 251 of the Balanced Budget and Emergency Deficit Control Act of 1985 is 
 <!-- page: 8 -->
 ‘‘(1) IN GENERAL.—Subject to paragraph (3), if on or after January 1, 2025, there is in effect an Act making continuing appropriations for part of fiscal year 2025 for any discretionary budget account, the discretionary spending limits specified in subsection (c)(10) for fiscal year 2025 shall be adjusted in the final sequestration report, in accordance with paragraph (2), as follows:
 
-‘‘(A) for the revised security category, the amount cal-culated for such category in section (d)(1)(A); and
+‘‘(A) for the revised security category, the amount calculated for such category in section (d)(1)(A); and
 
-‘‘(B) for the revised non-security category, the amount calculated for each category in section (d)(1)(B). ‘‘(2) FINAL REPORT; SEQUESTRATION ORDER.—If the condi-tions specified in paragraph (1) are met during fiscal year 2025, the final sequestration report for such fiscal year pursu-ant to section 254(f)(1) and any order pursuant to section 254(f)(5) shall be issued on the earlier of—
+‘‘(B) for the revised non-security category, the amount calculated for each category in section (d)(1)(B). ‘‘(2) FINAL REPORT; SEQUESTRATION ORDER.—If the conditions specified in paragraph (1) are met during fiscal year 2025, the final sequestration report for such fiscal year pursuant to section 254(f)(1) and any order pursuant to section 254(f)(5) shall be issued on the earlier of—
 
-‘‘(A) 10 days, not including weekends and holidays, for the Congressional Budget Office, and 15 days, not including weekends and holidays, for the Office of Manage-ment and Budget and the President, after the enactment into law of annual full-year appropriations for all budget accounts that normally receive such annual appropriations (or the enactment of the applicable full-year appropriations Acts without any provision for such accounts); or
+‘‘(A) 10 days, not including weekends and holidays, for the Congressional Budget Office, and 15 days, not including weekends and holidays, for the Office of Management and Budget and the President, after the enactment into law of annual full-year appropriations for all budget accounts that normally receive such annual appropriations (or the enactment of the applicable full-year appropriations Acts without any provision for such accounts); or
 
 ‘‘(B) April 30, 2025. ‘‘(3) REVERSAL.—If, after January 1, 2025, there are enacted into law each of the full year discretionary appropriation Acts, then the adjustment to the applicable discretionary spending limits in paragraph (1) shall have no force or effect, and the discretionary spending limits for the revised security category and revised nonsecurity category for the applicable fiscal year shall be such limits as in effect on December 31 of the applicable fiscal year.’’.
 
@@ -308,12 +308,12 @@ SEC. 103. BUDGETARY TREATMENT OF PREVIOUSLY ENACTED EMER-
 
 GENCY REQUIREMENTS.
 
-- (a) IN GENERAL.—Notwithstanding section 905(c) of division J of Public Law 117–58 and section 23005(c) of division B of Public Law 117–159, Rule 3 of the Budget Scorekeeping Guidelines set forth in the joint explanatory statement of the committee of con-ference accompanying Conference Report 105–217, and sections 250(c)(7) and (c)(8) of the Balanced Budget and Emergency Deficit Control Act of 1985, the budgetary effects for any fiscal year for the amounts specified in subsection (b) shall not count for purposes of section 251 of such Act.
+- (a) IN GENERAL.—Notwithstanding section 905(c) of division J of Public Law 117–58 and section 23005(c) of division B of Public Law 117–159, Rule 3 of the Budget Scorekeeping Guidelines set forth in the joint explanatory statement of the committee of conference accompanying Conference Report 105–217, and sections 250(c)(7) and (c)(8) of the Balanced Budget and Emergency Deficit Control Act of 1985, the budgetary effects for any fiscal year for the amounts specified in subsection (b) shall not count for purposes of section 251 of such Act.
 - (b) AMOUNTS.—The amounts specified in this subsection are—
-      - (1) amounts designated by the Congress as being for an emergency requirement pursuant to section 4001(a)(1) and sec-tion 4001(b) of S. Con. Res. 14 (117th Congress), the concurrent resolution on the budget for fiscal year 2022, in division B of the Bipartisan Safer Communities Act (Public Law 117– 159);
+      - (1) amounts designated by the Congress as being for an emergency requirement pursuant to section 4001(a)(1) and section 4001(b) of S. Con. Res. 14 (117th Congress), the concurrent resolution on the budget for fiscal year 2022, in division B of the Bipartisan Safer Communities Act (Public Law 117– 159);
       - (2) amounts designated by the Congress as an emergency requirement pursuant to section 251(b) of the Balanced Budget and Emergency Deficit Control Act of 1985 in division J of the Infrastructure Investment and Jobs Act (Public Law 117– 58); and
 <!-- page: 9 -->
-- (3) amounts designated by the Congress as being for an emergency requirement pursuant to section 4001(a)(1) and sec-tion 4001(b) of S. Con. Res. 14 (117th Congress), the concurrent resolution on the budget for fiscal year 2022, and section 1(e) of H. Res. 1151 (117th Congress) in section 443(b) in division G of the Consolidated Appropriations Act, 2023 (Public Law 117–328).
+- (3) amounts designated by the Congress as being for an emergency requirement pursuant to section 4001(a)(1) and section 4001(b) of S. Con. Res. 14 (117th Congress), the concurrent resolution on the budget for fiscal year 2022, and section 1(e) of H. Res. 1151 (117th Congress) in section 443(b) in division G of the Consolidated Appropriations Act, 2023 (Public Law 117–328).
 
 ## TITLE II—BUDGET ENFORCEMENT IN THE HOUSE OF REPRESENTATIVES
 
@@ -321,20 +321,20 @@ GENCY REQUIREMENTS.
 
 IN THE HOUSE OF REPRESENTATIVES.
 
-- (a) FISCAL YEAR 2024.—For the purpose of enforcing the Congressional Budget Act of 1974 for fiscal year 2024, the alloca-tions, aggregates, and levels provided for in subsection (b) shall apply in the House of Representatives in the same manner as for a concurrent resolution on the budget for fiscal year 2024 with appropriate budgetary levels for fiscal year 2024 and for fiscal years 2025 through 2033.
+- (a) FISCAL YEAR 2024.—For the purpose of enforcing the Congressional Budget Act of 1974 for fiscal year 2024, the allocations, aggregates, and levels provided for in subsection (b) shall apply in the House of Representatives in the same manner as for a concurrent resolution on the budget for fiscal year 2024 with appropriate budgetary levels for fiscal year 2024 and for fiscal years 2025 through 2033.
 
 Applicability.
 
-- (b) COMMITTEE ALLOCATIONS, AGGREGATES, AND LEVELS.—In the House of Representatives, the Chair of the Committee on the Budget shall submit a statement for publication in the Congres-sional Record as soon as practicable containing—
+- (b) COMMITTEE ALLOCATIONS, AGGREGATES, AND LEVELS.—In the House of Representatives, the Chair of the Committee on the Budget shall submit a statement for publication in the Congressional Record as soon as practicable containing—
 
 Congressional Record, publication.
 
-- (1) for the Committee on Appropriations, committee alloca-tions for fiscal year 2024 consistent with discretionary spending limits set forth in section 251(c)(9) of the Balanced Budget and Emergency Deficit Control Act of 1985, as added by this Act, and the outlays flowing therefrom, and committee alloca-tions for fiscal year 2024 for current law mandatory budget authority and outlays, for the purpose of enforcing section 302 of the Congressional Budget Act of 1974;
-- (2) for all committees of the House of Representatives other than the Committee on Appropriations, committee allocations for fiscal year 2024 and for the period of fiscal years 2025 through 2033 consistent with the most recent baseline of the Congressional Budget Office, as adjusted, to the extent prac-ticable, for the budgetary effects of any provision of law enacted during the period beginning on the date such baseline is issued and ending on the date of submission of such statement, for the purpose of enforcing section 302 of the Congressional Budget Act of 1974;
-- (3) aggregate spending levels for fiscal year 2024 in accord-ance with the allocations established under paragraphs (1) and (2), for the purpose of enforcing section 311 of the Congres-sional Budget Act of 1974; and
+- (1) for the Committee on Appropriations, committee allocations for fiscal year 2024 consistent with discretionary spending limits set forth in section 251(c)(9) of the Balanced Budget and Emergency Deficit Control Act of 1985, as added by this Act, and the outlays flowing therefrom, and committee allocations for fiscal year 2024 for current law mandatory budget authority and outlays, for the purpose of enforcing section 302 of the Congressional Budget Act of 1974;
+- (2) for all committees of the House of Representatives other than the Committee on Appropriations, committee allocations for fiscal year 2024 and for the period of fiscal years 2025 through 2033 consistent with the most recent baseline of the Congressional Budget Office, as adjusted, to the extent practicable, for the budgetary effects of any provision of law enacted during the period beginning on the date such baseline is issued and ending on the date of submission of such statement, for the purpose of enforcing section 302 of the Congressional Budget Act of 1974;
+- (3) aggregate spending levels for fiscal year 2024 in accordance with the allocations established under paragraphs (1) and (2), for the purpose of enforcing section 311 of the Congressional Budget Act of 1974; and
 - (4) aggregate revenue levels for fiscal year 2024 and for the period of fiscal years 2025 through 2033 consistent with the most recent baseline of the Congressional Budget Office, as adjusted, to the extent practicable, for the budgetary effects of any provision of law enacted during the period beginning on the date such baseline is issued and ending on the date of submission of such statement, for the purpose of enforcing section 311 of the Congressional Budget Act of 1974.
 <!-- page: 10 -->
-      - (c) ADJUSTMENTS.—The Chair of the Committee on the Budget of the House of Representatives may adjust the allocations, aggre-gates, and other budgetary levels included in the statement referred to in subsection (b)—
+      - (c) ADJUSTMENTS.—The Chair of the Committee on the Budget of the House of Representatives may adjust the allocations, aggregates, and other budgetary levels included in the statement referred to in subsection (b)—
             - (1) to reflect changes resulting from the Congressional Budget Office’s updates to its baseline for fiscal years 2024 through 2033; or
             - (2) for any bill, joint resolution, amendment, or conference report by the amounts provided in such measure if such measure would not increase the deficit for either of the following time periods: fiscal year 2024 to fiscal year 2028 or fiscal year 2024 to fiscal year 2033.
       - (d) EXPIRATION.—Subsections (a) through (c) shall no longer apply if a concurrent resolution on the budget for fiscal year 2024 is agreed to by the Senate and House of Representatives.
@@ -343,15 +343,15 @@ SEC. 112. LIMITATION ON ADVANCE APPROPRIATIONS IN THE HOUSE
 
 OF REPRESENTATIVES.
 
-- (a) IN GENERAL.—In the House of Representatives, except as provided in subsection (b), any general appropriation bill or bill or joint resolution continuing appropriations, or amendment thereto or conference report thereon, may not provide an advance appropria-tion.
-- (b) EXCEPTIONS.—An advance appropriation may be provided for programs, activities or accounts identified in lists submitted for printing in the Congressional Record by the Chair of the Com-mittee on the Budget—
+- (a) IN GENERAL.—In the House of Representatives, except as provided in subsection (b), any general appropriation bill or bill or joint resolution continuing appropriations, or amendment thereto or conference report thereon, may not provide an advance appropriation.
+- (b) EXCEPTIONS.—An advance appropriation may be provided for programs, activities or accounts identified in lists submitted for printing in the Congressional Record by the Chair of the Committee on the Budget—
 
 Congressional Record, publication.
 
 - (1) for fiscal year 2025, under the heading **‘‘ACCOUNTS IDENTIFIED FOR ADVANCE APPROPRIATIONS’’** in an aggregate amount not to exceed $28,852,000,000 in new budget authority;
 - (2) for fiscal year 2025, under the heading **‘‘VETERANS ACCOUNTS IDENTIFIED FOR ADVANCE APPROPRIATIONS’’**; and
 - (3) for fiscal year 2025, under the heading **‘‘INDIAN HEALTH ACCOUNTS IDENTIFIED FOR ADVANCE APPROPRIATIONS’’** in an aggregate amount not to exceed the total budget authority provided for such accounts for fiscal year 2024 in bills or joint resolutions making appropriations for fiscal year 2024.
-- (c) DEFINITION.—The term ‘‘advance appropriation’’ means any new discretionary budget authority provided in a general appropria-tion bill or bill or joint resolution continuing appropriations for fiscal year 2024, or any amendment thereto or conference report thereon, that first becomes available following fiscal year 2024.
+- (c) DEFINITION.—The term ‘‘advance appropriation’’ means any new discretionary budget authority provided in a general appropriation bill or bill or joint resolution continuing appropriations for fiscal year 2024, or any amendment thereto or conference report thereon, that first becomes available following fiscal year 2024.
 - (d) EXPIRATION.—The preceding subsections of this section shall expire if a concurrent resolution on the budget for fiscal year 2024 is agreed to by the Senate and the House of Representatives pursuant to section 301 of the Congressional Budget Act of 1974.
 
 SEC. 113. EXERCISE OF RULEMAKING POWERS.
@@ -377,14 +377,14 @@ Applicability.
 Congressional Record, publication. Time periods.
 
 - (1) for the Committee on Appropriations of the Senate, committee allocations for fiscal year 2024 consistent with the discretionary spending limits set forth in section 251(c) of the Balanced Budget and Emergency Deficit Control Act of 1985, as amended by this Act, and the outlays flowing therefrom, for the purpose of enforcing section 302 of the Congressional Budget Act of 1974;
-- (2) for all committees other than the Committee on Appro-priations, committee allocations for fiscal years 2024, 2024 through 2028, and 2024 through 2033, consistent with the May 2023 baseline of the Congressional Budget Office, as adjusted for the budgetary effects of any provision of law enacted during the period beginning on the date such baseline was issued and ending on the date of submission of such statement, for the purpose of enforcing section 302 of the Congressional Budget Act of 1974 (2 U.S.C. 633);
-- (3) aggregate spending levels for fiscal year 2024 in accord-ance with the allocations established under paragraphs (1) and (2), for the purpose of enforcing section 311 of the Congres-sional Budget Act of 1974 (2 U.S.C. 642);
+- (2) for all committees other than the Committee on Appropriations, committee allocations for fiscal years 2024, 2024 through 2028, and 2024 through 2033, consistent with the May 2023 baseline of the Congressional Budget Office, as adjusted for the budgetary effects of any provision of law enacted during the period beginning on the date such baseline was issued and ending on the date of submission of such statement, for the purpose of enforcing section 302 of the Congressional Budget Act of 1974 (2 U.S.C. 633);
+- (3) aggregate spending levels for fiscal year 2024 in accordance with the allocations established under paragraphs (1) and (2), for the purpose of enforcing section 311 of the Congressional Budget Act of 1974 (2 U.S.C. 642);
 - (4) aggregate revenue levels for fiscal years 2024, 2024 through 2028, and 2024 through 2033, consistent with the May 2023 baseline of the Congressional Budget Office, as adjusted for the budgetary effects of any provision of law enacted during the period beginning on the date such baseline was issued and ending on the date of submission of such statement, for the purpose of enforcing section 311 of the Congressional Budget Act of 1974 (2 U.S.C. 642);
-- (5) levels of Social Security revenues and outlays for fiscal years 2024, 2024 through 2028, and 2024 through 2033, con-sistent with the May 2023 baseline of the Congressional Budget Office, as adjusted for the budgetary effects of any provision of law enacted during the period beginning on the date such baseline was issued and ending on the date of submission of such statement, for the purpose of enforcing sections 302 and 311 of the Congressional Budget Act of 1974 (2 U.S.C. 633, 642); and
+- (5) levels of Social Security revenues and outlays for fiscal years 2024, 2024 through 2028, and 2024 through 2033, consistent with the May 2023 baseline of the Congressional Budget Office, as adjusted for the budgetary effects of any provision of law enacted during the period beginning on the date such baseline was issued and ending on the date of submission of such statement, for the purpose of enforcing sections 302 and 311 of the Congressional Budget Act of 1974 (2 U.S.C. 633, 642); and
 <!-- page: 12 -->
       - (6) a statement under the heading ‘‘Accounts Identified for Advance Appropriations’’ for the purpose of enforcing section 123 of this title.
-      - (c) ADDITIONAL MATTER.—The statement referred to in sub-section (b) may also include for fiscal year 2024 the deficit-neutral reserve fund in section 3003 of S. Con. Res. 14 (117th Congress), the concurrent resolution on the budget for fiscal year 2022, updated by 2 fiscal years.
-      - (d) EXPIRATION.—This section shall expire if a concurrent reso-lution on the budget for fiscal year 2024 is agreed to by the Senate and the House of Representatives pursuant to section 301 of the Congressional Budget Act of 1974 (2 U.S.C. 632).
+      - (c) ADDITIONAL MATTER.—The statement referred to in subsection (b) may also include for fiscal year 2024 the deficit-neutral reserve fund in section 3003 of S. Con. Res. 14 (117th Congress), the concurrent resolution on the budget for fiscal year 2022, updated by 2 fiscal years.
+      - (d) EXPIRATION.—This section shall expire if a concurrent resolution on the budget for fiscal year 2024 is agreed to by the Senate and the House of Representatives pursuant to section 301 of the Congressional Budget Act of 1974 (2 U.S.C. 632).
 
 Time periods.
 
@@ -409,28 +409,28 @@ Congressional
 Record that
 
 - (1) for the Committee on Appropriations of the Senate, committee allocations for fiscal year 2025 consistent with the discretionary spending limits set forth in section 251(c) of the Balanced Budget and Emergency Deficit Control Act of 1985, as amended by this Act, and the outlays flowing therefrom, for the purpose of enforcing section 302 of the Congressional Budget Act of 1974 (2 U.S.C. 633);
-- (2) for all committees other than the Committee on Appro-priations, committee allocations for fiscal years 2025, 2025 through 2029, and 2025 through 2034 consistent with the most recent baseline of the Congressional Budget Office, as adjusted for the budgetary effects of any provision of law enacted during the period beginning on the date such baseline is issued and ending on the date of submission of such statement, for the purpose of enforcing section 302 of the Congressional Budget Act of 1974 (2 U.S.C. 633);
-- (3) aggregate spending levels for fiscal year 2025 in accord-ance with the allocations established under paragraphs (1) and (2), for the purpose of enforcing section 311 of the Congres-sional Budget Act of 1974 (2 U.S.C. 642);
+- (2) for all committees other than the Committee on Appropriations, committee allocations for fiscal years 2025, 2025 through 2029, and 2025 through 2034 consistent with the most recent baseline of the Congressional Budget Office, as adjusted for the budgetary effects of any provision of law enacted during the period beginning on the date such baseline is issued and ending on the date of submission of such statement, for the purpose of enforcing section 302 of the Congressional Budget Act of 1974 (2 U.S.C. 633);
+- (3) aggregate spending levels for fiscal year 2025 in accordance with the allocations established under paragraphs (1) and (2), for the purpose of enforcing section 311 of the Congressional Budget Act of 1974 (2 U.S.C. 642);
 - (4) aggregate revenue levels for fiscal years 2025, 2025 through 2029, and 2025 through 2034 consistent with the most recent baseline of the Congressional Budget Office, as adjusted for the budgetary effects of any provision of law enacted during the period beginning on the date such baseline is issued and ending on the date of submission of such statement, for the purpose of enforcing section 311 of the Congressional Budget Act of 1974 (2 U.S.C. 642);
 <!-- page: 13 -->
-- (5) levels of Social Security revenues and outlays for fiscal years 2025, 2025 through 2029, and 2025 through 2034 con-sistent with the most recent baseline of the Congressional Budget Office, as adjusted for the budgetary effects of any provision of law enacted during the period beginning on the date such baseline is issued and ending on the date of submis-sion of such statement, for the purpose of enforcing sections 302 and 311 of the Congressional Budget Act of 1974 (2 U.S.C. 633, 642); and
+- (5) levels of Social Security revenues and outlays for fiscal years 2025, 2025 through 2029, and 2025 through 2034 consistent with the most recent baseline of the Congressional Budget Office, as adjusted for the budgetary effects of any provision of law enacted during the period beginning on the date such baseline is issued and ending on the date of submission of such statement, for the purpose of enforcing sections 302 and 311 of the Congressional Budget Act of 1974 (2 U.S.C. 633, 642); and
 - (6) a statement under the heading ‘‘Accounts Identified for Advance Appropriations’’ for the purpose of enforcing section 123 of this title.
-- (c) ADDITIONAL MATTER.—The statement referred to in sub-section (b) may also include for fiscal year 2025 the deficit-neutral reserve fund in section 3003 of S. Con. Res. 14 (117th Congress), the concurrent resolution on the budget for fiscal year 2022, updated by 3 fiscal years.
-- (d) EXPIRATION.—This section shall expire if a concurrent reso-lution on the budget for fiscal year 2025 is agreed to by the Senate and the House of Representatives pursuant to section 301 of the Congressional Budget Act of 1974 (2 U.S.C. 632).
+- (c) ADDITIONAL MATTER.—The statement referred to in subsection (b) may also include for fiscal year 2025 the deficit-neutral reserve fund in section 3003 of S. Con. Res. 14 (117th Congress), the concurrent resolution on the budget for fiscal year 2022, updated by 3 fiscal years.
+- (d) EXPIRATION.—This section shall expire if a concurrent resolution on the budget for fiscal year 2025 is agreed to by the Senate and the House of Representatives pursuant to section 301 of the Congressional Budget Act of 1974 (2 U.S.C. 632).
 
 SEC. 123. LIMITATION ON ADVANCE APPROPRIATIONS IN THE SENATE.
 
 - (a) POINT OF ORDER AGAINST ADVANCE APPROPRIATIONS IN THE SENATE.—
       - (1) IN GENERAL.—
-            - (A) POINT OF ORDER.—Except as provided in paragraph (2), it shall not be in order in the Senate to consider any bill, joint resolution, motion, amendment, amendment between the Houses, or conference report that would pro-vide an advance appropriation for a discretionary account.
+            - (A) POINT OF ORDER.—Except as provided in paragraph (2), it shall not be in order in the Senate to consider any bill, joint resolution, motion, amendment, amendment between the Houses, or conference report that would provide an advance appropriation for a discretionary account.
             - (B) DEFINITION.—In this subsection, the term ‘‘advance appropriation’’ means any new budget authority provided in a bill or joint resolution making appropriations for fiscal year 2024 that first becomes available for any fiscal year after 2024 or any new budget authority provided in a bill or joint resolution making appropriations for fiscal year 2025 that first becomes available for any fiscal year after 2025.
-      - (2) EXCEPTIONS.—Advance appropriations may be pro-vided—
+      - (2) EXCEPTIONS.—Advance appropriations may be provided—
 
 Time periods.
 
 - (A) for fiscal years 2025 and 2026, for programs, projects, activities, or accounts identified in a statement submitted to the Congressional Record by the Chairman of the Committee on the Budget of the Senate under the heading ‘‘Accounts Identified for Advance Appropriations’’ in an aggregate amount not to exceed $28,852,000,000 in new budget authority in each fiscal year;
 - (B) for the Corporation for Public Broadcasting;
-- (C) for the Department of Veterans Affairs for the Medical Services, Medical Support and Compliance, Vet-erans Medical Community Care, and Medical Facilities accounts of the Veterans Health Administration; and
+- (C) for the Department of Veterans Affairs for the Medical Services, Medical Support and Compliance, Veterans Medical Community Care, and Medical Facilities accounts of the Veterans Health Administration; and
 - (D) for the Department of Health and Human Services for the Indian Health Services and Indian Health Facilities accounts—
 <!-- page: 14 -->
       - (i) for fiscal year 2025, in an amount that is not more than the amount provided for fiscal year 2024 in a bill or joint resolution making appropriations for fiscal year 2023 or 2024 for programs, projects, and activities that are not prohibited from using amounts provided for fiscal year 2024 in a bill or joint resolution making appropriations for fiscal year 2023; and
@@ -439,7 +439,7 @@ Time periods.
             - (A) WAIVER.—In the Senate, paragraph (1) may be waived or suspended only by an affirmative vote of three-fifths of the Members, duly chosen and sworn.
             - (B) APPEAL.—An affirmative vote of three-fifths of the Members of the Senate, duly chosen and sworn, shall be required to sustain an appeal of the ruling of the Chair on a point of order raised under paragraph (1).
       - (4) FORM OF POINT OF ORDER.—A point of order under paragraph (1) may be raised by a Senator as provided in section 313(e) of the Congressional Budget Act of 1974 (2 U.S.C. 644(e)).
-      - (5) CONFERENCE REPORTS.—When the Senate is considering a conference report on, or an amendment between the Houses in relation to, a bill or joint resolution, upon a point of order being made by any Senator pursuant to this subsection, and such point of order being sustained, such material contained in such conference report or amendment between the Houses shall be stricken, and the Senate shall proceed to consider the question of whether the Senate shall recede from its amend-ment and concur with a further amendment, or concur in the House amendment with a further amendment, as the case may be, which further amendment shall consist of only that portion of the conference report or House amendment, as the case may be, not so stricken. Any such motion in the Senate shall be debatable. In any case in which such point of order is sustained against a conference report (or Senate amendment derived from such conference report by operation of this para-graph), no further amendment shall be in order.
+      - (5) CONFERENCE REPORTS.—When the Senate is considering a conference report on, or an amendment between the Houses in relation to, a bill or joint resolution, upon a point of order being made by any Senator pursuant to this subsection, and such point of order being sustained, such material contained in such conference report or amendment between the Houses shall be stricken, and the Senate shall proceed to consider the question of whether the Senate shall recede from its amendment and concur with a further amendment, or concur in the House amendment with a further amendment, as the case may be, which further amendment shall consist of only that portion of the conference report or House amendment, as the case may be, not so stricken. Any such motion in the Senate shall be debatable. In any case in which such point of order is sustained against a conference report (or Senate amendment derived from such conference report by operation of this paragraph), no further amendment shall be in order.
       - (b) EXPIRATION.—Subsection (a) shall terminate on the date on which a concurrent resolution on the budget for fiscal year 2024 or for fiscal year 2025 is agreed to by the Senate and House of Representatives pursuant to section 301 of the Congressional Budget Act of 1974 (2 U.S.C. 632).
 
 SEC. 124. EXERCISE OF RULEMAKING POWERS.
@@ -458,11 +458,11 @@ SEC. 1. Each rescission made by this title shall be applied to the unobligated b
 
 Applicability.
 
-SEC. 2. The unobligated balances from the following appropria-tions, in the following amounts and subject to the conditions speci-fied below, are hereby permanently rescinded:
+SEC. 2. The unobligated balances from the following appropriations, in the following amounts and subject to the conditions specified below, are hereby permanently rescinded:
 
-- (1) All of the unobligated balances of funds made available under the heading ‘‘Public Health and Social Services Emer-gency Fund’’ in title III of division A of Public Law 116– 123, including any funds transferred from such heading that remain unobligated, with the exception of $59,000,000.
-- (2) All of the unobligated balances of funds made available under the heading ‘‘Public Health and Social Services Emer-gency Fund’’ in title V of division A of Public Law 116–127, including any funds transferred from such heading that remain unobligated.
-- (3) All of the unobligated balances of funds made available under the heading ‘‘Public Health and Social Services Emer-gency Fund’’ in title VIII of division B of Public Law 116– 136, including any funds transferred from such heading that remain unobligated, with the exception of $2,127,000,000 and—
+- (1) All of the unobligated balances of funds made available under the heading ‘‘Public Health and Social Services Emergency Fund’’ in title III of division A of Public Law 116– 123, including any funds transferred from such heading that remain unobligated, with the exception of $59,000,000.
+- (2) All of the unobligated balances of funds made available under the heading ‘‘Public Health and Social Services Emergency Fund’’ in title V of division A of Public Law 116–127, including any funds transferred from such heading that remain unobligated.
+- (3) All of the unobligated balances of funds made available under the heading ‘‘Public Health and Social Services Emergency Fund’’ in title VIII of division B of Public Law 116– 136, including any funds transferred from such heading that remain unobligated, with the exception of $2,127,000,000 and—
       - (A) any funds that were transferred and merged with the Covered Countermeasure Process Fund authorized by section 319F–4 of the Public Health Service Act; and
       - (B) any funds that were transferred and merged with funds made available under the heading ‘‘Office of the Secretary—Office of Inspector General’’ pursuant to section 18113 of title VIII of division B of Public Law 116–136.
 - (4) All of the unobligated balances of funds made available in the first paragraph under the heading ‘‘Public Health and Social Services Emergency Fund’’ in title I of division B of Public Law 116–139, including any funds transferred from such heading that remain unobligated, with
@@ -472,15 +472,15 @@ $300,000,000, which shall remain available for necessary expenses for program ad
 the exception of
 
 - (5) All of the unobligated balances of funds made available in the second paragraph under the heading ‘‘Public Health and Social Services Emergency Fund’’ in title I of division B of Public Law 116–139, including any funds transferred from such heading that remain unobligated, with the exception of $243,000,000 and any funds that were transferred and merged with funds made available under the heading ‘‘Office of the Secretary—Office of Inspector General’’ pursuant to section 103 of title I of division B of Public Law 116–139.
-- (6) All of the unobligated balances of funds made available under the heading ‘‘Public Health and Social Services Emer-gency Fund’’ in title III of division M of Public Law 116–
+- (6) All of the unobligated balances of funds made available under the heading ‘‘Public Health and Social Services Emergency Fund’’ in title III of division M of Public Law 116–
 
 <!-- page: 16 -->
 260, including any funds transferred from such heading that remain unobligated, with the exception of $205,000,000.
 
-- (7) All of the unobligated balances of funds made available under the heading ‘‘Centers for Disease Control and Preven-tion—CDC–Wide Activities and Program Support’’ in title III of division A of Public Law 116–123, including any funds trans-ferred from such heading that remain unobligated, with the exception of $195,000,000 and any funds that were transferred and merged with the Infectious Diseases Rapid Response Reserve Fund established by section 231 of division B of Public Law 115–245.
-- (8) All of the unobligated balances of funds made available under the heading ‘‘Centers for Disease Control and Preven-tion—CDC–Wide Activities and Program Support’’ in title VIII of division B of Public Law 116–136, including any funds trans-ferred from such heading that remain unobligated, with the exception of $446,000,000 and any funds that were transferred and merged with the Infectious Diseases Rapid Response Reserve Fund established by section 231 of division B of Public Law 115–245.
-- (9) All of the unobligated balances of funds made available under the heading ‘‘Centers for Disease Control and Preven-tion—CDC–Wide Activities and Program Support’’ in title III of division M of Public Law 116–260, including any funds transferred from such heading that remain unobligated, with the exception of $177,000,000.
-- (10) All of the unobligated balances of funds made available under the heading ‘‘National Institutes of Health—National Institute of Allergy and Infectious Diseases’’ in title III of division A of Public Law 116–123, including any funds trans-ferred from such heading that remain unobligated.
+- (7) All of the unobligated balances of funds made available under the heading ‘‘Centers for Disease Control and Prevention—CDC–Wide Activities and Program Support’’ in title III of division A of Public Law 116–123, including any funds transferred from such heading that remain unobligated, with the exception of $195,000,000 and any funds that were transferred and merged with the Infectious Diseases Rapid Response Reserve Fund established by section 231 of division B of Public Law 115–245.
+- (8) All of the unobligated balances of funds made available under the heading ‘‘Centers for Disease Control and Prevention—CDC–Wide Activities and Program Support’’ in title VIII of division B of Public Law 116–136, including any funds transferred from such heading that remain unobligated, with the exception of $446,000,000 and any funds that were transferred and merged with the Infectious Diseases Rapid Response Reserve Fund established by section 231 of division B of Public Law 115–245.
+- (9) All of the unobligated balances of funds made available under the heading ‘‘Centers for Disease Control and Prevention—CDC–Wide Activities and Program Support’’ in title III of division M of Public Law 116–260, including any funds transferred from such heading that remain unobligated, with the exception of $177,000,000.
+- (10) All of the unobligated balances of funds made available under the heading ‘‘National Institutes of Health—National Institute of Allergy and Infectious Diseases’’ in title III of division A of Public Law 116–123, including any funds transferred from such heading that remain unobligated.
 - (11) All of the unobligated balances of funds made available to ‘‘Centers for Medicare & Medicaid Services—Program Management’’ in title VIII of division B of Public Law 116– 136.
 - (12) All of the unobligated balances of funds made available by section 2301 of Public Law 117–2, with the exception of $103,000,000.
 - (13) All of the unobligated balances of funds made available by section 2302 of Public Law 117–2.
@@ -508,7 +508,7 @@ the exception of
 - (34) All of the unobligated balances of funds made available by section 1947(e) of the Social Security Act, as added by section 9813 of Public Law 117–2.
 - (35) All of the unobligated balances of funds made available by section 1862(g)(2) of the Social Security Act, as added by section 9401 of Public Law 117–2.
 
-SEC. 3. The unobligated balances of amounts made available under the heading ‘‘Agricultural Programs—Office of the Secretary’’ in title I of division B of Public Law 116–136 are hereby perma-nently rescinded.
+SEC. 3. The unobligated balances of amounts made available under the heading ‘‘Agricultural Programs—Office of the Secretary’’ in title I of division B of Public Law 116–136 are hereby permanently rescinded.
 
 SEC. 4. The unobligated balances of amounts made available by section 751 in title VII of division N of Public Law 116–260 are hereby permanently rescinded, except for funds made available by section 601 of division HH of Public Law 117–328.
 
@@ -529,7 +529,7 @@ SEC. 11. Of the unobligated balances of amounts made available by section 4120 o
 
 SEC. 12. The unobligated balances of amounts made available by section 7301(c) of Public Law 117–2 are hereby permanently rescinded.
 
-SEC. 13. The unobligated balances of amounts made available by section 104A(m) of the Community Development Banking and Financial Institutions Act of 1994 (12 U.S.C. 4701 et seq.), as added by section 522 of title V of division N of Public Law 116– 260 are hereby permanently rescinded, with the exception of $284,500,000, which shall remain available for necessary expenses associated with the making of awards announced prior to the enact-ment of this Act.
+SEC. 13. The unobligated balances of amounts made available by section 104A(m) of the Community Development Banking and Financial Institutions Act of 1994 (12 U.S.C. 4701 et seq.), as added by section 522 of title V of division N of Public Law 116– 260 are hereby permanently rescinded, with the exception of $284,500,000, which shall remain available for necessary expenses associated with the making of awards announced prior to the enactment of this Act.
 
 SEC. 14. Of the unobligated balances of amounts made available by section 3301(a)(2)(A) of Public Law 117–2, $150,000,000 are hereby permanently rescinded.
 
@@ -547,22 +547,22 @@ SEC. 20. The unobligated balances of amounts made available under the heading �
 
 SEC. 21. The unobligated balances of amounts made available by section 7202(a) of Public Law 117–2 are hereby permanently rescinded.
 
-SEC. 22. The unobligated balances of amounts made available by sections 5002(b) and 5006(a)(2) of Public Law 117–2, including any amounts transferred and merged with ‘‘Small Business Administration—Disaster Loans Program Account’’ pursuant to sec-tion 90007(b)(2)(A) of Public Law 117–58 that remain unobligated, are hereby permanently rescinded.
+SEC. 22. The unobligated balances of amounts made available by sections 5002(b) and 5006(a)(2) of Public Law 117–2, including any amounts transferred and merged with ‘‘Small Business Administration—Disaster Loans Program Account’’ pursuant to section 90007(b)(2)(A) of Public Law 117–58 that remain unobligated, are hereby permanently rescinded.
 
 SEC. 23. The unobligated balances of amounts made available under the heading ‘‘Independent Agencies—Small Business Administration—Disaster Loans Program Account’’ in title II of division B of Public Law 116–139 are hereby permanently rescinded.
 
 <!-- page: 19 -->
 SEC. 24. Of the unobligated balances of amounts made available by section 2118(a) of title II of division A of Public Law 116– 136, as added by section 9032 of Public Law 117–2, $1,000,000,000 are hereby permanently rescinded.
 
-SEC. 25. The unobligated balances of amounts made available under the heading ‘‘Department of Housing and Urban Develop-ment—Public and Indian Housing—Tenant-Based Rental Assist-ance’’ in title XII of division B of Public Law 116–136 are hereby permanently rescinded.
+SEC. 25. The unobligated balances of amounts made available under the heading ‘‘Department of Housing and Urban Development—Public and Indian Housing—Tenant-Based Rental Assistance’’ in title XII of division B of Public Law 116–136 are hereby permanently rescinded.
 
-SEC. 26. The unobligated balances of amounts made available under the heading ‘‘Department of Housing and Urban Develop-ment—Public and Indian Housing—Native American Programs’’ in title XII of division B of Public Law 116–136 are hereby perma-nently rescinded.
+SEC. 26. The unobligated balances of amounts made available under the heading ‘‘Department of Housing and Urban Development—Public and Indian Housing—Native American Programs’’ in title XII of division B of Public Law 116–136 are hereby permanently rescinded.
 
-SEC. 27. The unobligated balances of amounts made available under the heading ‘‘Department of Housing and Urban Develop-ment—Housing Programs—Housing for Persons with Disabilities’’ in title XII of division B of Public Law 116–136 are hereby perma-nently rescinded.
+SEC. 27. The unobligated balances of amounts made available under the heading ‘‘Department of Housing and Urban Development—Housing Programs—Housing for Persons with Disabilities’’ in title XII of division B of Public Law 116–136 are hereby permanently rescinded.
 
-SEC. 28. The unobligated balances of amounts made available under the heading ‘‘Department of Housing and Urban Develop-ment—Housing Programs—Project-Based Rental Assistance’’ in title XII of division B of Public Law 116–136 are hereby permanently rescinded.
+SEC. 28. The unobligated balances of amounts made available under the heading ‘‘Department of Housing and Urban Development—Housing Programs—Project-Based Rental Assistance’’ in title XII of division B of Public Law 116–136 are hereby permanently rescinded.
 
-SEC. 29. The unobligated balances of amounts made available under the heading ‘‘Department of Housing and Urban Develop-ment—Housing Programs—Housing for the Elderly’’ in title XII of division B of Public Law 116–136 are hereby permanently rescinded.
+SEC. 29. The unobligated balances of amounts made available under the heading ‘‘Department of Housing and Urban Development—Housing Programs—Housing for the Elderly’’ in title XII of division B of Public Law 116–136 are hereby permanently rescinded.
 
 SEC. 30. The unobligated balances of amounts made available by section 3208(a) of Public Law 117–2 are hereby permanently rescinded.
 
@@ -570,7 +570,7 @@ SEC. 31. The unobligated balances of amounts made available under the heading �
 
 SEC. 32. The unobligated balances of amounts made available under the heading ‘‘Department of Transportation—Office of the Secretary—Essential Air Service’’ in title XII of division B of Public Law 116–136 are hereby permanently rescinded.
 
-SEC. 33. The unobligated balances of amounts made available under the heading ‘‘Department of Transportation—Federal Avia-tion Administration—Grants-In-Aid for Airports’’ in title XII of divi-sion B of Public Law 116–136 are hereby permanently rescinded.
+SEC. 33. The unobligated balances of amounts made available under the heading ‘‘Department of Transportation—Federal Aviation Administration—Grants-In-Aid for Airports’’ in title XII of division B of Public Law 116–136 are hereby permanently rescinded.
 
 SEC. 34. The unobligated balances of amounts made available by section 7101 of Public Law 117–2 are hereby permanently rescinded.
 
@@ -583,7 +583,7 @@ SEC. 37. The unobligated balances of amounts made available by section 9601(d)(1
 <!-- page: 20 -->
 SEC. 38. The unobligated balances of amounts made available by section 4009 of Public Law 117–2 are hereby permanently rescinded.
 
-SEC. 39. The unobligated balances of amounts made available under the heading ‘‘Department of Justice—General Administra-tion—Justice Information Sharing Technology’’ in title II of division B of Public Law 116–136 are hereby permanently rescinded.
+SEC. 39. The unobligated balances of amounts made available under the heading ‘‘Department of Justice—General Administration—Justice Information Sharing Technology’’ in title II of division B of Public Law 116–136 are hereby permanently rescinded.
 
 SEC. 40. Of the unobligated balances of amounts made available under the heading ‘‘Department of Defense—Procurement—Defense Production Act Purchases’’ in title III of division B of Public Law 116–136, $61,381,230 are hereby permanently rescinded.
 
@@ -591,11 +591,11 @@ SEC. 41. The unobligated balances of amounts made available under the heading �
 
 SEC. 42. The unobligated balances of amounts made available under the heading ‘‘Bilateral Economic Assistance—Department of State—Migration and Refugee Assistance’’ in title XI of division B of Public Law 116–136 are hereby permanently rescinded.
 
-SEC. 43. The unobligated balances of amounts made available under the heading ‘‘Bilateral Economic Assistance—Funds Appro-priated to the President—International Disaster Assistance’’ in title XI of division B of Public Law 116–136 are hereby permanently rescinded.
+SEC. 43. The unobligated balances of amounts made available under the heading ‘‘Bilateral Economic Assistance—Funds Appropriated to the President—International Disaster Assistance’’ in title XI of division B of Public Law 116–136 are hereby permanently rescinded.
 
 SEC. 44. The unobligated balances of amounts made available under the heading ‘‘Department of State—Administration of Foreign Affairs—Sudan Claims’’ in title IX of division K of Public Law 116–260 are hereby permanently rescinded.
 
-SEC. 45. The unobligated balances of amounts made available under the heading ‘‘Bilateral Economic Assistance—Funds Appro-priated to the President—Economic Support Fund’’ in title IX of division K of Public Law 116–260 are hereby permanently rescinded.
+SEC. 45. The unobligated balances of amounts made available under the heading ‘‘Bilateral Economic Assistance—Funds Appropriated to the President—Economic Support Fund’’ in title IX of division K of Public Law 116–260 are hereby permanently rescinded.
 
 SEC. 46. The unobligated balances of amounts made available under the heading ‘‘Federal Communications Commission—Salaries and Expenses’’ in title V of division B of Public Law 116–136 are hereby permanently rescinded.
 
@@ -609,10 +609,10 @@ SEC. 50. The unobligated balances of amounts made available by section 902(c)(5)
 
 SEC. 51. The unobligated balances of amounts made available by section 905(b) of title IX of division N of Public Law 116– 260 are hereby permanently rescinded.
 
-SEC. 52. The unobligated balances of amounts made available by section 5003(b)(2)(A) of Public Law 117–2 are hereby perma-nently rescinded.
+SEC. 52. The unobligated balances of amounts made available by section 5003(b)(2)(A) of Public Law 117–2 are hereby permanently rescinded.
 
 <!-- page: 21 -->
-SEC. 53. The unobligated balances of amounts described in the tenth proviso under the heading ‘‘Administration for Children and Families—Payments to States for the Child Care and Develop-ment Block Grant’’ in title III of division M of Public Law 116– 260 are hereby permanently rescinded.
+SEC. 53. The unobligated balances of amounts described in the tenth proviso under the heading ‘‘Administration for Children and Families—Payments to States for the Child Care and Development Block Grant’’ in title III of division M of Public Law 116– 260 are hereby permanently rescinded.
 
 SEC. 54. The unobligated balances of amounts made available by section 2201(b) of Public Law 117–2 are hereby permanently rescinded.
 
@@ -626,7 +626,7 @@ SEC. 58. The unobligated balances of amounts made available by section 403(c) of
 
 SEC. 59. The unobligated balances of amounts made available by section 816(f) of the Native American Programs Act of 1974 (42 U.S.C. 2992d(f)), as added by section 11004 of Public Law 117–2, are hereby permanently rescinded.
 
-SEC. 60. The unobligated balances of amounts made available under the heading ‘‘Rural Development Programs—Rural Utilities Service—Distance Learning, Telemedicine, and Broadband Pro-gram’’ in title I of division B of Public Law 116–136 are hereby permanently rescinded.
+SEC. 60. The unobligated balances of amounts made available under the heading ‘‘Rural Development Programs—Rural Utilities Service—Distance Learning, Telemedicine, and Broadband Program’’ in title I of division B of Public Law 116–136 are hereby permanently rescinded.
 
 SEC. 61. The unobligated balances of amounts made available by section 752 of title VII of division N of Public Law 116–260 are hereby permanently rescinded.
 
@@ -653,7 +653,7 @@ SEC. 71. The unobligated balances of amounts made available by section 11006 of 
 
 SEC. 72. Of the unobligated balances of amounts made available by section 6002(a) of Public Law 117–2, all but $22,000,000 are hereby permanently rescinded.
 
-SEC. 73. The unobligated balances of amounts made available by section 2101(a) of Public Law 117–2 are hereby permanently rescinded, with the exception of $1,892,718 for the Office of the Solicitor within the Departmental Management account and amounts allocated for the Office of Inspector General under para-graph (2) of subsection (b) of such section.
+SEC. 73. The unobligated balances of amounts made available by section 2101(a) of Public Law 117–2 are hereby permanently rescinded, with the exception of $1,892,718 for the Office of the Solicitor within the Departmental Management account and amounts allocated for the Office of Inspector General under paragraph (2) of subsection (b) of such section.
 
 SEC. 74. The unobligated balances of amounts made available by section 2110(g) of Public Law 116–136, as amended, are hereby permanently rescinded.
 
@@ -667,7 +667,7 @@ SEC. 78. The unobligated balances of amounts made available by section 2023 of P
 
 SEC. 79. The unobligated balances of amounts made available by section 2(c)(2)(D)(v) of the Railroad Unemployment Insurance Act (45 U.S.C. 352(c)(2)(D)(v)), as amended, are hereby permanently rescinded.
 
-SEC. 80. The unobligated balances of amounts made available by section 2904 of Public Law 117–2 are hereby permanently rescinded, with the exception of $500,000 for the Railroad Retire-ment Board Office of Inspector General.
+SEC. 80. The unobligated balances of amounts made available by section 2904 of Public Law 117–2 are hereby permanently rescinded, with the exception of $500,000 for the Railroad Retirement Board Office of Inspector General.
 
 SEC. 81. The unobligated balances of amounts made available by section 7404(a) of Public Law 117–2 are hereby permanently rescinded.
 
@@ -677,7 +677,7 @@ SEC. 251. RESCISSION OF CERTAIN BALANCES MADE AVAILABLE TO
 
 THE INTERNAL REVENUE SERVICE.
 
-Of the unobligated balances of amounts appropriated or other-wise made available for activities of the Internal Revenue Service by paragraphs (1)(A)(ii), (1)(A)(iii), (1)(B), (2), (3), (4), and (5) of section 10301 of Public Law 117–169 (commonly known as the ‘‘Inflation Reduction Act of 2022’’) as of the date of the enactment of this Act, $1,389,525,000 are hereby rescinded.
+Of the unobligated balances of amounts appropriated or otherwise made available for activities of the Internal Revenue Service by paragraphs (1)(A)(ii), (1)(A)(iii), (1)(B), (2), (3), (4), and (5) of section 10301 of Public Law 117–169 (commonly known as the ‘‘Inflation Reduction Act of 2022’’) as of the date of the enactment of this Act, $1,389,525,000 are hereby rescinded.
 
 <!-- page: 23 -->
 ```
@@ -694,7 +694,7 @@ SEC. 262. DEFINITIONS.
 In this title—
 
 - (1) the term ‘‘administrative action’’ means a ‘‘rule’’ as defined in section 804(3) of title 5, United States Code;
-- (2) the term ‘‘agency’’ means any authority of the United States that is an ‘‘agency’’ under section 3502(1) of title 44, United States Code, other than those considered to be inde-pendent regulatory agencies, as defined in section 3502(5) of such title;
+- (2) the term ‘‘agency’’ means any authority of the United States that is an ‘‘agency’’ under section 3502(1) of title 44, United States Code, other than those considered to be independent regulatory agencies, as defined in section 3502(5) of such title;
 - (3) the term ‘‘covered discretionary administrative action’’ means a discretionary administrative action that would affect direct spending;
 - (4) the term ‘‘direct spending’’ has the meaning given that term in section 250(c) of the Balanced Budget and Emergency Deficit Control Act of 1985 (2 U.S.C. 900(c));
 - (5) the term ‘‘Director’’ means the Director of the Office of Management and Budget;
@@ -704,8 +704,8 @@ In this title—
 - (7) the term ‘‘increase direct spending’’ means that the amount of direct spending would increase relative to—
       - (A) the most recently submitted projection of the amount of direct spending presented in baseline estimates as defined in section 257 of the Balanced Budget and Emergency Deficit Control Act of 1985, as amended, under—
             - (i) the budget of the President submitted under section 1105 of title 31, United States Code; or
-            - (ii) the supplemental summary of the budget sub-mitted under section 1106 of title 31, United States Code;
-      - (B) with respect to a discretionary administrative action that is incorporated into the applicable projection described in subparagraph (A) and for which a proposal has not been submitted under section 263(a)(2)(A), a projec-tion of the amount of direct spending if no administrative action were taken; or
+            - (ii) the supplemental summary of the budget submitted under section 1106 of title 31, United States Code;
+      - (B) with respect to a discretionary administrative action that is incorporated into the applicable projection described in subparagraph (A) and for which a proposal has not been submitted under section 263(a)(2)(A), a projection of the amount of direct spending if no administrative action were taken; or
       - (C) with respect to a discretionary administrative action described in paragraph (6)(B), a projection of the amount
 
 implementation agency that meets the requirements under the statute.
@@ -721,19 +721,19 @@ AFFECT DIRECT SPENDING.
 
 Review. Notice. Budget estimate.
 
-- (1) IN GENERAL.—Before an agency may finalize any cov-ered discretionary administrative action, the head of the agency shall submit to the Director for review written notice regarding the covered discretionary administrative action, which shall include an estimate of the budgetary effects of the covered discretionary administrative action.
+- (1) IN GENERAL.—Before an agency may finalize any covered discretionary administrative action, the head of the agency shall submit to the Director for review written notice regarding the covered discretionary administrative action, which shall include an estimate of the budgetary effects of the covered discretionary administrative action.
 - (2) INCREASING DIRECT SPENDING.—
 
 Proposal.
 
-- (A) IN GENERAL.—If the covered discretionary adminis-trative action would increase direct spending, the written notice submitted by the head of the agency under para-graph (1) shall include a proposal to undertake 1 or more other administrative actions that would provide a reduction in direct spending greater than or equal to the increase in direct spending attributable to the covered discretionary administrative action.
+- (A) IN GENERAL.—If the covered discretionary administrative action would increase direct spending, the written notice submitted by the head of the agency under paragraph (1) shall include a proposal to undertake 1 or more other administrative actions that would provide a reduction in direct spending greater than or equal to the increase in direct spending attributable to the covered discretionary administrative action.
 - (B) REVIEW.—
       - (i) IN GENERAL.—The Director shall determine whether the reduction in direct spending in a proposal in a written notice from an agency under subparagraph
 - (A) is greater than or equal to the increase in direct spending attributable to the covered discretionary administrative action to which the written notice relates.
-      - (ii) NO OFFSET.—If the written notice regarding a proposed covered discretionary administrative action that would increase direct spending does not include a proposal to offset the increased direct spending as determined in clause (i), the Director shall return the written notice to the agency for resubmission in accord-ance with this title.
-- (b) NONDISCRETIONARY ACTIONS.—If an agency determines that an administrative action that would increase direct spending is required by law and therefore is not a covered discretionary administrative action, before the agency finalizes that administra-tive action, the head of the agency shall—
+      - (ii) NO OFFSET.—If the written notice regarding a proposed covered discretionary administrative action that would increase direct spending does not include a proposal to offset the increased direct spending as determined in clause (i), the Director shall return the written notice to the agency for resubmission in accordance with this title.
+- (b) NONDISCRETIONARY ACTIONS.—If an agency determines that an administrative action that would increase direct spending is required by law and therefore is not a covered discretionary administrative action, before the agency finalizes that administrative action, the head of the agency shall—
       - (1) submit to the Director a written opinion by the general counsel of the agency, or the equivalent employee of the agency, explaining that legal conclusion;
-      - (2) submit to the Director a projection of the amount of direct spending under the least costly implementation option reasonably identifiable by the agency that meets the require-ments under the statute; and
+      - (2) submit to the Director a projection of the amount of direct spending under the least costly implementation option reasonably identifiable by the agency that meets the requirements under the statute; and
 
 Projection.
 
@@ -747,7 +747,7 @@ SEC. 264. ISSUANCE OF ADMINISTRATIVE GUIDANCE.
 
 Deadline.
 
-Not later than 90 days after the date of enactment of this Act, the Director shall issue instructions regarding the implementa-tion of this title, including how covered discretionary administrative actions that increase direct spending and nontax receipts will be evaluated.
+Not later than 90 days after the date of enactment of this Act, the Director shall issue instructions regarding the implementation of this title, including how covered discretionary administrative actions that increase direct spending and nontax receipts will be evaluated.
 
 <!-- page: 25 -->
 SEC. 265. WAIVER.
@@ -812,8 +812,8 @@ Time period.
 
 - (b) PROHIBITION.—Except as expressly authorized by an Act of Congress enacted after the date of enactment of this Act, the Secretary of Education may not use any authority to implement an extension of any executive action or rule specified in subsection (c).
 <!-- page: 26 -->
-      - (c) WAIVERS AND MODIFICATIONS DESCRIBED.—The waivers and modifications described in this subsection are the waivers and modi-fications of statutory and regulatory provisions relating to an exten-sion of the suspension of payments on certain loans and waivers of interest on such loans under section 3513 of the CARES Act (20 U.S.C. 1001 note)—
-            - (1) described by the Department of Education in the Fed-eral Register on October 12, 2022 (87 Fed. Reg. 61513 et seq.); and
+      - (c) WAIVERS AND MODIFICATIONS DESCRIBED.—The waivers and modifications described in this subsection are the waivers and modifications of statutory and regulatory provisions relating to an extension of the suspension of payments on certain loans and waivers of interest on such loans under section 3513 of the CARES Act (20 U.S.C. 1001 note)—
+            - (1) described by the Department of Education in the Federal Register on October 12, 2022 (87 Fed. Reg. 61513 et seq.); and
             - (2) most recently extended in the announcement by the Department of Education on November 22, 2022.
 
 ## DIVISION C—GROW THE ECONOMY
@@ -842,16 +842,16 @@ Guidance.
 
 ‘‘(B) the level of earnings of such individuals in the 2nd and 4th quarters after exit; and
 
-‘‘(C) other indicators of family stability and well-being as established by the Secretary. ‘‘(2) LEVEL OF PERFORMANCE BENCHMARK.—The Secretary and a State selected under paragraph (1) shall agree to the requisite level of performance on these benchmarks after devel-oping baseline data in the State and comparative data in other States.
+‘‘(C) other indicators of family stability and well-being as established by the Secretary. ‘‘(2) LEVEL OF PERFORMANCE BENCHMARK.—The Secretary and a State selected under paragraph (1) shall agree to the requisite level of performance on these benchmarks after developing baseline data in the State and comparative data in other States.
 
 Time period. Plan.
 
 ‘‘(3) FAILURE OF STATE TO MEET BENCHMARK.—If a State fails to meet a measured benchmark standard agreed to under paragraph (2) for 2 successive fiscal years, the State, in order
 
 <!-- page: 27 -->
-> to continue in the pilot shall enter into a plan with the Sec-retary to achieve the required level of performance or, if mutu-ally agreed to, adjust the benchmark based on new information about the feasibility of meeting such benchmark.
+> to continue in the pilot shall enter into a plan with the Secretary to achieve the required level of performance or, if mutually agreed to, adjust the benchmark based on new information about the feasibility of meeting such benchmark.
 
-‘‘(4) DURATION.—The pilot under this subsection shall be in effect for 6 fiscal years, with one year to establish benchmark data and negotiate targets and five years to measure perform-ance against the targets, and shall supersede the requirements under section 407 for such fiscal years, notwithstanding any other provision of law.
+‘‘(4) DURATION.—The pilot under this subsection shall be in effect for 6 fiscal years, with one year to establish benchmark data and negotiate targets and five years to measure performance against the targets, and shall supersede the requirements under section 407 for such fiscal years, notwithstanding any other provision of law.
 
 ‘‘(5)
 
@@ -869,7 +869,7 @@ TO
 
 REDUCE
 
-ASSISTANCE FOR RECIPIENTS REFUSING WITHOUT GOOD CAUSE TO WORK.—For purposes of section 409(a)(14), a State operating a pilot must have a system for reducing the amount of assist-ance payable to a family if an individual refuses, without good cause (including for reasons described in 407(e)(2)), to engage in any such activities as the State has required of such an individual. A State without such a system shall be considered to have failed to comply with the requirements of section 407(e) for so long as the failure to comply continues.
+ASSISTANCE FOR RECIPIENTS REFUSING WITHOUT GOOD CAUSE TO WORK.—For purposes of section 409(a)(14), a State operating a pilot must have a system for reducing the amount of assistance payable to a family if an individual refuses, without good cause (including for reasons described in 407(e)(2)), to engage in any such activities as the State has required of such an individual. A State without such a system shall be considered to have failed to comply with the requirements of section 407(e) for so long as the failure to comply continues.
 
 ‘‘(6)
 
@@ -881,17 +881,17 @@ PERFORMANCE
 
 DATA.—Each
 
-State selected under paragraph (1), in consultation with the Sec-retary, shall collect and submit to the Secretary data on the performance of the State operating such a pilot program.
+State selected under paragraph (1), in consultation with the Secretary, shall collect and submit to the Secretary data on the performance of the State operating such a pilot program.
 
 ‘‘(7) REPORTS.— ‘‘(A) INITIAL REPORT.—Not later than 12 months after the date of the enactment of this subsection the Secretary shall submit a report to Congress on the status of the program under this section.
 
-‘‘(B) FINAL REPORT.—Not later than 12 months after the date on which the programs under this section have terminated, the Secretary shall submit a comprehensive report to Congress on outcomes achieved under such pro-grams.’’.
+‘‘(B) FINAL REPORT.—Not later than 12 months after the date on which the programs under this section have terminated, the Secretary shall submit a comprehensive report to Congress on outcomes achieved under such programs.’’.
 
 SEC. 303. ELIMINATION OF SMALL CHECKS SCHEME.
 
 Section 407(b) of the Social Security Act (42 U.S.C. 607(b)) is amended by adding at the end the following:
 
-‘‘(6) SPECIAL RULE REGARDING CALCULATION OF THE MIN-IMUM PARTICIPATION RATE.—The Secretary shall determine participation rates under this section without regard to any individual engaged in work in a family that receives no assist-ance under this part and less than $35 in assistance funded with qualified State expenditures (as defined in section 409(a)(7)(B)(i)).’’.
+‘‘(6) SPECIAL RULE REGARDING CALCULATION OF THE MIN-IMUM PARTICIPATION RATE.—The Secretary shall determine participation rates under this section without regard to any individual engaged in work in a family that receives no assistance under this part and less than $35 in assistance funded with qualified State expenditures (as defined in section 409(a)(7)(B)(i)).’’.
 
 Determination.
 
@@ -903,7 +903,7 @@ Section 411 of the Social Security Act (42 U.S.C. 611), as amended by section 30
 
 Time periods.
 
-> Secretary, shall collect and submit to the Secretary the informa-tion necessary for each indicator described in paragraph (2), for fiscal year 2025 and each fiscal year thereafter.
+> Secretary, shall collect and submit to the Secretary the information necessary for each indicator described in paragraph (2), for fiscal year 2025 and each fiscal year thereafter.
 
 ‘‘(2) described in this paragraph for a fiscal year are the following:
 
@@ -918,13 +918,13 @@ indicators
 <!-- page: 28 -->
 ‘‘(A) The percentage of individuals who were work-eligible individuals as of the time of exit from the program, who are in unsubsidized employment during the second quarter after the exit.
 
-‘‘(B) The percentage of individuals who were work-eligible individuals who were in unsubsidized employment in the second quarter after the exit, who are also in unsub-sidized employment during the fourth quarter after the exit.
+‘‘(B) The percentage of individuals who were work-eligible individuals who were in unsubsidized employment in the second quarter after the exit, who are also in unsubsidized employment during the fourth quarter after the exit.
 
 ‘‘(C) The median earnings of individuals who were work-eligible individuals as of the time of exit from the program, who are in unsubsidized employment during the second quarter after the exit.
 
 ‘‘(D) The percentage of individuals who have not attained 24 years of age, are attending high school or enrolled in an equivalency program, and are work-eligible individuals or were work-eligible individuals as of the time of exit from the program, who obtain a high school degree or its recognized equivalent while receiving assistance under the State program funded under this part or within 1 year after the exit. ‘‘(3) DEFINITION OF EXIT.—In paragraph (2), the term ‘exit’ means, with respect to a State program funded under this part, ceases to receive assistance under the program funded by this part.
 
-‘‘(4) REGULATIONS.—In order to ensure nationwide com-parability of data, the Secretary, after consultation with the Secretary of Labor and with States, shall issue regulations governing the reporting of performance indicators under this subsection.’’.
+‘‘(4) REGULATIONS.—In order to ensure nationwide comparability of data, the Secretary, after consultation with the Secretary of Labor and with States, shall issue regulations governing the reporting of performance indicators under this subsection.’’.
 
 SEC. 305. EFFECTIVE DATE.
 
@@ -937,11 +937,11 @@ The amendments made by this title shall take effect on October 1, 2024, except f
 SEC. 311. MODIFICATION OF WORK REQUIREMENT EXEMPTIONS.
 
 - (a) IN GENERAL.—Section 6(o)(3) of the Food and Nutrition Act of 2008 (7 U.S.C. 2015(6)(o)(3)) is amended to read as follows:
-      - (1) by striking subparagraph (A) and inserting the fol-lowing:
+      - (1) by striking subparagraph (A) and inserting the following:
 
             ‘‘(A)(i) under 18 years of age; or ‘‘(ii) in—
 
-‘‘(I) fiscal year 2023 over 51 years of age; ‘‘(II) fiscal year 2024 over 53 years of age; ‘‘(III) fiscal year 2025 and each fiscal year there-after over 55 years of age;’’;
+‘‘(I) fiscal year 2023 over 51 years of age; ‘‘(II) fiscal year 2024 over 53 years of age; ‘‘(III) fiscal year 2025 and each fiscal year thereafter over 55 years of age;’’;
 
 - (2) in subparagraph (D), by striking ‘‘or’’ at the end;
 - (3) in subparagraph (E), by striking the period at the end and inserting ‘‘;’’; and
@@ -979,7 +979,7 @@ Section 6(o)(6) of the Food and Nutrition Act of 2008 (7 U.S.C. 2015(o)(6)) is a
 - (3) by redesignating subparagraphs (F), (G), and (H) as subparagraphs (G), (H), and (I), respectively;
 - (4) by inserting after subparagraph (E) the following:
 
-‘‘(F) SUBSEQUENT FISCAL YEARS.—Subject to subpara-graphs (G) through (I), for fiscal years 2024 and each subsequent fiscal year, a State agency may provide a number of exemptions such that the average monthly number of exemptions in effect during the fiscal year does not exceed 8 percent of the number of covered individuals in the State, as estimated by the Secretary under subpara-graph (C), adjusted by the Secretary to reflect changes in the State’s caseload and the Secretary’s estimate of changes in the proportion of members of households that receive supplemental nutrition assistance program benefits covered by waivers granted under paragraph (4)’’;
+‘‘(F) SUBSEQUENT FISCAL YEARS.—Subject to subparagraphs (G) through (I), for fiscal years 2024 and each subsequent fiscal year, a State agency may provide a number of exemptions such that the average monthly number of exemptions in effect during the fiscal year does not exceed 8 percent of the number of covered individuals in the State, as estimated by the Secretary under subparagraph (C), adjusted by the Secretary to reflect changes in the State’s caseload and the Secretary’s estimate of changes in the proportion of members of households that receive supplemental nutrition assistance program benefits covered by waivers granted under paragraph (4)’’;
 
 Time periods. Estimate.
 
@@ -1003,7 +1003,7 @@ Deadline. Public information. Data. 7 USC 2015 note.
 
 SEC. 314. WAIVER TRANSPARENCY.
 
-Not later than 30 days after the date of enactment of this Act, the Secretary of Agriculture shall make public all available State waiver requests, including all supporting data from the State, and agency approvals of such requests, including relevant docu-mentation on the utilization of waivers authorized under Section 6(o)(4)(A) of the Food and Nutrition Act of 2008 (7 U.S.C. 2015(o)(4)(A)).
+Not later than 30 days after the date of enactment of this Act, the Secretary of Agriculture shall make public all available State waiver requests, including all supporting data from the State, and agency approvals of such requests, including relevant documentation on the utilization of waivers authorized under Section 6(o)(4)(A) of the Food and Nutrition Act of 2008 (7 U.S.C. 2015(o)(4)(A)).
 
 ## TITLE III—PERMITTING REFORM
 
@@ -1018,29 +1018,29 @@ SEC. 321. BUILDER ACT.
 
 ‘‘(i) reasonably foreseeable environmental effects of the proposed agency action;
 
-‘‘(ii) any reasonably foreseeable adverse environ-mental effects which cannot be avoided should the proposal be implemented;
+‘‘(ii) any reasonably foreseeable adverse environmental effects which cannot be avoided should the proposal be implemented;
 
 Analysis.
 
-‘‘(iii) a reasonable range of alternatives to the pro-posed agency action, including an analysis of any nega-tive environmental impacts of not implementing the proposed agency action in the case of a no action alter-native, that are technically and economically feasible, and meet the purpose and need of the proposal;
+‘‘(iii) a reasonable range of alternatives to the proposed agency action, including an analysis of any negative environmental impacts of not implementing the proposed agency action in the case of a no action alternative, that are technically and economically feasible, and meet the purpose and need of the proposal;
 
 ‘‘(iv) the relationship between local short-term uses of man’s environment and the maintenance and enhancement of long-term productivity; and
 
-‘‘(v) any irreversible and irretrievable commit-ments of Federal resources which would be involved in the proposed agency action should it be imple-mented.’’; and
+‘‘(v) any irreversible and irretrievable commitments of Federal resources which would be involved in the proposed agency action should it be implemented.’’; and
 
 <!-- page: 31 -->
 - (C) by striking ‘‘the responsible Federal official’’ and inserting ‘‘the head of the lead agency’’;
 - (4) in subparagraph (D), by striking ‘‘Any’’ and inserting ‘‘any’’;
-- (5) by redesignating subparagraphs (D) through (I) as sub-paragraphs (G) through (L), respectively;
+- (5) by redesignating subparagraphs (D) through (I) as subparagraphs (G) through (L), respectively;
 - (6) by inserting after subparagraph (C) the following:
 
-‘‘(D) ensure the professional integrity, including sci-entific integrity, of the discussion and analysis in an environmental document;
+‘‘(D) ensure the professional integrity, including scientific integrity, of the discussion and analysis in an environmental document;
 
 ‘‘(E) make use of reliable data and resources in carrying out this Act;
 
 ‘‘(F) consistent with the provisions of this Act, study, develop, and describe technically and economically feasible alternatives;’’; and
 
-- (7) in subparagraph (I), as amended, by inserting ‘‘con-sistent with the provisions of this Act,’’ before ‘‘recognize’’.
+- (7) in subparagraph (I), as amended, by inserting ‘‘consistent with the provisions of this Act,’’ before ‘‘recognize’’.
 - (b) NEW SECTIONS.—Title I of the National Environmental Policy Act of 1969 (42 U.S.C. 4321 et seq.) is amended by adding at the end the following:
 
 ‘‘SEC. 106. PROCEDURE FOR DETERMINATION OF LEVEL OF REVIEW.
@@ -1053,18 +1053,18 @@ Analysis.
 
 ‘‘(2) the proposed agency action is excluded pursuant to one of the agency’s categorical exclusions, another agency’s categorical exclusions consistent with section 109 of this Act, or another provision of law;
 
-‘‘(3) the preparation of such document would clearly and fundamentally conflict with the requirements of another provi-sion of law; or
+‘‘(3) the preparation of such document would clearly and fundamentally conflict with the requirements of another provision of law; or
 
 ‘‘(4) the proposed agency action is a nondiscretionary action with respect to which such agency does not have authority to take environmental factors into consideration in determining whether to take the proposed action. ‘‘(b) LEVELS OF REVIEW.—
 
 ‘‘(1) ENVIRONMENTAL IMPACT STATEMENT.—An agency shall issue an environmental impact statement with respect to a proposed agency action requiring an environmental document that has a reasonably foreseeable significant effect on the quality of the human environment.
 
-‘‘(2) ENVIRONMENTAL ASSESSMENT.—An agency shall pre-pare an environmental assessment with respect to a proposed agency action that does not have a reasonably foreseeable significant effect on the quality of the human environment, or if the significance of such effect is unknown, unless the agency finds that the proposed agency action is excluded pursu-ant to one of the agency’s categorical exclusions, another agency’s categorical exclusions consistent with section 109 of this Act, or another provision of law. Such environmental assessment shall be a concise public document prepared by a Federal agency to set forth the basis of such agency’s finding of no significant impact or determination that an environmental impact statement is necessary.
+‘‘(2) ENVIRONMENTAL ASSESSMENT.—An agency shall prepare an environmental assessment with respect to a proposed agency action that does not have a reasonably foreseeable significant effect on the quality of the human environment, or if the significance of such effect is unknown, unless the agency finds that the proposed agency action is excluded pursuant to one of the agency’s categorical exclusions, another agency’s categorical exclusions consistent with section 109 of this Act, or another provision of law. Such environmental assessment shall be a concise public document prepared by a Federal agency to set forth the basis of such agency’s finding of no significant impact or determination that an environmental impact statement is necessary.
 
 <!-- page: 32 -->
 ‘‘(3) SOURCES OF INFORMATION.—In making a determination under this subsection, an agency—
 
-‘‘(A) may make use of any reliable data source; and ‘‘(B) is not required to undertake new scientific or technical research unless the new scientific or technical research is essential to a reasoned choice among alter-natives, and the overall costs and time frame of obtaining it are not unreasonable.
+‘‘(A) may make use of any reliable data source; and ‘‘(B) is not required to undertake new scientific or technical research unless the new scientific or technical research is essential to a reasoned choice among alternatives, and the overall costs and time frame of obtaining it are not unreasonable.
 
 ‘‘SEC. 107. TIMELY AND UNIFIED FEDERAL REVIEWS.
 
@@ -1072,15 +1072,15 @@ Analysis.
 
 ‘‘(a) LEAD AGENCY.— ‘‘(1) DESIGNATION.—
 
-‘‘(A) IN GENERAL.—If there are two or more partici-pating Federal agencies, such agencies shall determine, by letter or memorandum, which agency shall be the lead agency based on consideration of the—
+‘‘(A) IN GENERAL.—If there are two or more participating Federal agencies, such agencies shall determine, by letter or memorandum, which agency shall be the lead agency based on consideration of the—
 
 Determination.
 
-‘‘(i) magnitude of agency’s involvement; ‘‘(ii) project approval or disapproval authority; ‘‘(iii) expertise concerning the action’s environ-mental effects;
+‘‘(i) magnitude of agency’s involvement; ‘‘(ii) project approval or disapproval authority; ‘‘(iii) expertise concerning the action’s environmental effects;
 
 ‘‘(iv) duration of agency’s involvement; and ‘‘(v) sequence of agency’s involvement.
 
-‘‘(B) JOINT LEAD AGENCIES.—In making a determina-tion under subparagraph (A), the participating Federal agencies may appoint such State, Tribal, or local agencies as joint lead agencies as the involved Federal agencies shall determine appropriate. Joint lead agencies shall jointly fulfill the role described in paragraph (2). ‘‘(2) ROLE.—A lead agency shall, with respect to a proposed agency action—
+‘‘(B) JOINT LEAD AGENCIES.—In making a determination under subparagraph (A), the participating Federal agencies may appoint such State, Tribal, or local agencies as joint lead agencies as the involved Federal agencies shall determine appropriate. Joint lead agencies shall jointly fulfill the role described in paragraph (2). ‘‘(2) ROLE.—A lead agency shall, with respect to a proposed agency action—
 
 ‘‘(A) supervise the preparation of an environmental document if, with respect to such proposed agency action, there is more than one participating Federal agency;
 
@@ -1111,7 +1111,7 @@ Transmittal.
 
 ‘‘(i) a precise description of the nature and extent of the proposed agency action; and
 
-‘‘(ii) a detailed statement with respect to each participating Federal agency and each factor listed in paragraph (1) regarding which agency should serve as lead agency. ‘‘(B) TRANSMISSION.—The Council shall transmit a request received under subparagraph (A) to each partici-pating Federal agency.
+‘‘(ii) a detailed statement with respect to each participating Federal agency and each factor listed in paragraph (1) regarding which agency should serve as lead agency. ‘‘(B) TRANSMISSION.—The Council shall transmit a request received under subparagraph (A) to each participating Federal agency.
 
 ‘‘(C) RESPONSE.—A participating Federal agency may, not later than 20 days after the date of the submission of a request under subparagraph (A), submit to the Council a response to such request.
 
@@ -1159,7 +1159,7 @@ with respect to a proposed agency action, a lead agency shall complete, as appli
 
 ‘‘(ii) the date on which such agency notifies the applicant that the application to establish a right-of-way for such action is complete; and
 
-‘‘(iii) the date on which such agency issues a notice of intent to prepare the environmental impact state-ment for such action; and ‘‘(B) the environmental assessment not later than the date that is 1 year after the sooner of, as applicable—
+‘‘(iii) the date on which such agency issues a notice of intent to prepare the environmental impact statement for such action; and ‘‘(B) the environmental assessment not later than the date that is 1 year after the sooner of, as applicable—
 
 ‘‘(i) the date on which such agency determines that section 106(b)(2) requires the preparation of an environmental assessment with respect to such action;
 
@@ -1191,7 +1191,7 @@ Compliance.           finds that an agency has failed to act in accordance with
 <!-- page: 35 -->
 > shall not exceed 90 days from the date on which the order of the court is issued, unless the court determines a longer time period is necessary to comply with applicable law.
 
-‘‘(h) REPORT.— ‘‘(1) IN GENERAL.—The head of each lead agency shall annually submit to the Committee on Natural Resources of the House of Representatives and the Committee on Environ-ment and Public Works of the Senate a report that—
+‘‘(h) REPORT.— ‘‘(1) IN GENERAL.—The head of each lead agency shall annually submit to the Committee on Natural Resources of the House of Representatives and the Committee on Environment and Public Works of the Senate a report that—
 
 ‘‘(A) identifies any environmental assessment and environmental impact statement that such lead agency did not complete by the deadline described in subsection (g); and
 
@@ -1199,19 +1199,19 @@ Compliance.           finds that an agency has failed to act in accordance with
 
 - (1) shall identify, as applicable—
 
-‘‘(A) the office, bureau, division, unit, or other entity within the Federal agency responsible for each such environmental assessment and environmental impact state-ment;
+‘‘(A) the office, bureau, division, unit, or other entity within the Federal agency responsible for each such environmental assessment and environmental impact statement;
 
 ‘‘(B) the date on which— ‘‘(i) such lead agency notified the applicant that the application to establish a right-of-way for the major Federal action is complete;
 
 ‘‘(ii) such lead agency began the scoping for the major Federal action; or
 
-‘‘(iii) such lead agency issued a notice of intent to prepare the environmental assessment or environ-mental impact statement for the major Federal action; and ‘‘(C) when such environmental assessment and environ-mental impact statement is expected to be complete.
+‘‘(iii) such lead agency issued a notice of intent to prepare the environmental assessment or environmental impact statement for the major Federal action; and ‘‘(C) when such environmental assessment and environmental impact statement is expected to be complete.
 
 ‘‘SEC. 108. PROGRAMMATIC ENVIRONMENTAL DOCUMENT.
 
 Time periods. 42 USC 4336b.
 
-‘‘When an agency prepares a programmatic environmental docu-ment for which judicial review was available, the agency may rely on the analysis included in the programmatic environmental document in a subsequent environmental document for related actions as follows:
+‘‘When an agency prepares a programmatic environmental document for which judicial review was available, the agency may rely on the analysis included in the programmatic environmental document in a subsequent environmental document for related actions as follows:
 
 ‘‘(1) Within 5 years and without additional review of the analysis in the programmatic environmental document, unless there are substantial new circumstances or information about the significance of adverse effects that bear on the analysis.
 
@@ -1244,25 +1244,25 @@ Public information.
 
 Reports.
 
-‘‘(a) PERMITTING PORTAL STUDY.—The Council on Environ-mental Quality shall conduct a study and submit a report to Con-gress within 1 year of the enactment of this Act on the potential for online and digital technologies to address delays in reviews and improve public accessibility and transparency under section 102(2)(C) of the National Environmental Policy Act of 1969 (42 U.S.C. 4332(2)(C)) including, but not limited to, a unified permitting portal that would—
+‘‘(a) PERMITTING PORTAL STUDY.—The Council on Environmental Quality shall conduct a study and submit a report to Congress within 1 year of the enactment of this Act on the potential for online and digital technologies to address delays in reviews and improve public accessibility and transparency under section 102(2)(C) of the National Environmental Policy Act of 1969 (42 U.S.C. 4332(2)(C)) including, but not limited to, a unified permitting portal that would—
 
 ‘‘(1) allow applicants to— ‘‘(A) submit required documents or materials for their project in one unified portal;
 
-‘‘(B) upload and collaborate with the applicable agen-cies to edit documents in real-time, as required;
+‘‘(B) upload and collaborate with the applicable agencies to edit documents in real-time, as required;
 
 ‘‘(C) upload and display visual features such as video, animation, geographic information system displays, and three-dimensional renderings; and
 
-‘‘(D) track the progress of individual applications; ‘‘(2) include a cloud based, digital tool for more complex reviews that would enhance interagency coordination in con-sultation by—
+‘‘(D) track the progress of individual applications; ‘‘(2) include a cloud based, digital tool for more complex reviews that would enhance interagency coordination in consultation by—
 
 ‘‘(A) centralizing, across all necessary agencies, the data, visuals, and documents, including but not limited to geographic information system displays, other visual renderings, and completed reports and analyses necessary for reviews;
 
-‘‘(B) streamlining communications between all nec-essary agencies and the applicant;
+‘‘(B) streamlining communications between all necessary agencies and the applicant;
 
 ‘‘(C) allowing for comments and responses by and to all necessary agencies in one unified portal;
 
 ‘‘(D) generating analytical reports to aid in organizing and cataloguing public comments; and
 
-‘‘(E) be accessible on mobile devices; ‘‘(3) boost transparency in agency processes and present information suitable for a lay audience, including but not lim-ited to—
+‘‘(E) be accessible on mobile devices; ‘‘(3) boost transparency in agency processes and present information suitable for a lay audience, including but not limited to—
 
 ‘‘(A) scientific data and analysis; and ‘‘(B) anticipated agency process and timeline; and ‘‘(4) include examples describing how at least five permits would be reviewed and processed through this portal. ‘‘(b) AUTHORIZATION OF APPROPRIATIONS.—There is authorized to be appropriated $500,000 for the Council on Environmental Quality to carry out the study directed by this section.
 
@@ -1270,14 +1270,14 @@ Reports.
 
 ‘‘SEC. 111. DEFINITIONS.
 
-‘‘In this title: ‘‘(1) CATEGORICAL EXCLUSION.—The term ‘categorical exclu-sion’ means a category of actions that a Federal agency has determined normally does not significantly affect the quality of the human environment within the meaning of section 102(2)(C).
+‘‘In this title: ‘‘(1) CATEGORICAL EXCLUSION.—The term ‘categorical exclusion’ means a category of actions that a Federal agency has determined normally does not significantly affect the quality of the human environment within the meaning of section 102(2)(C).
 
 <!-- page: 37 -->
 ‘‘(2) COOPERATING AGENCY.—The term ‘cooperating agency’ means any Federal, State, Tribal, or local agency that has been designated as a cooperating agency under section 107(a)(3).
 
 ‘‘(3) COUNCIL.—The term ‘Council’ means the Council on Environmental Quality established in title II.
 
-‘‘(4) ENVIRONMENTAL ASSESSMENT.—The term ‘environ-mental assessment’ means an environmental assessment pre-pared under section 106(b)(2).
+‘‘(4) ENVIRONMENTAL ASSESSMENT.—The term ‘environmental assessment’ means an environmental assessment prepared under section 106(b)(2).
 
 ‘‘(5) ENVIRONMENTAL DOCUMENT.—The term ‘environmental document’ means an environmental impact statement, an environmental assessment, or a finding of no significant impact.
 
@@ -1295,7 +1295,7 @@ term
 
 ‘‘(7) FINDING OF NO SIGNIFICANT IMPACT.—The term ‘finding of no significant impact’ means a determination by a Federal agency that a proposed agency action does not require the issuance of an environmental impact statement.
 
-‘‘(8) PARTICIPATING FEDERAL AGENCY.—The term ‘partici-pating Federal agency’ means a Federal agency participating in an environmental review or authorization of an action.
+‘‘(8) PARTICIPATING FEDERAL AGENCY.—The term ‘participating Federal agency’ means a Federal agency participating in an environmental review or authorization of an action.
 
 ‘‘(9) LEAD AGENCY.—The term ‘lead agency’ means, with respect to a proposed agency action—
 
@@ -1326,26 +1326,26 @@ DOCUMENT.—The
 
 ‘programmatic environmental document’ means an
 
-‘‘(12) PROPOSAL.—The term ‘proposal’ means a proposed action at a stage when an agency has a goal, is actively pre-paring to make a decision on one or more alternative means of accomplishing that goal, and can meaningfully evaluate its effects.
+‘‘(12) PROPOSAL.—The term ‘proposal’ means a proposed action at a stage when an agency has a goal, is actively preparing to make a decision on one or more alternative means of accomplishing that goal, and can meaningfully evaluate its effects.
 
-‘‘(13) SPECIAL EXPERTISE.—The term ‘special expertise’ means statutory responsibility, agency mission, or related pro-gram experience.’’.
+‘‘(13) SPECIAL EXPERTISE.—The term ‘special expertise’ means statutory responsibility, agency mission, or related program experience.’’.
 
-Recommenda-tions.
+Recommendations.
 
 SEC. 322. INTERREGIONAL TRANSFER CAPABILITY DETERMINATION
 
 STUDY.
 
-- (a) IN GENERAL.—The Electric Reliability Organization (as that term is defined in section 215(a)(2) of the Federal Power Act), in consultation with each regional entity (as that term is defined in section 215(a)(7) of such Act) and each transmitting utility (as that term is defined in section 3(23) of such Act) that has facilities interconnected with a transmitting utility in a neighboring trans-mission planning region, shall conduct a study of total transfer capability as defined in section 37.6(b)(1)(vi) of title 18, Code of Federal Regulations, between transmission planning regions that contains the following:
+- (a) IN GENERAL.—The Electric Reliability Organization (as that term is defined in section 215(a)(2) of the Federal Power Act), in consultation with each regional entity (as that term is defined in section 215(a)(7) of such Act) and each transmitting utility (as that term is defined in section 3(23) of such Act) that has facilities interconnected with a transmitting utility in a neighboring transmission planning region, shall conduct a study of total transfer capability as defined in section 37.6(b)(1)(vi) of title 18, Code of Federal Regulations, between transmission planning regions that contains the following:
       - (1) Current total transfer capability, between each pair of neighboring transmission planning regions.
-      - (2) A recommendation of prudent additions to total transfer capability between each pair of neighboring transmission plan-ning regions that would demonstrably strengthen reliability within and among such neighboring transmission planning regions.
+      - (2) A recommendation of prudent additions to total transfer capability between each pair of neighboring transmission planning regions that would demonstrably strengthen reliability within and among such neighboring transmission planning regions.
       - (3) Recommendations to meet and maintain total transfer capability together with such recommended prudent additions to total transfer capability between each pair of neighboring transmission planning regions.
 - (b) PUBLICATION.—Not later than 18 months after the date of enactment of this Act, the North American Electric Reliability Corporation shall deliver a study to Federal Energy Regulatory Commission, which shall publish the study required in subsection
 
 Deadline. Federal Register, publication. Public comments.
 
 - (a) in the Federal Register and seek public comments.
-      - (c) REPORT.—Not later than 12 months after the end of the public comment period in subsection (b), the Federal Energy Regu-latory Commission shall submit a report on its conclusions to Con-gress and include recommendations, if any, for statutory changes.
+      - (c) REPORT.—Not later than 12 months after the end of the public comment period in subsection (b), the Federal Energy Regulatory Commission shall submit a report on its conclusions to Congress and include recommendations, if any, for statutory changes.
 
 SEC. 323. PERMITTING STREAMLINING FOR ENERGY STORAGE.
 
@@ -1356,14 +1356,14 @@ SEC. 324. EXPEDITING COMPLETION OF THE MOUNTAIN VALLEY PIPE-
 
 LINE.
 
-- (a) DEFINITION OF MOUNTAIN VALLEY PIPELINE.—In this sec-tion, the term ‘‘Mountain Valley Pipeline’’ means the Mountain Valley Pipeline project, as generally described and approved in Federal Energy Regulatory Commission Docket Nos. CP16–10, CP19–477, and CP21–57.
-- (b) CONGRESSIONAL FINDINGS AND DECLARATION.—The Con-gress hereby finds and declares that the timely completion of construction and operation of the Mountain Valley Pipeline is required in the national interest. The Mountain Valley Pipeline will serve demonstrated natural gas demand in the Northeast, Mid-Atlantic, and Southeast regions, will increase the reliability of natural gas supplies and the availability of natural gas at reason-able prices, will allow natural gas producers to access additional markets for their product, and will reduce carbon emissions and facilitate the energy transition.
+- (a) DEFINITION OF MOUNTAIN VALLEY PIPELINE.—In this section, the term ‘‘Mountain Valley Pipeline’’ means the Mountain Valley Pipeline project, as generally described and approved in Federal Energy Regulatory Commission Docket Nos. CP16–10, CP19–477, and CP21–57.
+- (b) CONGRESSIONAL FINDINGS AND DECLARATION.—The Congress hereby finds and declares that the timely completion of construction and operation of the Mountain Valley Pipeline is required in the national interest. The Mountain Valley Pipeline will serve demonstrated natural gas demand in the Northeast, Mid-Atlantic, and Southeast regions, will increase the reliability of natural gas supplies and the availability of natural gas at reasonable prices, will allow natural gas producers to access additional markets for their product, and will reduce carbon emissions and facilitate the energy transition.
 - (c) APPROVAL AND RATIFICATION AND MAINTENANCE OF EXISTING
 
 AUTHORIZATIONS.—Notwithstanding any other provision of law—
 
-- (1) Congress hereby ratifies and approves all authoriza-tions, permits, verifications, extensions, biological opinions, inci-dental take statements, and any other approvals or orders issued pursuant to Federal law necessary for the construction and initial operation at full capacity of the Mountain Valley Pipeline; and
-- (2) Congress hereby directs the Secretary of the Army, the Federal Energy Regulatory Commission, the Secretary of Agriculture, and the Secretary of the Interior, and other agen-cies as applicable, as the case may be, to continue to maintain such
+- (1) Congress hereby ratifies and approves all authorizations, permits, verifications, extensions, biological opinions, incidental take statements, and any other approvals or orders issued pursuant to Federal law necessary for the construction and initial operation at full capacity of the Mountain Valley Pipeline; and
+- (2) Congress hereby directs the Secretary of the Army, the Federal Energy Regulatory Commission, the Secretary of Agriculture, and the Secretary of the Interior, and other agencies as applicable, as the case may be, to continue to maintain such
 
 biological opinions, incidental take statements, and any other approvals or orders issued pursuant to Federal law necessary for the construction and initial operation at full capacity of the Mountain Valley Pipeline.
 
@@ -1371,16 +1371,16 @@ authorizations, permits, verifications, extensions,
 
 Deadline.
 
-- (d) EXPEDITED APPROVAL.—Notwithstanding any other provi-sion of law, not later than 21 days after the date of enactment of this Act and for the purpose of facilitating the completion of the Mountain Valley Pipeline, the Secretary of the Army shall issue all permits or verifications necessary—
+- (d) EXPEDITED APPROVAL.—Notwithstanding any other provision of law, not later than 21 days after the date of enactment of this Act and for the purpose of facilitating the completion of the Mountain Valley Pipeline, the Secretary of the Army shall issue all permits or verifications necessary—
       - (1) to complete the construction of the Mountain Valley Pipeline across the waters of the United States; and
-      - (2) to allow for the operation and maintenance of the Moun-tain Valley Pipeline.
+      - (2) to allow for the operation and maintenance of the Mountain Valley Pipeline.
 - (e) JUDICIAL REVIEW.—
-      - (1) Notwithstanding any other provision of law, no court shall have jurisdiction to review any action taken by the Sec-retary of the Army, the Federal Energy Regulatory Commission, the Secretary of Agriculture, the Secretary of the Interior, or a State administrative agency acting pursuant to Federal law that grants an authorization, permit, verification, biological opinion, incidental take statement, or any other approval nec-essary for the construction and initial operation at full capacity of the Mountain Valley Pipeline, including the issuance of any authorization, permit, extension, verification, biological opinion, incidental take statement, or other approval described in sub-section (c) or (d) of this section for the Mountain Valley Pipeline,
+      - (1) Notwithstanding any other provision of law, no court shall have jurisdiction to review any action taken by the Secretary of the Army, the Federal Energy Regulatory Commission, the Secretary of Agriculture, the Secretary of the Interior, or a State administrative agency acting pursuant to Federal law that grants an authorization, permit, verification, biological opinion, incidental take statement, or any other approval necessary for the construction and initial operation at full capacity of the Mountain Valley Pipeline, including the issuance of any authorization, permit, extension, verification, biological opinion, incidental take statement, or other approval described in subsection (c) or (d) of this section for the Mountain Valley Pipeline,
 
 <!-- page: 40 -->
-whether issued prior to, on, or subsequent to the date of enact-ment of this section, and including any lawsuit pending in a court as of the date of enactment of this section.
+whether issued prior to, on, or subsequent to the date of enactment of this section, and including any lawsuit pending in a court as of the date of enactment of this section.
 
-- (2) The United States Court of Appeals for the District of Columbia Circuit shall have original and exclusive jurisdic-tion over any claim alleging the invalidity of this section or that an action is beyond the scope of authority conferred by this section.
+- (2) The United States Court of Appeals for the District of Columbia Circuit shall have original and exclusive jurisdiction over any claim alleging the invalidity of this section or that an action is beyond the scope of authority conferred by this section.
 - (f) EFFECT.—This section supersedes any other provision of law (including any other section of this Act or other statute, any regulation, any judicial decision, or any agency guidance) that is inconsistent with the issuance of any authorization, permit, verification, biological opinion, incidental take statement, or other approval for the Mountain Valley Pipeline.
 
 ## DIVISION D—INCREASE IN DEBT LIMIT
@@ -1396,7 +1396,7 @@ EXTENSION PERIOD.—Effective on January 2, 2025, the limitation in effect under
 
 Effective date.
 
-- (1) the face amount of obligations issued under chapter 31 of such title and the face amount of obligations whose principal and interest are guaranteed by the United States Government (except guaranteed obligations held by the Sec-retary of the Treasury) outstanding on January 2, 2025, exceeds
+- (1) the face amount of obligations issued under chapter 31 of such title and the face amount of obligations whose principal and interest are guaranteed by the United States Government (except guaranteed obligations held by the Secretary of the Treasury) outstanding on January 2, 2025, exceeds
 - (2) the face amount of such obligations outstanding on the date of the enactment of this Act.
 - (c) RESTORING CONGRESSIONAL AUTHORITY OVER THE NATIONAL
 

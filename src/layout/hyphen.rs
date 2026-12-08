@@ -113,8 +113,14 @@ pub struct DocEvidence {
     pub marks_real_hyphens: bool,
     /// Some candidate has rule 1.a or 1.b evidence.
     pub marks_soft_hyphens: bool,
-    /// Some candidate is an object of its own after a multi-char run.
+    /// Most line-final hyphen candidates are an object of their own after a multi-char
+    /// run (untagged LibreOffice). A strict majority: one stray hyphen kerned apart must
+    /// not flip a document whose hyphens sit inside their runs (govinfo PLAW-118publ5:
+    /// 1 of 160 was separate and turned every in-run hyphen into `InsideRun`).
     pub separates_hyphen_objects: bool,
+    /// Line-final candidates with `own_object` `Some(true)` / `Some(false)`.
+    pub line_end_own: usize,
+    pub line_end_in_run: usize,
     /// Mid-line hyphens between two letters (`squeeze-and`), all three chars with a
     /// known object: how many are an object of their own (neither letter shares its
     /// object) and how many sit inside a letter run. Word writes every real hyphen as its
@@ -424,7 +430,11 @@ impl DocEvidence {
                 let s = &cand.signals;
                 ev.marks_soft_hyphens |= s.struct_actual_text.as_deref() == Some(SOFT_HYPHEN)
                     || s.hidden_before.as_deref() == Some(SOFT_HYPHEN);
-                ev.separates_hyphen_objects |= s.own_object == Some(true);
+                match s.own_object {
+                    Some(true) => ev.line_end_own += 1,
+                    Some(false) => ev.line_end_in_run += 1,
+                    None => {}
+                }
             }
             // Words, skipping the two fragments around each line-final hyphen.
             let mut word = String::new();
@@ -454,6 +464,7 @@ impl DocEvidence {
             }
             flush(&mut word, hyphen, &mut skip_next);
         }
+        ev.separates_hyphen_objects = ev.line_end_own > ev.line_end_in_run;
         ev
     }
 }
@@ -726,6 +737,21 @@ mod tests {
         let mut v = line_pair(1);
         v.truncate(9);
         assert!(candidates(&v).is_empty());
+    }
+
+    #[test]
+    fn one_stray_own_object_does_not_flip_the_document() {
+        // Many in-run hyphens and one kerned apart: the lexical rules must still run.
+        let mut chars = line_pair(1);
+        for _ in 0..5 {
+            chars.extend(line_pair(0));
+        }
+        let ev = DocEvidence::from_pages(&[chars], false);
+        assert!(ev.line_end_own >= 1 && ev.line_end_in_run > ev.line_end_own);
+        assert!(!ev.separates_hyphen_objects);
+        let mut c = cand("beija", "flor");
+        c.signals.own_object = Some(false);
+        assert_eq!(decide(&c, &ev).1, Reason::Default);
     }
 
     #[test]
