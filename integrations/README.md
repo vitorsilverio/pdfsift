@@ -8,5 +8,5 @@ Ready-made ways to tell an LLM agent that `pdfsift` exists and how to use it.
 | Instructions snippet | [`AGENTS-snippet.md`](AGENTS-snippet.md) | Paste the block into `AGENTS.md`, `CLAUDE.md` or your agent's instructions |
 | MCP server | `pdfsift mcp` | `claude mcp add pdfsift -- npx -y @vitorsilverio/pdfsift mcp`; other clients: [docs/usage.md](../docs/usage.md#client-configuration) |
 
-All three use the same workflow: `pdfsift info` → `pdfsift toc` → `pdfsift file.pdf --pages N-M`.
+All three teach the same routes: to answer a question, `pdfsift find file.pdf term` → `pdfsift file.pdf --pages N` if the hit is not enough; to read or summarize, `pdfsift info` → `pdfsift toc` → `pdfsift file.pdf --pages N-M`.
 The skill and the snippet run pdfsift without installing it (`uvx pdfsift` or `npx -y @vitorsilverio/pdfsift`).

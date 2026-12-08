@@ -5,9 +5,9 @@
 
 ## Reading PDFs
 
-- Read PDFs with `pdfsift` (`uvx pdfsift` or `npx -y @vitorsilverio/pdfsift` if not installed), not `pdftotext` or the raw file: it gives Markdown with headings, lists, tables and image paths in reading order.
-- First `pdfsift info file.pdf` (pages, scanned pages, size in tokens). If it is large, `pdfsift toc file.pdf` and then `pdfsift file.pdf --pages 4-7` for the sections you need.
-- Page numbers are the PDF's page order from 1 (as in `toc` and `--pages`), not the printed ones; `<!-- page: N -->` marks where page N starts: cite it.
-- Images are written to disk; `![caption](path)` gives their path. A table in a fenced block is a layout pdfsift was unsure of: read it by column.
-- Exit code 4 = no text (scanned): the Markdown with page images is still written; view the images or tell the user it needs OCR. 3 = encrypted: ask for the password (`--password`).
-- `pdfsift --help` has the rest.
+- Read PDFs with `pdfsift` (`uvx pdfsift` or `npx -y @vitorsilverio/pdfsift` if not installed), not `pdftotext`, Python or the raw file: it gives Markdown in reading order, with hyphenation undone and every page marked.
+- **Looking for a fact** (a value, a name, a date, which page): `pdfsift find file.pdf term [term…]` first. Each hit comes with its page, its section and, in a table, the header row, so it is often the whole answer. Terms ignore case and accents; give 1-3 distinctive words or numbers.
+- Not enough context: read only that page, `pdfsift file.pdf --pages N` (N from the hit).
+- **Summarizing or reading it all**: `pdfsift info file.pdf` first (size in tokens). If it is large, `pdfsift toc file.pdf`, then `--pages 4-7` for the sections you need.
+- Pages are the PDF's order from 1, not the printed numbers; `<!-- page: N -->` marks where page N starts: cite it.
+- Exit code 4 = no text (scanned): view the page images or say it needs OCR. 3 = encrypted: ask for the password (`--password`).

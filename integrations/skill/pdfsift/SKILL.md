@@ -1,6 +1,6 @@
 ---
 name: pdfsift
-description: Read PDF files as structured Markdown (headings, lists, tables, images, page numbers) with the pdfsift CLI. Use whenever you need to read, summarize, search, quote or extract text, tables or figures from a PDF, or check whether a PDF is scanned. Works offline, no install needed (uvx or npx).
+description: Find facts in PDF files and read them as structured Markdown (headings, lists, tables, images, page numbers) with the pdfsift CLI. Use whenever you need to answer a question from a PDF, find a value or table cell, read, summarize, quote or extract text, tables or figures from a PDF, or check whether a PDF is scanned. Works offline, no install needed (uvx or npx).
 ---
 
 # Reading PDFs with pdfsift
@@ -25,19 +25,37 @@ Below, `pdfsift` means any of the three. It takes a local path: download a URL f
 
 ## Workflow
 
-1. **Inspect first** (fast, writes nothing):
-   `pdfsift info doc.pdf` → pages, whether pages are scanned, the outline, and
-   `markdown: ~12.3k tokens`. Its `next:` lines are the commands to run next.
-2. **Small PDF** (a few thousand tokens): convert it all, `pdfsift doc.pdf`.
-3. **Big PDF**: get the map, then only the pages you need.
-   `pdfsift toc doc.pdf` prints `- 3 Methods (pp. 4-7)`, then
-   `pdfsift doc.pdf --pages 4-7`. `--pages` takes `3`, `2-4` or `1,5-7`.
+Pick the route by what you need. The cheapest route that answers is the right one.
+
+1. **Looking for a fact** (a value, a name, a date, a table cell, which page something
+   is on): search first, convert nothing.
+   `pdfsift find doc.pdf Gini 1996` → each hit with its page, its section and, for a
+   table row, the caption and header row:
+
+   ```
+   p.40 · Table A-4b. Selected Measures of Household Income Dispersion: 1967 to 2022
+   | Year | Summary measures / Gini index of income inequality |
+   | --- | --- |
+   | 1996 | 0.455 |
+   ```
+
+   Terms ignore case and accents (`regulacao` finds `regulação`) and are OR-ed; hits
+   with more of them come first. Use 1-3 distinctive words or numbers from the
+   question, not whole sentences. No hit: try a synonym or a number from the question,
+   then `pdfsift toc doc.pdf`.
+2. **The hit is not enough**: read just its page, `pdfsift doc.pdf --pages 40`
+   (`--pages` takes `3`, `2-4` or `1,5-7`), or pipe it through `grep -n -C 3`.
+3. **Summarizing or reading the whole document**: `pdfsift info doc.pdf` first
+   (pages, scanned pages, `markdown: ~12.3k tokens`, and `next:` lines). Small: convert
+   it all, `pdfsift doc.pdf`. Big: `pdfsift toc doc.pdf` prints
+   `- 3 Methods (pp. 4-7)`, then `pdfsift doc.pdf --pages 4-7`.
 4. **Need to keep it**: `pdfsift doc.pdf -o doc.md` (images go to `doc_assets/`).
 5. **Want data, not prose**: `pdfsift doc.pdf --json` gives
    `{schema: 1, source, pages, warnings, items: [{type, page, ...}]}` with `type` in
    `heading`, `paragraph`, `list`, `table` (`header`, `rows`), `table_layout`, `image`…
    Ignore fields and item types you do not know (they are additive; `schema` changes
-   only on a breaking change). Schema: `docs/schema/pdfsift.schema.json` in the repository.
+   only on a breaking change). `pdfsift find … --json` gives the hits as data.
+   Schema: `docs/schema/pdfsift.schema.json` in the repository.
 
 Page numbers are the PDF's own page order starting at 1 (the same in `info`, `toc`,
 `--pages` and the page markers), **not** the numbers printed on the pages. A book whose
@@ -94,7 +112,8 @@ run pdfsift on `out.pdf`). `pdfsift info` shows `scanned: …` before you conver
 
 ## Pitfalls
 
-- Do not pipe a big PDF straight into your context: check `info` and use `--pages`.
+- Do not pipe a big PDF straight into your context: `find` the fact, or check `info`
+  and use `--pages`.
 - Exit code 4 is not a crash; don't retry, and don't chain `pdfsift x.pdf && …` on scans.
 - Every warning or error is one stderr line that ends with the fix; read it.
 - Headings come from the PDF outline, tags or font sizes; on unusual layouts a heading
@@ -109,5 +128,5 @@ run pdfsift on `out.pdf`). `pdfsift info` shows `scanned: …` before you conver
 ## MCP alternative
 
 If the client supports MCP, `pdfsift mcp` exposes the same steps as tools
-(`pdf_info`, `pdf_toc`, `pdf_to_markdown` with `pages`), e.g.
+(`pdf_search` first for a fact, `pdf_info`, `pdf_toc`, `pdf_to_markdown` with `pages`), e.g.
 `claude mcp add pdfsift -- npx -y @vitorsilverio/pdfsift mcp`.
