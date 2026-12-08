@@ -173,3 +173,23 @@ Mesma caixa de areia da 3b, binário `69ae92c`. O plano: 3 tarefas da rodada 4. 
 - **1040-ES, lista para quem não é casado** (aberto desde a rodada 4): com só duas linhas, ela ficava abaixo do mínimo de 3 da detecção de tabelas. A exceção vale para linhas com pontos de guia; com menos de 3 linhas, só contam as fronteiras onde o agrupamento separou blocos. Agora sai `| 65 or older or blind | $2,050 |`, como a lista de quem é casado. Nenhuma outra mudança no corpus.
 - **Legenda dentro da tabela** (12 tabelas do guia KLM, achada ao conferir o `find "channel 13"`): a árvore de estrutura punha a legenda centrada numa célula da primeira linha. A legenda virava o cabeçalho, e o cabeçalho real virava linha de dados. Agora sai como legenda.
 - **Frase sem resultado no `find`:** `"channel 13"` não acha `Channel No. 13`, e um agente via MCP que passa a pergunta como uma string cai nisso. A mensagem agora diz como buscar as palavras separadas.
+
+## Rodada 5 — 2026-12-08: as tarefas da rodada 3 de novo, com a 1.1.1 (Haiku)
+
+- **Versão:** 1.1.1 (commit `040c970`), binário release.
+- **Tarefas:** as mesmas 20 da rodada 3.
+- **Método:** igual ao das rodadas 2 e 3, mas **só a condição S foi refeita**. O caminho padrão (C) não depende do pdfsift, então os números de C são os da rodada 3. Ressalva: C e S5 não rodaram no mesmo dia; a variação de um mesmo agente de uma execução para outra fica dentro da comparação.
+
+| Condição | Acertos | Tokens, média | Tokens, mediana | Maior custo | Chamadas |
+|---|---|---:|---:|---:|---:|
+| C, rodada 3 | 20/20 | 38.457 | 37.116 | 50.913 | 59 |
+| S, rodada 3 (1.0+) | 20/20 | 36.945 | 35.923 | 41.408 | 32 |
+| S, rodada 5 (1.1.1) | 20/20 | 38.340 | 36.190 | 53.540 | 41 |
+
+S5 saiu mais barato que C em 12 das 20 perguntas, e mais barato que S3 em 9.
+
+**Leitura:** a média piorou por causa de duas perguntas. Nas outras 18 o custo ficou igual ou caiu (Construção nova do econi: 40,5k → 36,6k, 1 chamada).
+- **1040-ES, pessoa casada (53,5k, 10 chamadas; S3 38,8k):** a lista de quem não é casado, que antes saía solta, agora também é tabela (correção da 1.1.1). O `find "both spouses" blind` passou a dar duas tabelas parecidas sob "What's New", sem nada que diga qual é de quem. A pergunta fala em "worksheet instructions", e a lista fica em "What's New"; o agente vasculhou o documento para conferir a premissa errada da pergunta. **Corrigido depois da rodada:** uma tabela sem legenda leva como legenda, no `find`, a frase terminada em dois-pontos logo antes dela ("A married individual … and are:").
+- **Census Gini 1996 (51k, 4 chamadas; S3 36,9k):** o hit trazia a linha certa, mas com 19 colunas. O "1996" casava o rótulo da linha, e nesse caso o `find` mostrava todas as colunas; o agente teve de contar até a 14ª e acabou lendo as páginas. **Corrigido depois da rodada:** quando um termo nomeia uma coluna no cabeçalho, o hit mostra só o rótulo e essa coluna (`| 1996 | 0.455 |`, "columns shown: 2 of 19").
+
+**Lição para o artigo:** uma correção de estrutura (a lista virar tabela) piorou o custo de uma pergunta vizinha. Por isso o experimento precisa ser repetido depois de cada correção, não só nas perguntas que a motivaram.

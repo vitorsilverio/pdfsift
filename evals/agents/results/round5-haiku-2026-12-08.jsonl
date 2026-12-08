@@ -1,0 +1,20 @@
+{"task": "manut-heading-33", "cond": "S", "model": "haiku", "answer": "Page 9", "tokens": 36428, "tools": "pdfsift find", "tool_uses": 1}
+{"task": "nasa-heading-slewing", "cond": "S", "model": "haiku", "answer": "Page 12", "tokens": 35952, "tools": "pdfsift find", "tool_uses": 1}
+{"task": "feds-fn3-binder", "cond": "S", "model": "haiku", "answer": "35 percent", "tokens": 35875, "tools": "pdfsift find", "tool_uses": 1}
+{"task": "arbor-heading-conclusoes", "cond": "S", "model": "haiku", "answer": "Page 27", "tokens": 34977, "tools": "pdfsift find", "tool_uses": 1}
+{"task": "plaw-sec401-page", "cond": "S", "model": "haiku", "answer": "Page 40", "tokens": 35554, "tools": "pdfsift find", "tool_uses": 1}
+{"task": "census-endnote-native", "cond": "S", "model": "haiku", "answer": "83.9 percent", "tokens": 35675, "tools": "pdfsift find", "tool_uses": 1}
+{"task": "plaw-debt-limit-end", "cond": "S", "model": "haiku", "answer": "January 1, 2025", "tokens": 35554, "tools": "pdfsift find", "tool_uses": 1}
+{"task": "arbor-dracaena-freq", "cond": "S", "model": "haiku", "answer": "0,26%", "tokens": 35238, "tools": "pdfsift find", "tool_uses": 1}
+{"task": "feds-fn7-easterly", "cond": "S", "model": "haiku", "answer": "Particularly lower income households", "tokens": 35211, "tools": "pdfsift find", "tool_uses": 1}
+{"task": "arbor-roystonea", "cond": "S", "model": "haiku", "answer": "75", "tokens": 35379, "tools": "pdfsift find", "tool_uses": 1}
+{"task": "nasa-heading-concluding", "cond": "S", "model": "haiku", "answer": "Page 27", "tokens": 35114, "tools": "pdfsift find", "tool_uses": 1}
+{"task": "econi-newconstr-2023", "cond": "S", "model": "haiku", "answer": "2,023.7", "tokens": 36574, "tools": "pdfsift find", "tool_uses": 1}
+{"task": "noaan-load-power-80", "cond": "S", "model": "haiku", "answer": "750 W", "tokens": 37822, "tools": "pdfsift", "tool_uses": 3}
+{"task": "noaan-weight-liftoff", "cond": "S", "model": "haiku", "answer": "~1419.8 kg", "tokens": 36675, "tools": "pdfsift", "tool_uses": 3}
+{"task": "plaw-snap-fy2024-age", "cond": "S", "model": "haiku", "answer": "Over 53 years of age", "tokens": 43009, "tools": "pdfsift find, pdfsift --pages", "tool_uses": 3}
+{"task": "census-a4a-p90-2015", "cond": "S", "model": "haiku", "answer": "196,300", "tokens": 41273, "tools": "pdfsift", "tool_uses": 2}
+{"task": "klm-albedo-counts", "cond": "S", "model": "haiku", "answer": "501-1023 counts", "tokens": 37191, "tools": "pdfsift find, pdfsift --pages", "tool_uses": 2}
+{"task": "econi-unemp-black-2020", "cond": "S", "model": "haiku", "answer": "11.4 percent", "tokens": 38703, "tools": "pdfsift find, pdfsift --pages", "tool_uses": 2}
+{"task": "census-a4b-gini-1996", "cond": "S", "model": "haiku", "answer": "0.455", "tokens": 51066, "tools": "pdfsift find, pdfsift --pages", "tool_uses": 4}
+{"task": "f1040es-std-deduction", "cond": "S", "model": "haiku", "answer": "$6,600", "tokens": 53540, "tools": "pdfsift find, toc, --pages, grep", "tool_uses": 10}
