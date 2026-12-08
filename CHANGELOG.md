@@ -4,6 +4,9 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+- JSON: a `table` item that continues a table from the previous page has `"continued": true` (additive, like lists and quotes); `find` uses it to give the continuation its table's caption and header.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

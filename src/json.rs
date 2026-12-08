@@ -86,6 +86,11 @@ pub enum Node {
     /// A table with a certain grid (achado 013): header = first logical row.
     Table {
         page: usize,
+        /// This piece continues a table from the previous page (since 1.1 a table across
+        /// pages is one piece per page; achado 027); omitted otherwise. When the source
+        /// did not repeat the header, `header` is the piece's first row.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        continued: bool,
         /// The table's caption (achado 031), absent when none was found. It is not
         /// repeated as a paragraph.
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -458,8 +463,8 @@ fn resolve_calls(node: &mut Node) {
     }
 }
 
-/// One item per table, on the page where it starts, also when it continues on the next
-/// pages (achado 027).
+/// One item per piece of a table: a table across pages gives one per page, the later
+/// ones `continued` (achado 027).
 fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> Node {
     let page = t.page();
     let lifted = |cells: &[crate::layout::table::Cell]| -> Vec<String> {
@@ -504,6 +509,7 @@ fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> No
             };
             Node::Table {
                 page: page.number,
+                continued: t.part > 0,
                 caption,
                 notes,
                 header,

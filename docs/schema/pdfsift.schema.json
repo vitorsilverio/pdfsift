@@ -184,6 +184,10 @@
       "properties": {
         "type": { "const": "table" },
         "page": { "$ref": "#/$defs/page_number" },
+        "continued": {
+          "description": "Present (true) when this piece continues a table from the previous page: since 1.1 a table across pages is one item per page. When the source did not repeat the header, `header` is the piece's first row.",
+          "type": "boolean"
+        },
         "caption": {
           "description": "The table's caption, absent when none was found (it is not repeated as a paragraph). Rows that span the whole table at the top of its header are added here, one per line.",
           "type": "string"

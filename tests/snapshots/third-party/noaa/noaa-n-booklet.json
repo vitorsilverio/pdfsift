@@ -2291,6 +2291,7 @@
     {
       "type": "table",
       "page": 39,
+      "continued": true,
       "header": [
         "mph",
         "miles per hour",

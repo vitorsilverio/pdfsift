@@ -388,6 +388,7 @@
     {
       "type": "table",
       "page": 3,
+      "continued": true,
       "header": [
         "Etapa",
         "Descrição",

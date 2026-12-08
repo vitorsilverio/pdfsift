@@ -567,6 +567,7 @@ pub fn search(
             }
             Node::Table {
                 page,
+                continued,
                 caption,
                 notes,
                 header,
@@ -576,9 +577,15 @@ pub fn search(
                 // A table that goes on from the previous page without a repeated header
                 // comes out of the conversion with its first data row as "header": take
                 // the earlier table's caption and header, and search that row too.
-                let (caption, header, rows) = if last_table
+                // A piece marked `continued` whose header repeats the earlier one: same
+                // caption and header, rows as they are.
+                let repeated =
+                    *continued && last_table.as_ref().is_some_and(|p| p.header == *header);
+                let (caption, header, rows) = if repeated && let Some(p) = &last_table {
+                    (p.caption.clone(), p.header.clone(), rows.clone())
+                } else if last_table
                     .as_ref()
-                    .is_some_and(|p| continues(p, *page, caption.as_deref(), header))
+                    .is_some_and(|p| *continued || continues(p, *page, caption.as_deref(), header))
                     && let Some(p) = &last_table
                 {
                     let rows: Vec<Vec<String>> = std::iter::once(header.clone())
@@ -1534,6 +1541,7 @@ mod tests {
 
     fn table(page: usize, rows: &[&[&str]]) -> Node {
         Node::Table {
+            continued: false,
             page,
             caption: Some("Table 1. Rates".into()),
             notes: None,
@@ -1575,6 +1583,7 @@ mod tests {
     fn a_table_continued_without_header_takes_the_earlier_header() {
         let first = table(4, &[&["1995", "1", "0.4"]]);
         let second = Node::Table {
+            continued: false,
             page: 5,
             caption: None,
             notes: None,
@@ -1590,6 +1599,7 @@ mod tests {
         assert_eq!(hits[0].row, Some(t(&["1996", "2", "0.455"])));
         // A header of words is a table of its own.
         let own = Node::Table {
+            continued: false,
             page: 5,
             caption: None,
             notes: None,

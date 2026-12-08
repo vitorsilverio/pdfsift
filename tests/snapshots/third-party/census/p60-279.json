@@ -2801,6 +2801,7 @@
     {
       "type": "table",
       "page": 23,
+      "continued": true,
       "header": [
         "Race and Hispanic origin of householder and year",
         "Number (thou- sands)",
@@ -3563,6 +3564,7 @@
     {
       "type": "table",
       "page": 24,
+      "continued": true,
       "notes": "Footnotes provided at end of table.",
       "header": [
         "Race and Hispanic origin of householder and year",
@@ -5111,6 +5113,7 @@
     {
       "type": "table",
       "page": 28,
+      "continued": true,
       "notes": "Footnotes provided at end of table.",
       "header": [
         "Race and Hispanic origin of householder and year",
@@ -6695,6 +6698,7 @@
     {
       "type": "table",
       "page": 35,
+      "continued": true,
       "notes": "Footnotes provided on next page.",
       "header": [
         "Race and Hispanic origin of householder and year",
@@ -10253,6 +10257,7 @@
     {
       "type": "table",
       "page": 43,
+      "continued": true,
       "notes": "Footnotes provided on next page.",
       "header": [
         "Year",

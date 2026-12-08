@@ -618,6 +618,7 @@
     {
       "type": "table",
       "page": 7,
+      "continued": true,
       "header": [
         "Dracaena spp.",
         "Drassena",
