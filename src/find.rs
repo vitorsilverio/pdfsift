@@ -448,6 +448,21 @@ fn continues(prev: &PrevTable, page: usize, caption: Option<&str>, header: &[Str
             .any(|(h, p)| digit(h) && !digit(p))
 }
 
+/// The text that introduces a table without a caption: the paragraph or last list
+/// item right before it, on its page, ending with a colon (1040-ES p. 2: "A married
+/// individual … and are:" over one of two look-alike lists). It stands for the caption
+/// in the hit, so two such tables can be told apart.
+fn lead_in(node: &Node, page: usize) -> Option<String> {
+    let text = match node {
+        Node::Paragraph { page: p, text } if *p == page => text,
+        Node::List { page: p, items, .. } if *p == page => &items.last()?.text,
+        _ => return None,
+    };
+    text.trim_end()
+        .ends_with(':')
+        .then(|| text.trim().to_string())
+}
+
 /// Searches the nodes of a conversion. `pages` restricts the hits (not the heading
 /// context: headings of earlier pages still name the section). Hits come back best
 /// first: more distinct terms first; within equal counts headings, then captions, then
@@ -593,7 +608,10 @@ pub fn search(
                         .collect();
                     (p.caption.clone(), p.header.clone(), rows)
                 } else {
-                    (caption.clone(), header.clone(), rows.clone())
+                    let lead = index
+                        .checked_sub(1)
+                        .and_then(|i| lead_in(&doc.items[i], *page));
+                    (caption.clone().or(lead), header.clone(), rows.clone())
                 };
                 last_table = Some(PrevTable {
                     page: *page,
@@ -609,6 +627,13 @@ pub fn search(
                     .unwrap_or_default();
                 let head_found: Vec<Found> =
                     header.iter().flat_map(|h| occurrences(h, &terms)).collect();
+                // Columns whose header names a term (`Gini` over the Gini column).
+                let head_cols: Vec<usize> = header
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, h)| !occurrences(h, &terms).is_empty())
+                    .map(|(i, _)| i)
+                    .collect();
                 let mut any_row = false;
                 // A group label inside the table (`| Data Sample Pulse from MIRP | |`, a
                 // row whose other cells are empty or repeat the first) heads the rows
@@ -632,12 +657,15 @@ pub fn search(
                     any_row = true;
                     let row_found: Vec<Found> = cells.concat();
                     let all = [row_found.clone(), cap_found.clone(), head_found.clone()].concat();
-                    let columns: Vec<usize> = cells
+                    let mut columns: Vec<usize> = cells
                         .iter()
                         .enumerate()
                         .filter(|(_, c)| !c.is_empty())
                         .map(|(i, _)| i)
+                        .chain(head_cols.iter().copied())
                         .collect();
+                    columns.sort_unstable();
+                    columns.dedup();
                     let mut section = ctx.path();
                     if let Some(g) = group.as_ref().filter(|_| !is_label) {
                         section.push(g.clone());
@@ -899,10 +927,12 @@ fn cell(s: &str) -> String {
     t.replace('|', "\\|")
 }
 
-/// The columns of a table hit to print: all of them, or in a wide table whose match is
-/// not in the row label, the label plus the matched columns.
+/// The columns of a table hit to print: all of them, or in a wide table with a match
+/// outside the row label (a cell, or a header naming a term), the label plus the
+/// matched columns: `Gini 1996` on Census A-4b gives the year and the Gini column, not
+/// 19 columns to count.
 fn shown_columns(ncols: usize, matched: &[usize]) -> Vec<usize> {
-    if ncols <= WIDE_TABLE || matched.contains(&0) {
+    if ncols <= WIDE_TABLE || matched.iter().all(|&c| c == 0) {
         return (0..ncols).collect();
     }
     let mut cols = vec![0];
@@ -1607,6 +1637,46 @@ mod tests {
     }
 
     #[test]
+    fn a_table_without_caption_takes_the_colon_sentence_before_it() {
+        let bare = |page| {
+            let Node::Table {
+                continued,
+                page: _,
+                notes,
+                header,
+                rows,
+                align,
+                ..
+            } = table(page, &[&["1996", "2", "0.455"]])
+            else {
+                unreachable!()
+            };
+            Node::Table {
+                continued,
+                page,
+                caption: None,
+                notes,
+                header,
+                rows,
+                align,
+            }
+        };
+        let d = doc(vec![para(2, "A married individual and are:"), bare(2)]);
+        let (hits, _) = search(&d, &t(&["1996"]), None);
+        assert_eq!(
+            hits[0].caption.as_deref(),
+            Some("A married individual and are:")
+        );
+        // Not across a page, nor from a sentence that does not end with a colon.
+        for d in [
+            doc(vec![para(1, "Rates by year:"), bare(2)]),
+            doc(vec![para(2, "Rates by year."), bare(2)]),
+        ] {
+            assert_eq!(search(&d, &t(&["1996"]), None).0[0].caption, None);
+        }
+    }
+
+    #[test]
     fn a_table_continued_without_header_takes_the_earlier_header() {
         let first = table(4, &[&["1995", "1", "0.4"]]);
         let second = Node::Table {
@@ -1642,7 +1712,8 @@ mod tests {
     #[test]
     fn wide_tables_show_the_label_and_the_matched_columns() {
         assert_eq!(shown_columns(19, &[13]), [0, 13]);
-        assert_eq!(shown_columns(19, &[0, 13]).len(), 19);
+        assert_eq!(shown_columns(19, &[0, 13]), [0, 13]);
+        assert_eq!(shown_columns(19, &[0]).len(), 19);
         assert_eq!(shown_columns(4, &[2]), [0, 1, 2, 3]);
     }
 

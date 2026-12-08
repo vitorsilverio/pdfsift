@@ -4,6 +4,10 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Changed
+- `find` on a wide table (more than 6 columns): when a term names a column in the header, the hit shows the row label and that column, also when another term matched the row label (`find p60-279.pdf Gini 1996` gives `| 1996 | 0.455 |`, not 19 columns to count).
+- `find`: a table without a caption takes the sentence ending with a colon right before it as its caption in the hit (`A married individual … and are:`), so look-alike tables can be told apart (JSON: `caption`).
+
 ## [1.1.1] - 2026-12-08
 
 ### Changed
