@@ -4,6 +4,9 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Changed
+- `find`: when a phrase has no hits (`"channel 13"` against `Channel No. 13`), the message says how to search its words as separate terms (CLI command, or the MCP `query` array).
+
 ### Fixed
 - A table caption that the PDF's structure tree puts in one cell of the table's top row (`| | | | Table 3.2.1.4-3. HIRS/3 … |`, NOAA KLM guide) comes out as the caption before the table, and the next row is the header.
 - Two label rows with dot leaders and their values (`65 or older or blind . . . . $2,050`) become a table like longer ones; before, the values came out in a paragraph of their own, away from their labels (IRS 1040-ES 2026 p. 2). Tables of three rows or more keep the usual rules.

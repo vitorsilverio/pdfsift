@@ -1135,6 +1135,33 @@ pub fn text(report: &Report, max: usize, file: &str, mcp: bool) -> String {
         if !report.unsearched.is_empty() {
             let _ = writeln!(out, "{}", unsearched_note(&report.unsearched));
         }
+        // A phrase must appear as written (`channel 13` misses `Channel No. 13`): say
+        // how to look for its words apart.
+        let words: Vec<&str> = report
+            .terms
+            .iter()
+            .flat_map(|t| t.split_whitespace())
+            .collect();
+        if report
+            .terms
+            .iter()
+            .any(|t| t.split_whitespace().nth(1).is_some())
+        {
+            let _ = if mcp {
+                let list: Vec<String> = words.iter().map(|w| format!("\"{w}\"")).collect();
+                writeln!(
+                    out,
+                    "a phrase must appear as written; to find its words apart, pass them as separate terms: \"query\": [{}]",
+                    list.join(", ")
+                )
+            } else {
+                writeln!(
+                    out,
+                    "a phrase must appear as written; to find its words apart, pass them as separate terms: pdfsift find {file} {}",
+                    words.join(" ")
+                )
+            };
+        }
         out.push_str(if mcp {
             "check the spelling or try a shorter term; pdf_info shows whether pages have a text layer, pdf_toc lists the sections\n"
         } else {
@@ -1667,6 +1694,23 @@ mod tests {
         let out = text(&r, 10, "x.pdf", false);
         assert!(out.starts_with("no hits for \"zzz\" in 3 pages"), "{out}");
         assert!(out.contains("pdfsift info") && out.contains("pdfsift toc"));
+        assert!(!out.contains("phrase"), "{out}");
+    }
+
+    #[test]
+    fn a_phrase_without_hits_suggests_its_words_apart() {
+        let r = Report {
+            source: "x.pdf".into(),
+            terms: t(&["channel 13"]),
+            hits: vec![],
+            unsearched: vec![],
+            pages_total: 3,
+            no_text: None,
+        };
+        let out = text(&r, 10, "x.pdf", false);
+        assert!(out.contains("pdfsift find x.pdf channel 13"), "{out}");
+        let out = text(&r, 10, "x.pdf", true);
+        assert!(out.contains(r#""query": ["channel", "13"]"#), "{out}");
     }
 
     #[test]
