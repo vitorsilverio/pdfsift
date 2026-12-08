@@ -1,0 +1,168 @@
+"""Sets up and runs the round-2 comparison with a free model through the OpenCode CLI.
+
+Two working directories, one per condition, each with its own `opencode.json`:
+
+  C/  the PDFs only. Tools: read, grep, glob, list; shell commands limited to pdftotext,
+      pdfinfo, grep, head, tail, sed, wc. No edits, no web, nothing outside the folder.
+  S/  the same, plus pdfsift (a wrapper in bin/) and an AGENTS.md with the snippet of
+      integrations/, which OpenCode loads as project instructions, as it would in a real
+      project.
+
+Python is not allowed in either: a model that may run any Python may run anything
+(the experiment's rule: model-driven tools get a fixed program, never a free shell).
+
+  python -I evals/agents/opencode_sandbox.py setup --out DIR --pdfsift EXE --pdfium DLL
+  python -I evals/agents/opencode_sandbox.py run --out DIR --model openrouter/... TASK...
+
+`run` appends one line per task and condition to DIR/results.jsonl with the answer and
+the token counts OpenCode reports (its JSON events), in the format round2.py scores.
+The OpenRouter key is read by OpenCode from OPENROUTER_API_KEY; it is never printed.
+"""
+import argparse, json, re, shutil, subprocess, sys, time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+from round2 import PROMPT, snippet  # noqa: E402
+
+SHELL_OK = ["pdftotext *", "pdfinfo *", "grep *", "head *", "tail *", "sed -n *", "wc *"]
+
+
+def config(extra_ok):
+    bash = {"*": "deny"}
+    for p in SHELL_OK + extra_ok:
+        bash[p] = "allow"
+    return {
+        "$schema": "https://opencode.ai/config.json",
+        "permission": {
+            "edit": "deny",
+            "webfetch": "deny",
+            "websearch": "deny",
+            "external_directory": "deny",
+            "task": "deny",
+            "read": "allow",
+            "grep": "allow",
+            "glob": "allow",
+            "list": "allow",
+            "bash": bash,
+        },
+    }
+
+
+def setup(a):
+    out = Path(a.out)
+    tasks = json.loads((HERE / "tasks.json").read_text("utf8"))
+    for cond in ("C", "S"):
+        d = out / cond
+        (d / "pdfs").mkdir(parents=True, exist_ok=True)
+        for t in tasks:
+            src = ROOT / t["pdf"]
+            if not (d / "pdfs" / src.name).exists():
+                shutil.copyfile(src, d / "pdfs" / src.name)
+        extra = []
+        if cond == "S":
+            wrapper = d / "bin" / "pdfsift"
+            wrapper.parent.mkdir(exist_ok=True)
+            wrapper.write_text(
+                f'#!/bin/sh\nPDFSIFT_PDFIUM="{Path(a.pdfium).as_posix()}" '
+                f'exec "{Path(a.pdfsift).as_posix()}" "$@"\n',
+                "utf8",
+            )
+            extra = ["bin/pdfsift *", "./bin/pdfsift *"]
+            (d / "AGENTS.md").write_text(
+                snippet() + "\n\npdfsift is installed here: run it as `bin/pdfsift` "
+                "(for example `bin/pdfsift info pdfs/file.pdf`).\n",
+                "utf8",
+            )
+        (d / "opencode.json").write_text(json.dumps(config(extra), indent=2), "utf8")
+    print(f"sandboxes ready in {out}")
+
+
+def tokens_of(events):
+    """Sum of the token counts of every step, as OpenCode reports them."""
+    total = {"input": 0, "output": 0, "reasoning": 0, "cache_read": 0}
+    tools = []
+    for e in events:
+        part = e.get("part") or {}
+        if e.get("type") == "step_finish" or part.get("type") == "step-finish":
+            t = part.get("tokens") or {}
+            total["input"] += t.get("input", 0)
+            total["output"] += t.get("output", 0)
+            total["reasoning"] += t.get("reasoning", 0)
+            total["cache_read"] += (t.get("cache") or {}).get("read", 0)
+        if part.get("type") == "tool":
+            inp = (part.get("state") or {}).get("input") or {}
+            tools.append(inp.get("command") or part.get("tool", "?"))
+    return total, tools
+
+
+def text_of(events):
+    return "".join(
+        (e.get("part") or {}).get("text", "")
+        for e in events
+        if (e.get("part") or {}).get("type") == "text"
+    )
+
+
+def run(a):
+    out = Path(a.out)
+    tasks = {t["id"]: t for t in json.loads((HERE / "tasks.json").read_text("utf8"))}
+    exe = shutil.which("opencode")
+    if not exe:
+        sys.exit("opencode not found on PATH")
+    for tid in a.tasks:
+        t = tasks[tid]
+        for cond in a.conds.split(","):
+            d = out / cond
+            pdf = "pdfs/" + Path(t["pdf"]).name
+            prompt = PROMPT.format(pdf=pdf, question=t["question"], extra="")
+            start = time.time()
+            p = subprocess.run(
+                [exe, "run", "--pure", "--format", "json", "-m", a.model, prompt],
+                cwd=d, capture_output=True, text=True, encoding="utf-8", timeout=a.timeout,
+            )
+            events = []
+            for line in p.stdout.splitlines():
+                try:
+                    events.append(json.loads(line))
+                except json.JSONDecodeError:
+                    pass
+            tok, tools = tokens_of(events)
+            reply = text_of(events)
+            m = re.findall(r"^\s*\**ANSWER:?\**\s*(.+?)\s*$", reply, re.M)
+            rec = {
+                "task": tid,
+                "cond": cond,
+                "model": a.model.split("/", 1)[-1],
+                "answer": m[-1] if m else "",
+                "tokens": tok["input"] + tok["output"] + tok["reasoning"] + tok["cache_read"],
+                "token_parts": tok,
+                "tools": "; ".join(tools),
+                "tool_uses": len(tools),
+                "seconds": round(time.time() - start),
+                "exit": p.returncode,
+            }
+            if p.returncode != 0 or not events:
+                rec["error"] = (p.stderr or "")[-500:]
+            with open(out / "results.jsonl", "a", encoding="utf8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            print(f"{tid} {cond}: {rec['answer'][:60]!r} tokens={rec['tokens']} tools={len(tools)}"
+                  + (" ERROR" if "error" in rec else ""))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("setup")
+    s.add_argument("--out", required=True)
+    s.add_argument("--pdfsift", required=True)
+    s.add_argument("--pdfium", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--out", required=True)
+    r.add_argument("--model", required=True)
+    r.add_argument("--conds", default="C,S")
+    r.add_argument("--timeout", type=int, default=600)
+    r.add_argument("tasks", nargs="+")
+    a = ap.parse_args()
+    setup(a) if a.cmd == "setup" else run(a)

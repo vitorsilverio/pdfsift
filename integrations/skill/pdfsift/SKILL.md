@@ -42,8 +42,10 @@ Pick the route by what you need. The cheapest route that answers is the right on
    Terms ignore case and accents (`regulacao` finds `regulação`) and are OR-ed; hits
    with more of them come first. Use 1-3 distinctive words or numbers from the
    question, not whole sentences. No hit: try a synonym or a number from the question,
-   then `pdfsift toc doc.pdf`.
-2. **The hit is not enough**: read just its page, `pdfsift doc.pdf --pages 40`
+   then `pdfsift toc doc.pdf`. **If a hit states the answer, answer and stop**: the hit
+   already carries its page and section to cite.
+2. **Only when no hit holds the answer** (the 6th item of a list whose items lack your
+   term, a value the row does not show): read just its page, `pdfsift doc.pdf --pages 40`
    (`--pages` takes `3`, `2-4` or `1,5-7`), or pipe it through `grep -n -C 3`.
 3. **Summarizing or reading the whole document**: `pdfsift info doc.pdf` first
    (pages, scanned pages, `markdown: ~12.3k tokens`, and `next:` lines). Small: convert

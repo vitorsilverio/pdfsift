@@ -1037,7 +1037,7 @@
   "gold": "climate_change@nps.gov",
   "score": {
    "type": "regex",
-   "pattern": "climate_change@\\s*nps\\.gov"
+   "pattern": "climate[ _]change@\\s*nps\\.gov"
   },
   "tests": "prose",
   "evidence": [

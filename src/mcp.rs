@@ -239,7 +239,8 @@ fn tools() -> Value {
     and (for tables) the caption and header row, plus the matched row. Prefer this over \
     converting the whole PDF when you look for a specific fact. Case, accents and spacing are \
     ignored; several terms match any of them, and hits with more of the terms come first. \
-    Read more around a hit with pdf_to_markdown and \"pages\".",
+    If a hit states the answer, stop there; only when none does, read its page with \
+    pdf_to_markdown and \"pages\".",
             "inputSchema": {
                 "type": "object",
                 "properties": {

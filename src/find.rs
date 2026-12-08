@@ -990,7 +990,7 @@ pub fn text(report: &Report, max: usize, file: &str, mcp: bool) -> String {
     };
     let _ = writeln!(
         out,
-        "{total} {plural} (showing {}{more}); read a page with: {read}",
+        "{total} {plural} (showing {}{more}); if a hit is not enough, read its page: {read}",
         shown.len()
     );
     out
@@ -1316,7 +1316,7 @@ mod tests {
         let out = text(&r, 10, "x.pdf", false);
         assert_eq!(
             out,
-            "p.4 · Table 1. Rates\n| Year | Rate | Index |\n| --- | --- | --- |\n| 1996 | 2 | 0.455 |\n1 hit (showing 1); read a page with: pdfsift x.pdf --pages 4\n"
+            "p.4 · Table 1. Rates\n| Year | Rate | Index |\n| --- | --- | --- |\n| 1996 | 2 | 0.455 |\n1 hit (showing 1); if a hit is not enough, read its page: pdfsift x.pdf --pages 4\n"
         );
     }
 

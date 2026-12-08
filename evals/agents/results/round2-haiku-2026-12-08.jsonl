@@ -1,0 +1,40 @@
+{"task":"arxiv-dcase-park","cond":"S","model":"haiku","answer":"72.75","tokens":36141,"tools":"pdfsift","tool_uses":1}
+{"task":"arbor-dypsis-decaryi","cond":"S","model":"haiku","answer":"31","tokens":35118,"tools":"pdfsift","tool_uses":1}
+{"task":"arbor-footnote-doi","cond":"C","model":"haiku","answer":"10.5281/zenodo.17939557","tokens":36383,"tools":"Bash, pdftotext, grep","tool_uses":1}
+{"task":"arbor-footnote-doi","cond":"S","model":"haiku","answer":"10.5281/zenodo.17939557","tokens":35741,"tools":"pdfsift (find)","tool_uses":2}
+{"task":"arxiv-dcase-constraint","cond":"S","model":"haiku","answer":"Maximum number of MACs per inference: 30 MMAC","tokens":38219,"tools":"pdfsift find, pdfsift --pages 1","tool_uses":2}
+{"task":"arxiv-dcase-constraint","cond":"C","model":"haiku","answer":"Maximum number of MACs per inference: 30 MMAC","tokens":36041,"tools":"Bash, pdftotext, sed","tool_uses":2}
+{"task":"census-heading-income-inequality","cond":"S","model":"haiku","answer":"11","tokens":36786,"tools":"pdfsift find, pdfsift --pages 11","tool_uses":2}
+{"task":"arxiv-dcase-park","cond":"C","model":"haiku","answer":"72.03%","tokens":37819,"tools":"pdftotext, sed, cat","tool_uses":2}
+{"task":"census-heading-income-inequality","cond":"C","model":"haiku","answer":"11","tokens":38235,"tools":"pdftotext, grep","tool_uses":3}
+{"task":"arbor-dypsis-decaryi","cond":"C","model":"haiku","answer":"31","tokens":42699,"tools":"pdftotext, pdftoppm, Read, Bash","tool_uses":5}
+{"task":"elec-objective-3","cond":"C","model":"haiku","answer":"Identify their achievements.","tokens":38401,"tools":"Read","tool_uses":1}
+{"task":"econi-gdp-q4-2024","cond":"C","model":"haiku","answer":"2.3 percent (annual rate)","tokens":40761,"tools":"Bash, pdftotext","tool_uses":1}
+{"task":"elec-barrier-6","cond":"C","model":"haiku","answer":"Offtake problems","tokens":35406,"tools":"Bash, pdftotext, grep","tool_uses":1}
+{"task":"econi-gdp-q4-2024","cond":"S","model":"haiku","answer":"2.3 percent (annual rate)","tokens":36238,"tools":"pdfsift (find)","tool_uses":1}
+{"task":"elec-objective-3","cond":"S","model":"haiku","answer":"Identify their achievements.","tokens":36771,"tools":"pdfsift","tool_uses":2}
+{"task":"f1040es-3rd-payment","cond":"C","model":"haiku","answer":"September 15, 2026","tokens":35818,"tools":"pdftotext, sed, Bash","tool_uses":3}
+{"task":"elec-barrier-6","cond":"S","model":"haiku","answer":"Offtake problems","tokens":38266,"tools":"pdfsift find, pdfsift --pages 11","tool_uses":3}
+{"task":"census-nativity-second","cond":"C","model":"haiku","answer":"Native-born, $75,210","tokens":38602,"tools":"pdftotext, sed, grep, Bash","tool_uses":2}
+{"task":"f1040es-3rd-payment","cond":"S","model":"haiku","answer":"September 15, 2026 (Sept. 15, 2026)","tokens":40760,"tools":"Bash, pdfsift","tool_uses":4}
+{"task":"census-nativity-second","cond":"S","model":"haiku","answer":"Native-born householders, with a 2022 median household income of $75,210.","tokens":40032,"tools":"pdfsift (find, --pages)","tool_uses":3}
+{"task":"nasa-risetime","cond":"C","model":"haiku","answer":"10 nanoseconds","tokens":36560,"tools":"Bash, pdftotext","tool_uses":1}
+{"task":"gen-ks-step-3","cond":"C","model":"haiku","answer":"Comparar a extração com o original","tokens":35647,"tools":"Bash, pdftotext, grep","tool_uses":1}
+{"task":"nasa-risetime","cond":"S","model":"haiku","answer":"10 nanoseconds","tokens":35608,"tools":"Bash (pdfsift find)","tool_uses":1}
+{"task":"klm-mirp-rate","cond":"C","model":"haiku","answer":"39.936 kpps","tokens":34860,"tools":"Bash, pdftotext","tool_uses":1}
+{"task":"klm-roll-momentum","cond":"C","model":"haiku","answer":"38 in-oz-sec (CCW, +Y axis)","tokens":34903,"tools":"Bash, pdftotext","tool_uses":1}
+{"task":"klm-roll-momentum","cond":"S","model":"haiku","answer":"38 in-oz-sec, CCW (+Y axis)","tokens":35593,"tools":"Bash (pdfsift)","tool_uses":1}
+{"task":"feds-heading-conclusion","cond":"S","model":"haiku","answer":"25","tokens":37933,"tools":"pdfsift (find, toc, --pages 24-25)","tool_uses":2}
+{"task":"gen-ks-step-3","cond":"S","model":"haiku","answer":"Comparar a extração com o original","tokens":36926,"tools":"Bash, pdfsift","tool_uses":3}
+{"task":"klm-mirp-rate","cond":"S","model":"haiku","answer":"39.936 kpps","tokens":37241,"tools":"pdfsift","tool_uses":2}
+{"task":"feds-heading-conclusion","cond":"C","model":"haiku","answer":"25","tokens":36582,"tools":"pdfinfo, pdftotext, Bash","tool_uses":3}
+{"task":"nps-community-email","cond":"C","model":"haiku","answer":"climate_change@nps.gov","tokens":34820,"tools":"Bash, pdftotext, grep","tool_uses":1}
+{"task":"nps-park-page","cond":"S","model":"haiku","answer":"Rock Creek Park","tokens":35566,"tools":"Bash (pdfsift find)","tool_uses":1}
+{"task":"nps-park-page","cond":"C","model":"haiku","answer":"Rock Creek Park","tokens":36233,"tools":"Bash, pdftotext","tool_uses":1}
+{"task":"slides-es-centros","cond":"S","model":"haiku","answer":"Page 9","tokens":35115,"tools":"pdfsift","tool_uses":1}
+{"task":"usgs107-founded","cond":"S","model":"haiku","answer":"1879","tokens":35797,"tools":"Bash (pdfsift find)","tool_uses":1}
+{"task":"usgs107-founded","cond":"C","model":"haiku","answer":"1879","tokens":38771,"tools":"Bash, pdftotext","tool_uses":1}
+{"task":"nps-community-email","cond":"S","model":"haiku","answer":"climate_change@nps.gov","tokens":37231,"tools":"pdfsift (find, page read)","tool_uses":2}
+{"task":"slides-es-apoyo-2","cond":"S","model":"haiku","answer":"Realizar intervenciones que apunten a fortalecer su autonomía.","tokens":36007,"tools":"Bash (pdfsift find, pdfsift --pages 5)","tool_uses":2}
+{"task":"slides-es-centros","cond":"C","model":"haiku","answer":"Page 9","tokens":35740,"tools":"Bash, pdftotext, pdfinfo, grep","tool_uses":2}
+{"task":"slides-es-apoyo-2","cond":"C","model":"haiku","answer":"Realizar intervenciones que apunten a fortalecer su autonomía.","tokens":38961,"tools":"pdftotext, Bash","tool_uses":2}

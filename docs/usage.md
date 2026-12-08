@@ -294,12 +294,12 @@ p.40 · Table A-4b. Selected Measures of Household Income Dispersion: 1967 to 20
 | Year | Mean household income of quintiles / Lowest quintile | ... | Gini index of income inequality | ... |
 | --- | --- | ... | --- | ... |
 | 1996 | 15,100 | ... | 0.455 | ... |
-1 hit (showing 1); read a page with: pdfsift census.pdf --pages 40
+1 hit (showing 1); if a hit is not enough, read its page: pdfsift census.pdf --pages 40
 
 $ pdfsift find policy.pdf offtake
 p.11 · 2.2 Barriers to the Policy
 > 6. Offtake problems
-1 hit (showing 1); read a page with: pdfsift policy.pdf --pages 11
+1 hit (showing 1); if a hit is not enough, read its page: pdfsift policy.pdf --pages 11
 ```
 
 - **Matching**: case, accents and whitespace are ignored (`regulacao` finds `regulação`); a term is a literal substring, not a regex. Several terms are OR-ed: hits that contain more of the terms come first; among equals, headings, then captions, then everything else, each in document order. `--pages` limits the hits, not the section context.

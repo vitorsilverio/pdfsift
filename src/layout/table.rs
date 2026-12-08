@@ -283,6 +283,76 @@ pub fn lift_full_width(body: &mut Body) -> (Vec<Cell>, Vec<Cell>) {
     (above, below)
 }
 
+/// Takes out of a grid the columns made of leader dots (achado 056): a table of
+/// contents or a list of due dates (`1st payment . . . . . April 15, 2026`, Form
+/// 1040-ES) whose dots are words spaced like columns came out as 17 columns of `.`,
+/// which cost tokens and hid the value at the far end. A column goes when every cell,
+/// the header's included, is empty or only dots (`.`, `·`, `…`), and at least one is
+/// dots; a column with a label in the header (a statistics table that writes `.` for
+/// "not available") stays. The first column always stays.
+pub fn drop_leader_columns(body: &mut Body) {
+    let Body::Grid { align, rows, .. } = body else {
+        return;
+    };
+    let leader = |c: &Cell| -> Option<bool> {
+        let text: String = c.iter().flatten().map(|w| w.text.as_str()).collect();
+        let t = text.trim();
+        if t.is_empty() {
+            Some(false)
+        } else if t
+            .chars()
+            .all(|ch| matches!(ch, '.' | '·' | '…' | '‥' | ' '))
+        {
+            Some(true)
+        } else {
+            None
+        }
+    };
+    let ncols = align.len();
+    let drop: Vec<bool> = (0..ncols)
+        .map(|k| {
+            k > 0 && {
+                let kinds: Option<Vec<bool>> = rows
+                    .iter()
+                    .map(|r| r.get(k).map_or(Some(false), leader))
+                    .collect();
+                kinds.is_some_and(|v| v.contains(&true))
+            }
+        })
+        .collect();
+    if drop.contains(&true) && drop.iter().filter(|&&d| !d).count() >= 2 {
+        let keep = |i: usize| !drop.get(i).copied().unwrap_or(false);
+        *align = align
+            .iter()
+            .enumerate()
+            .filter(|&(i, _)| keep(i))
+            .map(|(_, a)| *a)
+            .collect();
+        for r in rows.iter_mut() {
+            *r = std::mem::take(r)
+                .into_iter()
+                .enumerate()
+                .filter(|&(i, _)| keep(i))
+                .map(|(_, c)| c)
+                .collect();
+        }
+    }
+    // The rest of a leader inside a cell (`65 or older or blind . . . . .`): a run of
+    // two or more words of dots at the end of a cell's last line. One `.` alone is
+    // punctuation that came apart from its word, not a leader.
+    let dots = |w: &Word| {
+        !w.text.is_empty() && w.text.chars().all(|ch| matches!(ch, '.' | '·' | '…' | '‥'))
+    };
+    for cell in rows.iter_mut().flatten() {
+        if let Some(line) = cell.last_mut() {
+            let run = line.iter().rev().take_while(|w| dots(w)).count();
+            if run >= 2 && run < line.len() {
+                line.truncate(line.len() - run);
+            }
+        }
+    }
+}
+
 /// Finds the tables of a page. `eligible(i)` tells whether block `i` may be part of a
 /// table (the caller excludes headings, figure text and code).
 #[cfg(test)]
@@ -2507,6 +2577,62 @@ mod tests {
     // ------------------------------------------------------------ achado 030
 
     // ------------------------------------------------------------ achado 050
+
+    #[test]
+    fn leader_dot_columns_leave_the_grid() {
+        // Form 1040-ES due dates: each dot of the leader is a word placed like a column.
+        let cell = |t: &str, x: f32, y: f32| -> Cell {
+            if t.is_empty() {
+                Vec::new()
+            } else {
+                vec![words(t, x, y)]
+            }
+        };
+        let row = |label: &str, dots: [&str; 2], date: &str, y: f32| {
+            vec![
+                cell(label, 0.0, y),
+                cell(dots[0], 60.0, y),
+                cell(dots[1], 70.0, y),
+                cell(date, 90.0, y),
+            ]
+        };
+        let mut body = Body::Grid {
+            align: vec![Align::Left; 4],
+            header: 1,
+            rows: vec![
+                row("1st payment", [".", "."], "April 15", 10.0),
+                row("2nd payment", ["", "."], "June 15", 20.0),
+                row("3rd payment", [".", "."], "Sept. 15", 30.0),
+            ],
+        };
+        drop_leader_columns(&mut body);
+        let Body::Grid { align, rows, .. } = &body else {
+            panic!()
+        };
+        assert_eq!(align.len(), 2);
+        assert_eq!(texts(&rows[2][1]), "Sept. 15");
+
+        // A column of "." under a header label is data ("not available"): it stays.
+        let mut stats = Body::Grid {
+            align: vec![Align::Left; 3],
+            header: 1,
+            rows: vec![
+                vec![
+                    cell("Year", 0.0, 10.0),
+                    cell("Exports", 50.0, 10.0),
+                    cell("Imports", 90.0, 10.0),
+                ],
+                vec![
+                    cell("2020", 0.0, 20.0),
+                    cell(".", 50.0, 20.0),
+                    cell("12", 90.0, 20.0),
+                ],
+            ],
+        };
+        let before = stats.clone();
+        drop_leader_columns(&mut stats);
+        assert_eq!(stats, before);
+    }
 
     #[test]
     fn full_width_rows_leave_the_grid() {

@@ -822,8 +822,8 @@
       "type": "table",
       "page": 3,
       "header": [
-        "IF the entity/individual on line 1 is a(n) . . .",
-        "THEN check the box for . . ."
+        "IF the entity/individual on line 1 is a(n)",
+        "THEN check the box for"
       ],
       "rows": [
         [

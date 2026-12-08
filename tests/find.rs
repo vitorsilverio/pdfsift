@@ -70,7 +70,7 @@ fn census_gini_row_comes_with_its_header_and_page() {
     let h = hits(&pdf, &["0.455", "--pages", "40"]).expect("ran before");
     assert_eq!(h[0]["page"], 40);
     assert_eq!(h[0]["kind"], "table");
-    assert_eq!(h[0]["row"][0], "1996 . . . .");
+    assert_eq!(h[0]["row"][0], "1996");
     assert_eq!(h[0]["header"][0], "Year");
 }
 
@@ -85,7 +85,7 @@ fn list_item_hit_names_page_and_section() {
         "{out}"
     );
     assert!(
-        out.contains("1 hit (showing 1); read a page with: pdfsift "),
+        out.contains("1 hit (showing 1); if a hit is not enough, read its page: pdfsift "),
         "{out}"
     );
 }

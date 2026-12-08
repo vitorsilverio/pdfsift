@@ -2269,6 +2269,7 @@ impl<'a> TableItem<'a> {
     /// Takes the full-width rows out of the grid into [`Self::above`] and
     /// [`Self::below`].
     fn lifted(mut self) -> Self {
+        table::drop_leader_columns(&mut self.body);
         let (above, below) = table::lift_full_width(&mut self.body);
         self.above = above;
         self.below = below;
