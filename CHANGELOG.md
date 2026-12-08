@@ -4,6 +4,8 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-08
+
 ### Changed
 - `find`: when a phrase has no hits (`"channel 13"` against `Channel No. 13`), the message says how to search its words as separate terms (CLI command, or the MCP `query` array).
 
@@ -183,7 +185,8 @@ First alpha.
 - Debug commands `dump` (objects, marks, ActualText, structure tree, characters) and `blocks` (layout regions and blocks).
 - Prebuilt binaries for Linux, macOS and Windows (x86_64 and arm64) with PDFium bundled, on GitHub Releases, PyPI, npm and Homebrew; source on crates.io.
 
-[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/vitorsilverio/pdfsift/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/vitorsilverio/pdfsift/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.7.0...v1.0.0
 [0.7.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.6.0...v0.7.0
