@@ -157,3 +157,7 @@ Mesma caixa de areia da 3b, binário `69ae92c`. O plano: 3 tarefas da rodada 4. 
 ## Depois da rodada 4
 
 - **`find` mostra a tabela pequena sob o hit da legenda** (perda da FEDS Tabela 8, +9,1k): `find feds "Table 8" beta` agora traz a tabela de layout inteira (7 linhas) logo abaixo da legenda, com `β 0.991` na coluna (1).
+- **Tabela entre páginas sai em um pedaço por página** (`5f8baaf`; perda do KLM HIRS/3, página citada errada): a tabela continua analisada como uma só, mas cada linha sai depois do marcador da sua página. Muda o contrato da 1.0, que imprimia a tabela inteira na primeira página; o usuário decidiu tratar como correção na 1.1. Custo: as tabelas do Census repetem o cabeçalho longo a cada página (só onde o PDF repete). Os blocos de layout continuam inteiros na primeira página.
+- **Cabeçalho de tabela de layout separado dos dados** (`5f8baaf`; econi p.14): os dois blocos viram um só quando o de cima é texto e o de baixo é número.
+- **Pontos de guia fora do texto** (`71820f2`; ruído do 1040-ES): saem dos parágrafos e dos blocos de layout, mas continuam visíveis para a detecção de tabelas (removê-los antes desfazia a tabela de vencimentos do 1040-ES). Census P60-279: −8,4% de tokens; 1040-ES: −9,2%; corpus inteiro: −2,4%.
+- **Ainda aberto:** a lista do 1040-ES para quem não é casado (`$2,050 $4,100` separados dos rótulos) é erro de estrutura, não de ruído.
