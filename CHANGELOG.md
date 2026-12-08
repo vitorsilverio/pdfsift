@@ -4,6 +4,9 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Fixed
+- Two label rows with dot leaders and their values (`65 or older or blind . . . . $2,050`) become a table like longer ones; before, the values came out in a paragraph of their own, away from their labels (IRS 1040-ES 2026 p. 2). Tables of three rows or more keep the usual rules.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

@@ -110,6 +110,37 @@ pub const HEADER_DATA_OVERLAP: f32 = 0.8;
 /// (achado 002: 3 rows minimum, the smallest table of the corpus has 6).
 pub const MIN_MULTI_ROWS: usize = 3;
 
+/// Rows a candidate needs when every split row carries a dot leader (`65 or older or
+/// blind . . . . $2,050`): the leader says label and value, which prose never does
+/// (IRS 1040-ES 2026 p. 2, the unmarried list has two rows, the married one four).
+pub const MIN_LEADER_ROWS: usize = 2;
+
+/// A dot leader on a row: [`crate::markdown::DOT_LEADER`] dot-only words or more, or
+/// one word ending in that many dots.
+fn has_leader(words: &[Word]) -> bool {
+    let n = crate::markdown::DOT_LEADER;
+    let dots = |t: &str| !t.is_empty() && t.chars().all(|c| matches!(c, '.' | '·' | '…'));
+    words.iter().filter(|w| dots(&w.text)).count() >= n
+        || words
+            .iter()
+            .any(|w| w.text.chars().rev().take_while(|&c| c == '.').count() >= n)
+}
+
+/// The fewest rows `rows` may have to be a table: [`MIN_LEADER_ROWS`] when fewer than
+/// [`MIN_MULTI_ROWS`] rows are split by the grouping and all of them have a dot leader,
+/// [`MIN_MULTI_ROWS`] otherwise. Longer leader tables keep the usual rules (the 1040-ES
+/// due dates, p. 5, have their dates and leaders in one block).
+fn min_rows(rows: &[Phys]) -> usize {
+    let split: Vec<&Phys> = rows.iter().filter(|r| !r.splits.is_empty()).collect();
+    if (MIN_LEADER_ROWS..MIN_MULTI_ROWS).contains(&split.len())
+        && split.iter().all(|r| has_leader(&r.words))
+    {
+        MIN_LEADER_ROWS
+    } else {
+        MIN_MULTI_ROWS
+    }
+}
+
 /// Narrowest column gutter (em). LibreOffice's right-aligned number column is 0.35 em
 /// from the next column; a spurious 0.07 pt stripe was seen between two cells (achado
 /// 002, finding 4; achado 006, finding 10).
@@ -1209,8 +1240,8 @@ fn both(grid: &[Vec<Cell>], c: usize) -> usize {
 }
 
 /// Whether the boundary between columns `c` and `c + 1` is supported (variant C).
-fn supported(grid: &[Vec<Cell>], c: usize, ncols: usize, tol: f32) -> bool {
-    if both(grid, c) < MIN_BOTH {
+fn supported(grid: &[Vec<Cell>], c: usize, ncols: usize, tol: f32, min: usize) -> bool {
+    if both(grid, c) < min {
         return false;
     }
     let a = alignment(grid, c, tol);
@@ -1238,10 +1269,10 @@ struct Solved {
 impl Solved {
     /// A grid can be emitted: no rejected boundary, ≥ 2 columns, ≥ 3 logical rows and no
     /// cell hiding a cell gap.
-    fn certain(&self) -> bool {
+    fn certain(&self, min: usize) -> bool {
         !self.rejected
             && !self.gaps.is_empty()
-            && self.grid.len() >= MIN_MULTI_ROWS
+            && self.grid.len() >= min
             && !self.grid.iter().flatten().any(has_inner_gap)
     }
 
@@ -1253,8 +1284,21 @@ impl Solved {
 
 /// Columns, logical rows and boundary validation (variant C of achado 006, plus the
 /// partitioned rules of [`RuleRows`]) over `rows`, starting from the empty stripes.
-fn solve(rows: &[Phys], size: f32, tol: f32, rules: &RuleRows) -> Solved {
+/// `min` is the rows with text on both sides a boundary needs ([`MIN_BOTH`], or
+/// [`MIN_LEADER_ROWS`] for leader rows).
+fn solve(rows: &[Phys], size: f32, tol: f32, rules: &RuleRows, min: usize) -> Solved {
     let mut gaps = gutters(rows, MIN_GUTTER * size);
+    // With fewer rows than [`MIN_BOTH`] (leader rows) a word gap can be a stripe by
+    // chance (`65 or older` over `65 or older`): only stripes where the grouping split
+    // that many rows into blocks are boundaries.
+    if min < MIN_BOTH {
+        gaps.retain(|g| {
+            rows.iter()
+                .filter(|r| r.splits.iter().any(|s| s.0 < g.1 && g.0 < s.1))
+                .count()
+                >= min
+        });
+    }
     // A stripe that every partitioned rule crosses is not a column boundary (achado
     // 030: Chrome and Word break their rules at every column boundary).
     let before = gaps.len();
@@ -1269,7 +1313,7 @@ fn solve(rows: &[Phys], size: f32, tol: f32, rules: &RuleRows) -> Solved {
         // The weakest unsupported boundary goes first (fewest rows with text on both
         // sides, then the narrowest). A boundary the rules confirm stays.
         let bad = (0..bounds.len())
-            .filter(|&c| !supported(&grid, c, ncols, tol) && !rules.confirms(gaps[c], size))
+            .filter(|&c| !supported(&grid, c, ncols, tol, min) && !rules.confirms(gaps[c], size))
             .min_by(|&x, &y| {
                 both(&grid, x)
                     .cmp(&both(&grid, y))
@@ -1292,7 +1336,8 @@ fn solve(rows: &[Phys], size: f32, tol: f32, rules: &RuleRows) -> Solved {
 
 fn analyze(lines: &[(usize, &crate::layout::Line)], rules: &[Rect]) -> Option<Body> {
     let rows = phys_rows(lines);
-    if rows.iter().filter(|r| !r.splits.is_empty()).count() < MIN_MULTI_ROWS {
+    let min = min_rows(&rows);
+    if rows.iter().filter(|r| !r.splits.is_empty()).count() < min {
         return None;
     }
     let size = dominant_size(&rows);
@@ -1310,13 +1355,13 @@ fn analyze(lines: &[(usize, &crate::layout::Line)], rules: &[Rect]) -> Option<Bo
         .iter()
         .filter(|r| r.splits.iter().any(in_gutter))
         .count()
-        < MIN_MULTI_ROWS
+        < min
     {
         return None;
     }
     let rules = RuleRows::new(rules, &rows, size);
-    let solved = solve(&rows, size, tol, &rules);
-    if solved.certain() {
+    let solved = solve(&rows, size, tol, &rules, min.min(MIN_BOTH));
+    if solved.certain(min) {
         return Some(Body::Grid {
             align: solved.align(tol),
             rows: solved.grid,
@@ -1483,8 +1528,8 @@ fn spanned_header(rows: &[Phys], size: f32, tol: f32, rules: &RuleRows) -> Optio
             break;
         }
         let (head, body) = rows.split_at(k);
-        let solved = solve(body, size, tol, rules);
-        if !solved.certain() {
+        let solved = solve(body, size, tol, rules, MIN_BOTH);
+        if !solved.certain(MIN_MULTI_ROWS) {
             continue;
         }
         let Some(cells) = header_cells(head, body, &solved, size, tol, rules) else {
@@ -2079,6 +2124,40 @@ mod tests {
         assert_eq!(align, [Align::Left, Align::Right, Align::Left]);
         assert_eq!(rows[0], ["Item", "Qtd", "Unidade"]);
         assert_eq!(rows[4], ["Tijolo", "9.500", "unidades"]);
+    }
+
+    /// Two label rows with dot leaders and their values in one block (IRS 1040-ES
+    /// 2026 p. 2, the leader 0.7 em after the label): a table although it has fewer than [`MIN_MULTI_ROWS`] rows; the
+    /// same rows without leaders are not.
+    #[test]
+    fn two_rows_with_dot_leaders_are_a_table() {
+        let dots = ". . . . . . . . . .";
+        let blocks = |leader: &str| {
+            let mut bs = vec![
+                block(&[("65 or older or blind", 50.0, y(0))]),
+                block(&[("$2,050", 300.0, y(0)), ("$4,100", 300.0, y(1))]),
+                block(&[(
+                    format!("65 or older and blind {leader}").trim(),
+                    50.0,
+                    y(1),
+                )]),
+            ];
+            if !leader.is_empty() {
+                bs.insert(1, block(&[(dots, 147.0, y(0))]));
+            }
+            page(bs)
+        };
+        let ts = detect(&blocks(dots), |_| true);
+        assert_eq!(ts.len(), 1);
+        let (_, rows) = grid(&ts[0]);
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0][0].starts_with("65 or older or blind"), "{rows:?}");
+        assert_eq!(
+            rows[1].last().map(String::as_str),
+            Some("$4,100"),
+            "{rows:?}"
+        );
+        assert!(detect(&blocks(""), |_| true).is_empty());
     }
 
     #[test]

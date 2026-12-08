@@ -373,19 +373,22 @@
       ]
     },
     {
-      "type": "paragraph",
+      "type": "table",
       "page": 2,
-      "text": "65 or older or blind"
-    },
-    {
-      "type": "paragraph",
-      "page": 2,
-      "text": "$2,050 $4,100"
-    },
-    {
-      "type": "paragraph",
-      "page": 2,
-      "text": "65 or older and blind"
+      "header": [
+        "65 or older or blind",
+        "$2,050"
+      ],
+      "rows": [
+        [
+          "65 or older and blind",
+          "$4,100"
+        ]
+      ],
+      "align": [
+        "left",
+        "right"
+      ]
     },
     {
       "type": "list",

@@ -2586,7 +2586,7 @@ pub(crate) fn unleadered(text: &str) -> &str {
 }
 
 /// Shortest dot leader dropped from the text: words, or dots in one word.
-const DOT_LEADER: usize = 4;
+pub(crate) const DOT_LEADER: usize = 4;
 
 /// Rows of words as pre-formatted text, like `pdftotext -layout`: a run of words closer
 /// than a cell gap (`LINE_SPLIT_GAP`) keeps single spaces, and each run starts at the
