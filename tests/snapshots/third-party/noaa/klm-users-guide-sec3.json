@@ -244,6 +244,10 @@
           "<3.0 microseconds"
         ],
         [
+          "Calibration Accuracy",
+          ""
+        ],
+        [
           "- relative",
           "1 NEdT"
         ],
@@ -254,6 +258,10 @@
         [
           "ICT monitor accuracy",
           "0.1 degree C"
+        ],
+        [
+          "Power",
+          ""
         ],
         [
           "Orbital Average",
@@ -268,8 +276,16 @@
           "Nominal 10±0.5V (9-15V range)"
         ],
         [
+          "Radiated EMI",
+          ""
+        ],
+        [
           "SAR Bands",
           "-150 dBm"
+        ],
+        [
+          "Instrument Temperature Range",
+          ""
         ],
         [
           "Operating",
@@ -293,30 +309,6 @@
       "type": "heading",
       "page": 3,
       "level": 1,
-      "text": "Calibration Accuracy"
-    },
-    {
-      "type": "heading",
-      "page": 3,
-      "level": 1,
-      "text": "Power"
-    },
-    {
-      "type": "heading",
-      "page": 3,
-      "level": 1,
-      "text": "Radiated EMI"
-    },
-    {
-      "type": "heading",
-      "page": 3,
-      "level": 1,
-      "text": "Instrument Temperature Range"
-    },
-    {
-      "type": "heading",
-      "page": 3,
-      "level": 1,
       "text": "Number of Telemetry channels"
     },
     {
@@ -332,6 +324,10 @@
           "15 channels (0V = “1\", 5V = “0\")"
         ],
         [
+          "Commands",
+          ""
+        ],
+        [
           "Quantity",
           "30"
         ],
@@ -342,6 +338,10 @@
         [
           "Duration",
           "0.5 to 2.0 seconds"
+        ],
+        [
+          "A/D Conversion",
+          ""
         ],
         [
           "Quantizing Level",
@@ -360,6 +360,10 @@
           "±1 LSB"
         ],
         [
+          "Uncompensated Momentum",
+          ""
+        ],
+        [
           "Yaw Axis",
           "0"
         ],
@@ -376,6 +380,10 @@
           "<0.268 Newton-m-sec"
         ],
         [
+          "Data Sample Pulse from MIRP",
+          ""
+        ],
+        [
           "Duration",
           "1.0 microsecond"
         ],
@@ -386,6 +394,10 @@
         [
           "Amplitude",
           "5.0V"
+        ],
+        [
+          "Electronic Calibration",
+          ""
         ],
         [
           "Ramp-Cal (during space view)",
@@ -400,36 +412,6 @@
         "left",
         "left"
       ]
-    },
-    {
-      "type": "heading",
-      "page": 4,
-      "level": 1,
-      "text": "Commands"
-    },
-    {
-      "type": "heading",
-      "page": 4,
-      "level": 1,
-      "text": "A/D Conversion"
-    },
-    {
-      "type": "heading",
-      "page": 4,
-      "level": 1,
-      "text": "Uncompensated Momentum"
-    },
-    {
-      "type": "heading",
-      "page": 4,
-      "level": 1,
-      "text": "Data Sample Pulse from MIRP"
-    },
-    {
-      "type": "heading",
-      "page": 4,
-      "level": 1,
-      "text": "Electronic Calibration"
     },
     {
       "type": "paragraph",
@@ -2376,6 +2358,11 @@
           "True=0"
         ],
         [
+          "Second Status Word",
+          "",
+          ""
+        ],
+        [
           "58",
           "Nadir position",
           "True=0"
@@ -2421,12 +2408,6 @@
         "left",
         "left"
       ]
-    },
-    {
-      "type": "heading",
-      "page": 23,
-      "level": 1,
-      "text": "Second Status Word"
     },
     {
       "type": "paragraph",

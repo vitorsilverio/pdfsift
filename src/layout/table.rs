@@ -367,10 +367,22 @@ pub fn detect(page: &Page, eligible: impl Fn(usize) -> bool) -> Vec<Table> {
 /// never links blocks into a candidate but joins a table whose extent contains it:
 /// a monospace cell (`cargo test` in rich-text, achado 022) is a code block for the
 /// grouping, and on its own it would leave its cell empty and come out after the table.
+#[cfg(test)]
 pub fn detect_with(
     page: &Page,
     eligible: impl Fn(usize) -> bool,
     inside: impl Fn(usize) -> bool,
+) -> Vec<Table> {
+    detect_labeled(page, eligible, inside, |_| false)
+}
+
+/// [`detect_with`], where a block for which `label(i)` holds (a bold line the heading
+/// stage took) that lies between the rows of a grid becomes a group row of it ([`add_labels`]).
+pub fn detect_labeled(
+    page: &Page,
+    eligible: impl Fn(usize) -> bool,
+    inside: impl Fn(usize) -> bool,
+    label: impl Fn(usize) -> bool,
 ) -> Vec<Table> {
     let mut out = Vec::new();
     for r in 0..page.regions.len().max(1) {
@@ -393,12 +405,81 @@ pub fn detect_with(
                 let joinable = |i: usize| page.blocks[i].region == r && (eligible(i) || inside(i));
                 let (blocks, body) =
                     tagged::rebuild(page, &blocks, &body, joinable).unwrap_or((blocks, body));
+                let (blocks, body) = add_labels(page, blocks, body, |i| {
+                    page.blocks[i].region == r && label(i)
+                });
                 out.push(Table { blocks, body });
             }
         }
     }
     out.sort_by_key(|t| t.blocks.first().copied());
     out
+}
+
+/// Smallest number of rows (blocks) a grid needs before a label may join it: two
+/// stray lines must never turn a heading into a table row.
+pub const LABEL_MIN_BLOCKS: usize = 4;
+
+/// Group labels inside a grid (NOAA KLM guide p. 4). A one-line block for which `label` holds,
+/// lying strictly between the first and last row of the grid and within its width,
+/// becomes a full-width row inserted at its place: every cell holds the label, which
+/// [`lift_full_width`] reduces to the first column (`| **Commands** | |`, the existing
+/// convention for a full-width row in the middle of a body). A heading above or below
+/// the table never qualifies. NOAA KLM guide p. 4: bold labels centred over the value
+/// column (x 226-385 against a column gutter at 252-267) between their rows; they are
+/// kept out of the column analysis, which their width would otherwise cancel.
+fn add_labels(
+    page: &Page,
+    mut blocks: Vec<usize>,
+    mut body: Body,
+    label: impl Fn(usize) -> bool,
+) -> (Vec<usize>, Body) {
+    let Body::Grid { rows, header, .. } = &mut body else {
+        return (blocks, body);
+    };
+    if blocks.len() < LABEL_MIN_BLOCKS {
+        return (blocks, body);
+    }
+    let boxes: Vec<Rect> = blocks.iter().map(|&b| page.blocks[b].bbox).collect();
+    let top = boxes.iter().map(|r| r.top).fold(f32::INFINITY, f32::min);
+    let bottom = boxes
+        .iter()
+        .map(|r| r.bottom)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let left = boxes.iter().map(|r| r.left).fold(f32::INFINITY, f32::min);
+    let right = boxes
+        .iter()
+        .map(|r| r.right)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let top_of = |row: &Vec<Cell>| {
+        row.iter()
+            .flatten()
+            .flatten()
+            .map(|w| w.bbox.top)
+            .fold(f32::INFINITY, f32::min)
+    };
+    let mut added = Vec::new();
+    for (i, b) in page.blocks.iter().enumerate() {
+        let r = &b.bbox;
+        if blocks.contains(&i)
+            || !label(i)
+            || b.lines.len() != 1
+            || !(r.top > top && r.bottom < bottom && r.left >= left && r.right <= right)
+        {
+            continue;
+        }
+        let at = rows.iter().position(|row| top_of(row) > r.top);
+        let Some(at) = at.filter(|&k| k > *header && k > 0) else {
+            continue;
+        };
+        let cell: Cell = vec![b.lines[0].words.clone()];
+        let ncols = rows[at].len();
+        rows.insert(at, vec![cell; ncols]);
+        added.push(i);
+    }
+    blocks.extend(added);
+    blocks.sort_unstable();
+    (blocks, body)
 }
 
 // ---------------------------------------------------------------- candidates
@@ -2079,6 +2160,42 @@ mod tests {
             w.bbox.left += dx;
             w.bbox.right += dx;
         }
+    }
+
+    /// A group label centred across the column gutter, between the rows it groups,
+    /// becomes a full-width row in place (NOAA KLM guide p. 4); a label
+    /// above the first row stays out.
+    #[test]
+    fn a_group_label_between_rows_is_a_full_width_row() {
+        let rows = [
+            ("Yaw", "0"),
+            ("Roll", "38"),
+            ("Duration", "1.0"),
+            ("Rate", "39"),
+        ];
+        let mut blocks = Vec::new();
+        for (k, (a, b)) in rows.iter().enumerate() {
+            let base = 100.0 + 11.0 * (k + usize::from(k >= 2)) as f32;
+            blocks.push(block(&[(a, 80.0, base)]));
+            blocks.push(block(&[(b, 260.0, base)]));
+        }
+        // Centred over the value column, wide enough to cover the gutter.
+        blocks.push(block(&[("Data Sample Pulse", 185.0, 122.0)]));
+        let title = blocks.len();
+        blocks.push(block(&[("Heading", 80.0, 60.0)]));
+        let p = page(blocks);
+        let label = |i: usize| i >= title - 1;
+        let ts = detect_labeled(&p, |i| i < title - 1, |_| false, label);
+        assert_eq!(ts.len(), 1);
+        assert!(ts[0].blocks.contains(&(title - 1)));
+        assert!(!ts[0].blocks.contains(&title));
+        let (_, g) = grid(&ts[0]);
+        assert_eq!(g.len(), 5);
+        assert_eq!(g[2], ["Data Sample Pulse", "Data Sample Pulse"]);
+        assert_eq!(g[3], ["Duration", "1.0"]);
+        // Without the label hook the label stays out of the table.
+        let plain = detect_labeled(&p, |i| i < title - 1, |_| false, |_| false);
+        assert_eq!(grid(&plain[0]).1.len(), 4);
     }
 
     #[test]

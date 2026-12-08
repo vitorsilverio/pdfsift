@@ -69,24 +69,20 @@ Range (K)
 | Weight | 73 lbs. |
 | Line to Line Scan Jitter | ± 17 microseconds |
 | Scan Sync Drift/24 hours | <3.0 microseconds |
+| Calibration Accuracy | |
 | - relative | 1 NEdT |
 | - absolute | Traceable to NIST |
 | ICT monitor accuracy | 0.1 degree C |
+| Power | |
 | Orbital Average | 27W |
 | Main Supply Bus Voltage | Nominal 28±0.56V (16-38V range) |
 | Interface Bus Voltage | Nominal 10±0.5V (9-15V range) |
+| Radiated EMI | |
 | SAR Bands | -150 dBm |
+| Instrument Temperature Range | |
 | Operating | +10 to +30 degrees C |
 | Storage | +5 to +30 degrees C |
 | Survivable | -5 to +30 degrees C |
-
-# Calibration Accuracy
-
-# Power
-
-# Radiated EMI
-
-# Instrument Temperature Range
 
 # Number of Telemetry channels
 
@@ -94,32 +90,27 @@ Range (K)
 | Analog | 22 channels (+0.2V to +5V) |
 |---|---|
 | Digital | 15 channels (0V = “1", 5V = “0") |
+| Commands | |
 | Quantity | 30 |
 | Amplitude | 10 ± 0.7V |
 | Duration | 0.5 to 2.0 seconds |
+| A/D Conversion | |
 | Quantizing Level | 10 bits |
 | Accuracy (15 degrees C) | ±1/2 LSB |
 | Differential non-linearity (15 degrees C) | ±1/2 LSB |
 | Maximum Error (10 - 30 degrees C) | ±1 LSB |
+| Uncompensated Momentum | |
 | Yaw Axis | 0 |
 | Roll Axis | 38 in-oz-sec, CCW, (+Y axis) |
 | Pitch Axis | 0 |
 | Maximum Angular Momentum | <0.268 Newton-m-sec |
+| Data Sample Pulse from MIRP | |
 | Duration | 1.0 microsecond |
 | Rate | 39.936 kpps |
 | Amplitude | 5.0V |
+| Electronic Calibration | |
 | Ramp-Cal (during space view) | 1024 levels |
 | Volt-Cal (during earth scene) | 3 levels |
-
-# Commands
-
-# A/D Conversion
-
-# Uncompensated Momentum
-
-# Data Sample Pulse from MIRP
-
-# Electronic Calibration
 
 AVHRR/3 data is sampled only at specified times during the Earth scene and backscan regions of each scan period and not on a continuous basis.
 
@@ -751,6 +742,7 @@ ON=1
 | 50 | Internal Warm Target Position | True=0 |
 | 51 | Internal Cold Target Position | True=0 |
 | 52 | Space Position | True=0 |
+| Second Status Word | | |
 | 58 | Nadir position | True=0 |
 | 59 | Calibration Enable/Disable | Enabled=0 |
 | 60 | Cooler Door Release Enable/Disable | Enabled=0 |
@@ -759,8 +751,6 @@ ON=1
 | 63 | Filter Housing Heat ON/OFF | ON=0 |
 | 64 | Patch Temperature Control ON/OFF | ON=0 |
 | 65 | Filter Motor Power HIGH | Normal=1 |
-
-# Second Status Word
 
 63
 

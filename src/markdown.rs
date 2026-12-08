@@ -1332,10 +1332,21 @@ pub(crate) fn build<'a>(
                     && !labels.contains(&bi)
                     && level_of((pi, bi)).is_none()
             };
-            table::detect_with(
+            // Bold lines between the rows of a table are its group labels (NOAA
+            // KLM guide p. 4); only the heading stage took them, the table stage decides by
+            // geometry whether they lie inside one.
+            let label = |bi: usize| {
+                let b = &p.blocks[bi];
+                !notes.is_def(pi, bi)
+                    && figure_of(b).is_none()
+                    && !labels.contains(&bi)
+                    && level_of((pi, bi)).is_some()
+            };
+            table::detect_labeled(
                 p,
                 |bi| ok(bi) && !p.blocks[bi].style.mono,
                 |bi| ok(bi) && p.blocks[bi].style.mono,
+                label,
             )
         })
         .collect();

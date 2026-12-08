@@ -603,7 +603,20 @@ pub fn search(
                 let head_found: Vec<Found> =
                     header.iter().flat_map(|h| occurrences(h, &terms)).collect();
                 let mut any_row = false;
+                // A group label inside the table (`| Data Sample Pulse from MIRP | |`, a
+                // row whose other cells are empty or repeat the first) heads the rows
+                // below it: it goes into their section path, so it is shown and ranks.
+                let mut group: Option<String> = None;
                 for row in &rows {
+                    let first = row.first().map(|c| c.trim()).unwrap_or("");
+                    let is_label = row.len() > 1
+                        && !first.is_empty()
+                        && row[1..]
+                            .iter()
+                            .all(|c| c.trim().is_empty() || c.trim() == first);
+                    if is_label {
+                        group = Some(first.to_string());
+                    }
                     let cells: Vec<Vec<Found>> =
                         row.iter().map(|c| occurrences(c, &terms)).collect();
                     if cells.iter().all(Vec::is_empty) {
@@ -618,9 +631,13 @@ pub fn search(
                         .filter(|(_, c)| !c.is_empty())
                         .map(|(i, _)| i)
                         .collect();
+                    let mut section = ctx.path();
+                    if let Some(g) = group.as_ref().filter(|_| !is_label) {
+                        section.push(g.clone());
+                    }
                     hits.push(Hit {
                         page: *page,
-                        section: ctx.path(),
+                        section,
                         kind: Kind::Table,
                         text: row
                             .iter()
