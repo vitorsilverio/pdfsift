@@ -23,25 +23,25 @@ Suitland,NOAA-N/1Maryland
 <!-- page: 2 -->
 # Table of Contents
 
-POES Program ............................................................................................................................... 4 The NOAA Polar-Orbiting Satellites................................................................................. 4 Initial Joint Polar-Orbiting Operational Satellite System ................................................. 4 NOAA-N ........................................................................................................................... 6
+POES Program 4 The NOAA Polar-Orbiting Satellites 4 Initial Joint Polar-Orbiting Operational Satellite System 4 NOAA-N 6
 
-NOAA-N Instruments..................................................................................................................... 6
+NOAA-N Instruments 6
 
-Advanced Very High Resolution Radiometer (AVHRR/3) ............................................... 7 High Resolution Infrared Radiation Sounder (HIRS/4) .................................................... 7 Advanced Microwave Sounding Unit-A (AMSU-A) ........................................................ 8 Microwave Humidity Sounder (MHS) .............................................................................. 9 Solar Backscatter Ultraviolet Radiometer (SBUV/2)........................................................ 9 Space Environment Monitor (SEM-2) ............................................................................ 10 Data Collection System (DCS/2)......................................................................................11 Search and Rescue (SAR) Instruments............................................................................ 12 Digital Data Recorder (DDR).......................................................................................... 14
+Advanced Very High Resolution Radiometer (AVHRR/3) 7 High Resolution Infrared Radiation Sounder (HIRS/4) 7 Advanced Microwave Sounding Unit-A (AMSU-A) 8 Microwave Humidity Sounder (MHS) 9 Solar Backscatter Ultraviolet Radiometer (SBUV/2) 9 Space Environment Monitor (SEM-2) 10 Data Collection System (DCS/2)......................................................................................11 Search and Rescue (SAR) Instruments 12 Digital Data Recorder (DDR) 14
 
-Delta II Launch Vehicle ................................................................................................................ 15 NOAA-N Orbit ............................................................................................................................. 16 Polar Operational Environmental Satellite Products .................................................................... 18 Spacecraft Data Communications ................................................................................................ 22
+Delta II Launch Vehicle 15 NOAA-N Orbit 16 Polar Operational Environmental Satellite Products 18 Spacecraft Data Communications 22
 
-Command and Data Acquisition Station Downlinks....................................................... 22 Direct Broadcast Downlinks............................................................................................ 23 Search and Rescue Downlinks ........................................................................................ 24
+Command and Data Acquisition Station Downlinks 22 Direct Broadcast Downlinks 23 Search and Rescue Downlinks 24
 
-National Environmental Satellite, Data, and Information Service ............................................... 25
+National Environmental Satellite, Data, and Information Service 25
 
-Satellite Operations Control Center (SOCC) .................................................................. 25 Environmental Satellite Processing Center ..................................................................... 26
+Satellite Operations Control Center (SOCC) 25 Environmental Satellite Processing Center 26
 
-Other Support Systems ................................................................................................................. 26
+Other Support Systems 26
 
-Search and Rescue Ground System ................................................................................. 26 Goddard Space Flight Center Facility Support ............................................................... 26 The North American Aerospace Defense Command (NORAD)..................................... 27 Launch, Early Orbit, and Contingency Downlink ........................................................... 27
+Search and Rescue Ground System 26 Goddard Space Flight Center Facility Support 26 The North American Aerospace Defense Command (NORAD) 27 Launch, Early Orbit, and Contingency Downlink 27
 
-Synopsis of Prior Spacecraft ........................................................................................................ 28 Appendix A Channel Characteristics ............................................................................................ 32 Appendix B Communications and Data Handling ....................................................................... 35 Appendix C NOAA-N Activation and Evaluation Timeline ........................................................ 36 Glossary ........................................................................................................................................ 38
+Synopsis of Prior Spacecraft 28 Appendix A Channel Characteristics 32 Appendix B Communications and Data Handling 35 Appendix C NOAA-N Activation and Evaluation Timeline 36 Glossary 38
 
 <!-- page: 3 -->
 NOAA-N spacecraft on-orbit configuration
@@ -374,7 +374,7 @@ NOAA-N will be launched at 10:22:01 GMT or 2:22:01 a.m. PST with a 10-minute win
 
 ORBITAL CHARACTERISTICS
 
-> Apogee ...................... 870 km (470 nmi) Perigee....................... 870 km (470 nmi) Minutes per orbit ......................... 102.14 Degrees inclination ..................... 98.730
+> Apogee 870 km (470 nmi) Perigee 870 km (470 nmi) Minutes per orbit 102.14 Degrees inclination 98.730
 
 <!-- page: 17 -->
 ![](noaa-n-booklet_assets/p017-01.png)
