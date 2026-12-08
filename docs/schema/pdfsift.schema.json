@@ -391,6 +391,11 @@
           "enum": ["outline", "headings", "none"]
         },
         "pages": { "type": "integer", "minimum": 0 },
+        "corrected": {
+          "description": "Outline destinations moved after checking the title against the page text; absent when 0.",
+          "type": "integer",
+          "minimum": 1
+        },
         "entries": {
           "type": "array",
           "items": {
