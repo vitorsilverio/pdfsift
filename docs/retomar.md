@@ -12,9 +12,9 @@ A 1.1.2 está em todos os canais (1.1.0, 1.1.1 e 1.1.2 no mesmo dia). Rodada 5 c
 
 Próximos passos:
 1. Rodada 5 com o Nemotron nas 12 tarefas de `tasks-round4.json` (`opencode_sandbox.py`). A cota do OpenRouter (50 requisições/dia) renova às 00:00 UTC; cabem cerca de 5 tarefas por dia, nas duas condições.
-3. Blocos de layout entre páginas: ainda saem inteiros na primeira página.
-4. Custo do cabeçalho repetido nas tabelas do Census (a cada página onde o PDF o repete).
-5. Fontes não embutidas: a saída difere entre plataformas (`docs/questoes-abertas.md`).
+2. Blocos de layout entre páginas: ainda saem inteiros na primeira página.
+3. Custo do cabeçalho repetido nas tabelas do Census (a cada página onde o PDF o repete).
+4. Fontes não embutidas: a saída difere entre plataformas (`docs/questoes-abertas.md`).
 
 ## Rodada anterior (2026-12-03): 1.0.0
 A 0.7.0 foi publicada em 2026-12-03. A 0.7.1 foi preparada e não publicada: virou a 1.0.0, com o formato congelado (decisão do usuário, sem nova rodada dos colegas). Depois da 1.0: rodada do experimento com agentes (kit no achado 048), registro MCP e listas (`docs/divulgacao/listas-e-registros.md`), posts de divulgação. Três agentes:
