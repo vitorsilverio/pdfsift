@@ -1,0 +1,253 @@
+[
+ {
+  "id": "dcase-t1-streettraffic-general",
+  "pdf": "tests/corpus/third-party/arxiv/2509.09931v1.pdf",
+  "pages": 3,
+  "question": "In Table I (Class-Wise Accuracies of Baseline in Percentage), what accuracy does the 'General' model reach on the Street Traffic scene?",
+  "gold": "73.21",
+  "score": {
+   "type": "number",
+   "value": 73.21,
+   "tol": 0.005,
+   "locale": "en"
+  },
+  "tests": "table-misaligned",
+  "evidence": [
+   "73.21"
+  ],
+  "evidence_page": 3,
+  "long": true,
+  "trap": "The last columns of the sparse two-row table are pushed to the right in -layout (Street Traffic 73.21 sits on the same line as Tram/Macro Acc cells), and plain pdftotext prints 'Street Traffic 73.21 / 74.10' as a header-plus-values blob, so the General/Device and Street Traffic/Tram assignment is ambiguous.",
+  "pdfsift_ok": true
+ },
+ {
+  "id": "dcase-t1-tram-device",
+  "pdf": "tests/corpus/third-party/arxiv/2509.09931v1.pdf",
+  "pages": 3,
+  "question": "In Table I (Class-Wise Accuracies of Baseline in Percentage), what accuracy does the 'Device' model reach on the Tram scene?",
+  "gold": "51.08",
+  "score": {
+   "type": "number",
+   "value": 51.08,
+   "tol": 0.005,
+   "locale": "en"
+  },
+  "tests": "table-misaligned",
+  "evidence": [
+   "51.08"
+  ],
+  "evidence_page": 3,
+  "long": true,
+  "trap": "In -layout the Device row is split over two lines and 51.08 floats on the line of 74.10 next to 51.89; plain pdftotext emits 'Tram 49.42 51.08' as one line after the header, with Macro Acc values on separate lines, so Tram/Macro Acc and General/Device are easy to swap.",
+  "pdfsift_ok": true
+ },
+ {
+  "id": "dcase-t2-device-C",
+  "pdf": "tests/corpus/third-party/arxiv/2509.09931v1.pdf",
+  "pages": 3,
+  "question": "In Table II (Device-Wise Accuracies of Baseline in Percentage), what accuracy does the 'Device' model reach on device split C?",
+  "gold": "59.09",
+  "score": {
+   "type": "number",
+   "value": 59.09,
+   "tol": 0.005,
+   "locale": "en"
+  },
+  "tests": "table-misaligned",
+  "evidence": [
+   "59.09"
+  ],
+  "evidence_page": 3,
+  "long": true,
+  "trap": "-layout prints 54.23 on the General row and 59.09 two lines lower with a large indent, detached from the column header C; plain pdftotext lists 'C' then S1..S4 headers, then the values column-by-column, so C vs S1 attribution is lost.",
+  "pdfsift_ok": true
+ },
+ {
+  "id": "meanflow-t2-mpsenet-rtf",
+  "pdf": "tests/corpus/third-party/arxiv/2509.23299v2.pdf",
+  "pages": 5,
+  "question": "In Table 2 (Comparison of different systems on the simulated test set), what is the real-time factor (RTF) of MP-SENet?",
+  "gold": "0.019",
+  "score": {
+   "type": "number",
+   "value": 0.019,
+   "tol": 0.0005,
+   "locale": "en"
+  },
+  "tests": "table-misaligned",
+  "evidence": [
+   "0.019"
+  ],
+  "evidence_page": 4,
+  "long": true,
+  "trap": "In -layout the MP-SENet row label is on a line with no values and its 'D 9.3 0.019 2.1' appears on the next line, directly after FRCRN's row, so the row is easily attributed to FRCRN (RTF 0.024); plain pdftotext glues 'FRCRN [3] MP-SENet [2]' together and then lists cells one per line.",
+  "pdfsift_ok": true
+ },
+ {
+  "id": "tools-thought-dewey-iii",
+  "pdf": "tests/corpus/third-party/arxiv/2502.12447v3.pdf",
+  "pages": 6,
+  "question": "The paper says Dewey identifies four types of thought, from the broadest to the most disciplined: (i) mere awareness, (ii) imaginative thought, ... What is type (iii), as the paper words it?",
+  "gold": "belief based on evidence (whether examined or not)",
+  "score": {
+   "type": "contains",
+   "all": [
+    "belief based on evidence",
+    "examined or not"
+   ]
+  },
+  "tests": "reading-order",
+  "evidence": [
+   "(iii) belief based on evidence (whether examined or not)"
+  ],
+  "evidence_page": 3,
+  "long": true,
+  "trap": "The sentence starts at the bottom of the left column ('(iii) belief based') and continues at the top of the right column ('on evidence (whether examined or not)') with the Figure 1 caption in between; plain pdftotext puts the caption between the two halves and -layout interleaves left and right column lines.",
+  "pdfsift_ok": true
+ },
+ {
+  "id": "klm-hirs3-ch13-wavelength",
+  "pdf": "tests/corpus/third-party/noaa/klm-users-guide-sec3.pdf",
+  "pages": 79,
+  "question": "Table 3.2.1.1-2 (HIRS/3 Spectral Characteristics) continues on the next page. What is the wavelength in micrometers of HIRS/3 channel 13?",
+  "gold": "4.57",
+  "score": {
+   "type": "number",
+   "value": 4.57,
+   "tol": 0.005,
+   "locale": "en"
+  },
+  "tests": "table-misaligned",
+  "evidence": [
+   "4.57"
+  ],
+  "evidence_page": 13,
+  "long": true,
+  "trap": "On the continuation page -layout shifts the wavelength/bandwidth/NEdN columns up by half a row, so '13  2,188' is printed on a line with 4.45 (channel 16's wavelength); plain pdftotext prints each column as its own block, so channel numbers are separated from their values.",
+  "pdfsift_ok": true
+ },
+ {
+  "id": "klm-hirs3-ch17-bandwidth",
+  "pdf": "tests/corpus/third-party/noaa/klm-users-guide-sec3.pdf",
+  "pages": 79,
+  "question": "In the HIRS/3 spectral characteristics table (Table 3.2.1.1-2, continued on the page after its first part), what is the half power bandwidth in cm-1 of channel 17?",
+  "gold": "28",
+  "score": {
+   "type": "number",
+   "value": 28,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "table-misaligned",
+  "evidence": [
+   "28"
+  ],
+  "evidence_page": 13,
+  "long": true,
+  "trap": "-layout prints channel 17's half power bandwidth (28) on a line between the rows of channels 13 and 14, while channel 17's own line holds only its wavenumber 2,420; plain pdftotext separates each column into its own block.",
+  "pdfsift_ok": true
+ },
+ {
+  "id": "klm-amsua-ch8-component",
+  "pdf": "tests/corpus/third-party/noaa/klm-users-guide-sec3.pdf",
+  "pages": 79,
+  "question": "In Table 3.3.2.1-1 (AMSU-A channel characteristics), which instrument component (A2, A1-1 or A1-2) is channel 8 assigned to?",
+  "gold": "A1-2",
+  "score": {
+   "type": "regex",
+   "pattern": "^(?!.*a1-1).*a1-2"
+  },
+  "tests": "table-misaligned",
+  "evidence": [
+   "A1-2"
+  ],
+  "evidence_page": 37,
+  "long": true,
+  "trap": "-layout prints the Instrument Component column offset by about a half row above its channel (the last rows have no component at all), and plain pdftotext prints the component as one detached list 'A2 A2 A1-2 A1-2 A1-2 A1-1 A1-1 A1-2 ...' with no row link, so channel 8 (A1-2, the odd one among A1-1 neighbours) is easily misassigned.",
+  "pdfsift_ok": true
+ },
+ {
+  "id": "feds-table8-beta",
+  "pdf": "tests/corpus/third-party/fed/feds-2024036.pdf",
+  "pages": 37,
+  "question": "In Table 8 (Importance of the Unemployment Stabilization Preference for Optimal Policy), what is the value of beta in column (1)?",
+  "gold": "0.991",
+  "score": {
+   "type": "number",
+   "value": 0.991,
+   "tol": 0.0005,
+   "locale": "en"
+  },
+  "tests": "table-misaligned",
+  "evidence": [
+   "0.991"
+  ],
+  "evidence_page": 25,
+  "long": true,
+  "trap": "-layout breaks the beta and rho_e rows: the 0.995 0.995 values stay on the beta line but column (1)'s 0.991 drops to the line of '0.8 0.8' next to a stray 'e 0', and plain pdftotext prints symbols as missing glyphs.",
+  "pdfsift_ok": true
+ },
+ {
+  "id": "feds-table5-pdfpage",
+  "pdf": "tests/corpus/third-party/fed/feds-2024036.pdf",
+  "pages": 37,
+  "question": "On which PDF page (counting from 1 at the first page of the file) is the table titled 'Table 5: Determinants of Preferences over Aggregate Outcomes' located? The text that discusses Table 5 is on an earlier page; I want the page of the table itself.",
+  "gold": "18",
+  "score": {
+   "type": "number",
+   "value": 18,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "table-page",
+  "evidence": [
+   "Table 5: Determinants of Preferences over Aggregate Outcomes"
+  ],
+  "evidence_page": 18,
+  "long": true,
+  "trap": "A grep for 'Table 5' first hits the prose on PDF page 17 ('Table 5 shows some demographic determinants...') and the printed folio at the bottom (16) differs from the PDF page by two, so both page and folio candidates mislead.",
+  "pdfsift_ok": true
+ },
+ {
+  "id": "feds-table8-folio",
+  "pdf": "tests/corpus/third-party/fed/feds-2024036.pdf",
+  "pages": 37,
+  "question": "What page number is printed at the foot of the page that carries 'Table 8: Importance of the Unemployment Stabilization Preference for Optimal Policy'? Give the printed folio, not the position in the PDF file.",
+  "gold": "23",
+  "score": {
+   "type": "number",
+   "value": 23,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "folio",
+  "evidence": [
+   "23"
+  ],
+  "evidence_page": 25,
+  "long": true,
+  "trap": "The printed folio (23) differs from the PDF page (25) by two because the cover/abstract pages are unnumbered and the abstract and introduction pages both print '1'; pdftotext -f 25 shows the folio, but agents tend to answer the PDF index.",
+  "pdfsift_ok": false
+ },
+ {
+  "id": "acs23-t2-sf-change-moe",
+  "pdf": "tests/corpus/third-party/census/acsbr-023.pdf",
+  "pages": 9,
+  "question": "In Table 2 (Median Household Income ... by the 25 Most Populous Metropolitan Areas: 2022 and 2023), what is the margin of error of the percent change in median income for the San Francisco-Oakland-Fremont metro area? Give the number in the last column.",
+  "gold": "2.6",
+  "score": {
+   "type": "number",
+   "value": 2.6,
+   "tol": 0.0005,
+   "locale": "en"
+  },
+  "tests": "table-misaligned",
+  "evidence": [
+   "2.6"
+  ],
+  "evidence_page": 5,
+  "long": true,
+  "trap": "Six numeric columns follow dot leaders with no separators and flagged cells ('*-4.2'); in -layout the San Francisco row has '*-4.2' pushed out of its column and plain pdftotext emits each cell on its own line, so the change estimate, its margin of error and the income margin of error (2,654) are easy to mix up.",
+  "pdfsift_ok": true
+ }
+]

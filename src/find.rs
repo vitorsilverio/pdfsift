@@ -108,6 +108,10 @@ pub struct Hit {
     /// Query terms found only in the section path, not in the unit: ranking only.
     #[serde(skip)]
     pub in_section: usize,
+    /// Layout tables (kept as a code block): the column header lines and the matched line
+    /// as laid out, so the hit shows which column each number is under.
+    #[serde(skip)]
+    pub layout: Option<(Vec<String>, String)>,
     /// Index of the table node, to print consecutive rows of one table together.
     #[serde(skip)]
     pub table: Option<usize>,
@@ -459,6 +463,7 @@ pub fn search(
     let mut unsearched: BTreeSet<usize> = BTreeSet::new();
     let mut ctx = Context { stack: Vec::new() };
     let mut last_table: Option<PrevTable> = None;
+    let mut last_layout_head: Option<(usize, Vec<String>)> = None;
     let in_range = |p: usize| pages.is_none_or(|s| s.contains(&p));
     if terms.is_empty() {
         return (hits, Vec::new());
@@ -478,6 +483,7 @@ pub fn search(
                         row: None,
                         matched: $matched,
                         in_section: 0,
+                        layout: None,
                         table: None,
                         columns: Vec::new(),
                     });
@@ -626,6 +632,7 @@ pub fn search(
                         row: Some(row.clone()),
                         matched: distinct_terms(&all).max(distinct_terms(&row_found)),
                         in_section: 0,
+                        layout: None,
                         table: Some(index),
                         columns,
                     });
@@ -645,6 +652,7 @@ pub fn search(
                         row: None,
                         matched: distinct_terms(&[head_found, cap_found].concat()),
                         in_section: 0,
+                        layout: None,
                         table: Some(index),
                         columns: Vec::new(),
                     });
@@ -664,6 +672,7 @@ pub fn search(
                             row: None,
                             matched: k,
                             in_section: 0,
+                            layout: None,
                             table: None,
                             columns: Vec::new(),
                         });
@@ -682,8 +691,35 @@ pub fn search(
                     .as_deref()
                     .map(|c| occurrences(c, &terms))
                     .unwrap_or_default();
+                let own: Vec<&str> = text.lines().collect();
+                let own_head = layout_header(&own);
+                // A header-only block (no data row) is the column header of the next layout
+                // table on its page: the conversion can split them (GPO Economic
+                // Indicators p. 14, a 13-line header above the rows).
+                if own_head == 0 && !own.iter().any(|l| is_data_row(l)) {
+                    last_layout_head =
+                        Some((*page, own.iter().map(|l| (*l).to_string()).collect()));
+                }
+                let inherited: Vec<String> = match &last_layout_head {
+                    Some((p, h))
+                        if *p == *page
+                            && own_head == 0
+                            && own.first().is_some_and(|l| is_data_row(l)) =>
+                    {
+                        h.clone()
+                    }
+                    _ => Vec::new(),
+                };
+                let mut lines: Vec<&str> = inherited.iter().map(String::as_str).collect();
+                lines.extend(own.iter().copied());
+                let head = if inherited.is_empty() {
+                    own_head
+                } else {
+                    inherited.len()
+                };
+                let head_terms = header_terms(&lines[..head], &terms);
                 let mut any = false;
-                for line in text.lines() {
+                for (li, line) in lines.iter().enumerate().skip(inherited.len()) {
                     let found = occurrences(line, &terms);
                     if found.is_empty() {
                         continue;
@@ -691,6 +727,11 @@ pub fn search(
                     any = true;
                     let chars = collapse(line);
                     let first = found[0];
+                    let mut ts: BTreeSet<usize> = found.iter().map(|f| f.term).collect();
+                    ts.extend(cap_found.iter().map(|f| f.term));
+                    if li >= head {
+                        ts.extend(head_terms.iter().copied());
+                    }
                     hits.push(Hit {
                         page: *page,
                         section: ctx.path(),
@@ -706,8 +747,17 @@ pub fn search(
                         caption: caption.clone(),
                         header: None,
                         row: None,
-                        matched: distinct_terms(&found),
+                        matched: ts.len(),
                         in_section: 0,
+                        layout: (li >= head && !head_terms.is_empty()).then(|| {
+                            (
+                                lines[..head]
+                                    .iter()
+                                    .map(|l| l.trim_end().to_string())
+                                    .collect(),
+                                line.trim_end().to_string(),
+                            )
+                        }),
                         table: None,
                         columns: Vec::new(),
                     });
@@ -859,6 +909,57 @@ fn short_header(header: &[String]) -> Vec<String> {
 
 /// A shortened header cell is at least this long when it has segments to spare.
 const MIN_LABEL: usize = 12;
+
+/// Lines of a layout table's column header: those before the first line holding three
+/// numbers or more (a data row), at most [`LAYOUT_HEAD_MAX`]. None when no data row
+/// follows within that many lines.
+fn layout_header(lines: &[&str]) -> usize {
+    lines
+        .iter()
+        .take(LAYOUT_HEAD_MAX + 1)
+        .position(|l| is_data_row(l))
+        .unwrap_or(0)
+}
+
+/// A layout-table line holding three numbers or more.
+fn is_data_row(line: &str) -> bool {
+    let numeric = |w: &str| {
+        let t = w.trim_matches(|c: char| !c.is_ascii_digit() && c != '.');
+        !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || c == '.')
+    };
+    line.split_whitespace().filter(|w| numeric(w)).count() >= 3
+}
+
+/// Longest column header of a layout table shown with its rows, in lines.
+const LAYOUT_HEAD_MAX: usize = 16;
+
+/// Terms whose every word is in the header lines: a header cell is broken over several
+/// lines (`Black` / `or` / `African` / `American`), so the phrase never appears whole.
+fn header_terms(head: &[&str], terms: &[String]) -> BTreeSet<usize> {
+    let words: BTreeSet<String> = head
+        .iter()
+        .flat_map(|l| {
+            fold(l)
+                .text
+                .split(|c: char| !c.is_alphanumeric())
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .filter(|w| !w.is_empty())
+        .collect();
+    terms
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| {
+            let mut ws = t
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|w| !w.is_empty())
+                .peekable();
+            ws.peek().is_some() && ws.all(|w| words.contains(w))
+        })
+        .map(|(i, _)| i)
+        .collect()
+}
 
 fn section_line(section: &[String]) -> String {
     let mut parts: Vec<String> = section.iter().map(|s| clip(s, 80, false)).collect();
@@ -1041,6 +1142,34 @@ pub fn text(report: &Report, max: usize, file: &str, mcp: bool) -> String {
             } else {
                 table_rows(&mut out, header, &rows);
             }
+            i += group.len();
+            continue;
+        }
+        if let Some((head, _)) = &h.layout {
+            // Consecutive rows of the same layout table share one header, kept aligned.
+            let mut group = vec![h];
+            while let Some(n) = shown
+                .get(i + group.len())
+                .filter(|n| n.page == h.page && n.layout.as_ref().is_some_and(|(hd, _)| hd == head))
+            {
+                group.push(n);
+            }
+            out.push_str(
+                "```
+",
+            );
+            for l in head {
+                let _ = writeln!(out, "{l}");
+            }
+            for g in &group {
+                if let Some((_, row)) = &g.layout {
+                    let _ = writeln!(out, "{row}");
+                }
+            }
+            out.push_str(
+                "```
+",
+            );
             i += group.len();
             continue;
         }
