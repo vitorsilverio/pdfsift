@@ -48,10 +48,82 @@ const OPENERS: &[char] = &['"', '\'', '“', '‘', '«', '(', '[', '*', '_', '�
 /// (`Section 3. The`), not the end of a sentence; longer ones are years (`in 2019. The`).
 const MAX_ITEM_NUMBER_DIGITS: usize = 2;
 
+/// Longest word (in letters) that counts as an abbreviation from evidence: `Abs.`, `Res.`,
+/// `pág.`, `Stat.`; a longer word before a number is a sentence end (`in Brazil. 14`).
+const SHORT_ABBREVIATION: usize = 5;
+
+/// Words that this document itself uses as abbreviations, in any language written with
+/// cases (Latin, Cyrillic, Greek): a word with a final period followed by a lowercase
+/// word (a sentence never starts in lowercase), or a short one followed by a number
+/// (`Res. 14 (117th`, `Abs. 2 und`, `pág. 125 del`). Lowercase, without the period. Only ever
+/// prevents a break, and not breaking is always safe (the line is just longer).
+#[derive(Default)]
+struct Evidence {
+    abbreviations: std::collections::HashSet<String>,
+}
+
+impl Evidence {
+    fn from_text(text: &str) -> Self {
+        let mut ev = Evidence::default();
+        let words: Vec<&str> = text.split_whitespace().collect();
+        let starts_lower = |w: &str| {
+            w.trim_start_matches(OPENERS)
+                .chars()
+                .next()
+                .is_some_and(char::is_lowercase)
+        };
+        for (k, pair) in words.windows(2).enumerate() {
+            let (w, next) = (pair[0].trim_start_matches(OPENERS), pair[1]);
+            let Some(core) = w.strip_suffix('.') else {
+                continue;
+            };
+            let n = core.chars().count();
+            if n == 0 || core.contains('.') || !core.chars().all(char::is_alphabetic) {
+                continue;
+            }
+            let Some(first) = next.trim_start_matches(OPENERS).chars().next() else {
+                continue;
+            };
+            // Before a number, only when the sentence clearly goes on after it
+            // (`Reg. 61513 et seq.`, `Abs. 2 und`, `Res. 14 (117th`), not `End. 1.5 Percent`.
+            // A year opens sentences too (`End. 2019 was`), so it is no evidence.
+            let digits = next.trim_start_matches(OPENERS);
+            let year = digits.len() == 4
+                && digits.chars().all(|c| c.is_ascii_digit())
+                && (digits.starts_with("1") || digits.starts_with("20"));
+            let goes_on = || {
+                !year
+                    && !next.ends_with(['.', '!', '?'])
+                    && words.get(k + 2).is_some_and(|w| {
+                        starts_lower(w)
+                            || w.trim_start_matches(OPENERS)
+                                .starts_with(|c: char| c.is_ascii_digit())
+                    })
+            };
+            if first.is_lowercase()
+                || (first.is_ascii_digit() && n <= SHORT_ABBREVIATION && goes_on())
+            {
+                ev.abbreviations.insert(core.to_lowercase());
+            }
+        }
+        ev
+    }
+
+    fn is_abbreviation(&self, core: &str) -> bool {
+        self.abbreviations.contains(&core.to_lowercase())
+    }
+}
+
 /// Splits one prose text into sentence lines. Pure; the pieces joined with a single space
 /// give back `text`. Text with unusual whitespace (tabs, doubled or trailing spaces:
 /// hard breaks) comes back whole.
+#[cfg(test)]
 pub fn split_sentences(text: &str) -> Vec<String> {
+    split_with(text, &Evidence::from_text(text))
+}
+
+/// [`split_sentences`] with the abbreviations learnt from the whole document.
+fn split_with(text: &str, ev: &Evidence) -> Vec<String> {
     if text.contains('\t') || text.contains("  ") || text.ends_with(' ') || text.starts_with(' ') {
         return vec![text.to_string()];
     }
@@ -66,7 +138,7 @@ pub fn split_sentences(text: &str) -> Vec<String> {
         let prev = &text[word_start..i];
         let rest = &text[i + 1..];
         let next = rest.split(' ').next().unwrap_or("");
-        if !protected[i] && is_sentence_end(prev, next) && !starts_block(rest) {
+        if !protected[i] && is_sentence_end(prev, next, ev) && !starts_block(rest) {
             lines.push(text[start..i].to_string());
             start = i + 1;
         }
@@ -188,7 +260,7 @@ fn run_len(b: &[u8], at: usize) -> usize {
 }
 
 /// `prev` ends a sentence and `next` starts one.
-fn is_sentence_end(prev: &str, next: &str) -> bool {
+fn is_sentence_end(prev: &str, next: &str, ev: &Evidence) -> bool {
     let t = prev.trim_end_matches(CLOSERS);
     let Some(last) = t.chars().next_back() else {
         return false;
@@ -223,6 +295,19 @@ fn is_sentence_end(prev: &str, next: &str) -> bool {
         return false;
     }
     if first.is_ascii_digit() && DIGIT_ABBREVIATIONS.contains(&lower.as_str()) {
+        return false;
+    }
+    // Abbreviations learnt from this document, in any language (`Res.`, `Nr.`, `Abs.`):
+    // seen before a lowercase word or a number elsewhere. Also the first of a chain
+    // (`Con. Res. 14`). The lists above only add what one document cannot show.
+    if ev.is_abbreviation(core) {
+        return false;
+    }
+    let word = after_openers.split_whitespace().next().unwrap_or("");
+    if let Some(w) = word.strip_suffix('.')
+        && ev.is_abbreviation(w)
+        && core.chars().count() <= SHORT_ABBREVIATION
+    {
         return false;
     }
     // `(2015).` after a bibliographic author: the year belongs to the same reference.
@@ -380,14 +465,45 @@ fn fence(line: &str) -> Option<(char, usize)> {
     (n >= 3).then_some((c, n))
 }
 
+/// Lines (by index) inside a code block or an HTML block, as CommonMark reads the whole
+/// document: a list nested deep enough becomes an indented code block (PLAW-118publ5), and
+/// only a real parser knows the containers. These lines are never touched.
+fn frozen_lines(markdown: &str) -> Vec<bool> {
+    use pulldown_cmark::{Event, Options, Parser, Tag};
+    let starts: Vec<usize> = std::iter::once(0)
+        .chain(markdown.match_indices('\n').map(|(i, _)| i + 1))
+        .collect();
+    let mut frozen = vec![false; starts.len()];
+    let opts = Options::ENABLE_TABLES | Options::ENABLE_FOOTNOTES;
+    for (ev, range) in Parser::new_ext(markdown, opts).into_offset_iter() {
+        if let Event::Start(Tag::CodeBlock(_) | Tag::HtmlBlock) = ev {
+            let first = starts
+                .partition_point(|&s| s <= range.start)
+                .saturating_sub(1);
+            let end = range.end.max(range.start + 1);
+            let last = starts.partition_point(|&s| s < end).saturating_sub(1);
+            frozen[first..=last.max(first)]
+                .iter_mut()
+                .for_each(|f| *f = true);
+        }
+    }
+    frozen
+}
+
 /// Applies the sentence-per-line rule to a whole Markdown document.
 pub fn sentence_per_line(markdown: &str) -> String {
     let mut out = String::with_capacity(markdown.len() + markdown.len() / 64);
     let mut open_fence: Option<(char, usize)> = None;
     let mut in_comment = false;
+    let frozen = frozen_lines(markdown);
+    let ev = Evidence::from_text(markdown);
     for (n, line) in markdown.split('\n').enumerate() {
         if n > 0 {
             out.push('\n');
+        }
+        if frozen.get(n).copied().unwrap_or(false) {
+            out.push_str(line);
+            continue;
         }
         if let Some((c, len)) = open_fence {
             if let Some((c2, len2)) = fence(line)
@@ -417,7 +533,7 @@ pub fn sentence_per_line(markdown: &str) -> String {
         }
         match unit(line) {
             Some(u) if !u.text.is_empty() => {
-                let parts = split_sentences(u.text);
+                let parts = split_with(u.text, &ev);
                 out.push_str(u.first);
                 out.push_str(&parts[0]);
                 for p in &parts[1..] {
@@ -438,6 +554,46 @@ mod tests {
 
     fn split(s: &str) -> Vec<String> {
         split_sentences(s)
+    }
+
+    #[test]
+    fn abbreviations_are_learnt_from_the_document() {
+        // German, French and Spanish: no list knows `Abs.`, `env.` or `pág.`, but the
+        // document uses them before a number or a lowercase word.
+        // `Ziff.` is learnt from its use before a lowercase word, then holds before a
+        // capital too (`Ziff. Drei`); `Satz.` is a word and still ends its sentence.
+        let md = "Siehe Abs. 2 und Ziff. drei. Danach Ziff. Drei gilt. Neuer Satz.\n\nVoir env. trente pages. Fin.\n\nVer pág. 125 del texto. Otra frase.\n";
+        assert_eq!(
+            sentence_per_line(md),
+            "Siehe Abs. 2 und Ziff. drei.\nDanach Ziff. Drei gilt.\nNeuer Satz.\n\nVoir env. trente pages.\nFin.\n\nVer pág. 125 del texto.\nOtra frase.\n"
+        );
+    }
+
+    #[test]
+    fn legal_citations_stay_whole() {
+        assert_eq!(
+            split("section 3003 of S. Con. Res. 14 (117th Congress), the budget."),
+            ["section 3003 of S. Con. Res. 14 (117th Congress), the budget."]
+        );
+        assert_eq!(
+            split("on October 12, 2022 (87 Fed. Reg. 61513 et seq.); and"),
+            ["on October 12, 2022 (87 Fed. Reg. 61513 et seq.); and"]
+        );
+        // A short word that does end a sentence still breaks before a capital.
+        assert_eq!(
+            split("He said yes. Then left."),
+            ["He said yes.", "Then left."]
+        );
+    }
+
+    #[test]
+    fn code_blocks_are_never_split() {
+        // After a blank line, a list item indented 4+ spaces is an indented code block.
+        let md = "Text.\n\n    - (c) One sentence. Two sentence.\n\nPara one. Para two.";
+        assert_eq!(
+            sentence_per_line(md),
+            "Text.\n\n    - (c) One sentence. Two sentence.\n\nPara one.\nPara two."
+        );
     }
 
     #[test]

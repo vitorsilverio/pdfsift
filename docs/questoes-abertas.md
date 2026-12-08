@@ -43,6 +43,8 @@ Pontos a decidir. Quando um deles for resolvido, ele sai daqui e vira uma [decis
 
 9n. **Convenção de hífens do Word** (hífen real como objeto próprio) vem de um único documento: confirmar em outros PDFs do Word. (Achado 026.)
 
+9o. **`--line-breaks sentence` em escritas sem caixa** (chinês, japonês, árabe, hebraico, tailandês): hoje nunca quebra (seguro, sem ganho). Quebrar depois de `。！？` sem espaço, e decidir o padrão (`joined` ou `sentence`) depois da rodada com agentes. (Achado 053.)
+
 ## Técnico
 10. **PDFium estático:** existe build estático confiável para todos os alvos (especialmente musl e Windows arm64)? Se não, qual é o plano B? (A ser respondido no spike.)
 11. **Tamanho do binário:** qual é o limite aceitável? (Estimativa: 10 a 20 MB.)
