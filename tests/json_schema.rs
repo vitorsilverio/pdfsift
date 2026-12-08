@@ -184,6 +184,7 @@ fn whole_corpus_validates_against_the_schema() {
     let convert = validator(&schema);
     let info = validator(&rooted(&schema, "info"));
     let toc = validator(&rooted(&schema, "toc"));
+    let find = validator(&rooted(&schema, "find"));
     let tmp = Path::new(env!("CARGO_TARGET_TMPDIR")).join("json-schema");
     let mut failures = Vec::new();
     let mut seen_types = std::collections::BTreeSet::new();
@@ -206,11 +207,16 @@ fn whole_corpus_validates_against_the_schema() {
         let Some(toc_out) = run(&["toc", p, "--json"]) else {
             return;
         };
+        // "e" is in every text; a scan has no hit and says so.
+        let Some(find_out) = run(&["find", p, "e", "--json", "--max", "1000"]) else {
+            return;
+        };
         for (what, v, text) in [
             ("--json", &convert, &with_images),
             ("--json --no-images", &convert, &no_images),
             ("info --json", &info, &info_out),
             ("toc --json", &toc, &toc_out),
+            ("find --json", &find, &find_out),
         ] {
             let ctx = format!("{} {what}", pdf.display());
             let doc = parse(text, &ctx);

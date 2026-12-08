@@ -20,6 +20,7 @@ mod decorative;
 mod dump;
 mod engine;
 mod figures;
+mod find;
 mod footnotes;
 #[cfg(test)]
 mod fuzz;
@@ -55,6 +56,7 @@ Examples:
   pdfsift doc.pdf                  whole PDF as Markdown on stdout
   pdfsift info doc.pdf             run first: pages, scans, size in tokens, what to run next
   pdfsift toc doc.pdf              sections with page ranges, e.g. \"- 3 Methods (pp. 4-7)\"
+  pdfsift find doc.pdf term ...    where a term is: page, section, the sentence or table row
   pdfsift doc.pdf --pages 4-7      only those pages (PDF page order from 1, not printed numbers)
   pdfsift doc.pdf -o doc.md        write doc.md; images go to doc_assets/ (relative links)
   pdfsift doc.pdf --json           the same content as JSON items, each with its page
@@ -165,6 +167,26 @@ enum Command {
         #[arg(long, value_name = "PASSWORD")]
         password: Option<String>,
     },
+    /// Where a term appears: page, section and the sentence or table row (with its header).
+    Find {
+        /// PDF file to search.
+        file: PathBuf,
+        /// Words or phrases to look for (any of them); case, accents and spacing are ignored.
+        #[arg(required = true, value_name = "TERM")]
+        terms: Vec<String>,
+        /// Pages to search: "3", "2-4", "1,5-7". Default: all.
+        #[arg(long)]
+        pages: Option<String>,
+        /// Hits to show.
+        #[arg(long, default_value_t = find::DEFAULT_MAX as u32, value_parser = clap::value_parser!(u32).range(1..=1000))]
+        max: u32,
+        /// Print JSON (one line): {schema, source, terms, total_hits, shown, hits: [...]}.
+        #[arg(long)]
+        json: bool,
+        /// Password of an encrypted PDF.
+        #[arg(long, value_name = "PASSWORD")]
+        password: Option<String>,
+    },
     /// Debug: what the PDF engine sees (text objects, fonts, images, paths, tags).
     Dump {
         /// PDF file to inspect.
@@ -213,7 +235,7 @@ enum Command {
         #[arg(long, value_name = "PASSWORD")]
         password: Option<String>,
     },
-    /// MCP server on stdio (tools pdf_info, pdf_toc, pdf_to_markdown); logs go to stderr.
+    /// MCP server on stdio (tools pdf_info, pdf_toc, pdf_search, pdf_to_markdown); logs go to stderr.
     Mcp,
 }
 
@@ -252,6 +274,7 @@ fn run(cli: Cli) -> Result<()> {
         Some(
             Command::Info { file, .. }
             | Command::Toc { file, .. }
+            | Command::Find { file, .. }
             | Command::Dump { file, .. }
             | Command::Blocks { file, .. },
         ) => watchdog::arm(Some(&file.display().to_string())),
@@ -308,6 +331,20 @@ fn run(cli: Cli) -> Result<()> {
                 toc::text(&t)
             };
             convert::write_stdout(out.as_bytes())
+        }
+        Some(Command::Find {
+            file,
+            terms,
+            pages,
+            max,
+            json,
+            password,
+        }) => {
+            let opts = find::Options {
+                pages: self::pages(pages.as_deref())?,
+                password,
+            };
+            find::run(&file, &terms, max as usize, json, &opts)
         }
         Some(Command::Dump {
             file,

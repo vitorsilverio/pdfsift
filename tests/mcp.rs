@@ -100,7 +100,25 @@ fn mcp_session() {
     let r = s.request(3, "tools/list", json!({}));
     let tools = r["result"]["tools"].as_array().expect("tools");
     let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
-    assert_eq!(names, ["pdf_info", "pdf_toc", "pdf_to_markdown"]);
+    assert_eq!(
+        names,
+        ["pdf_info", "pdf_toc", "pdf_search", "pdf_to_markdown"]
+    );
+
+    // pdf_search: the same text as `pdfsift find`, the follow-up as a tool call.
+    let (err, text) = s.call(
+        30,
+        "pdf_search",
+        json!({ "path": pdf, "query": ["zzzqqq"] }),
+    );
+    assert!(!err, "{text}");
+    assert!(text.starts_with("no hits for \"zzzqqq\""), "{text}");
+    assert!(
+        text.contains("pdf_info") && !text.contains("pdfsift info"),
+        "{text}"
+    );
+    let (err, text) = s.call(31, "pdf_search", json!({ "path": pdf }));
+    assert!(err && text.contains("missing \"query\""), "{text}");
 
     let (err, text) = s.call(4, "pdf_to_markdown", json!({ "path": "no/such/file.pdf" }));
     assert!(err, "{text}");

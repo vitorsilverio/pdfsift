@@ -25,6 +25,7 @@ fn long_help_is_short_and_complete() {
         "Examples:",
         "pdfsift info doc.pdf",
         "pdfsift toc doc.pdf",
+        "pdfsift find doc.pdf",
         "pdfsift doc.pdf --pages 4-7",
         "pdfsift doc.pdf -o doc.md",
         "pdfsift doc.pdf --json",
@@ -61,7 +62,7 @@ fn long_help_is_short_and_complete() {
 
 #[test]
 fn subcommand_help_is_compact() {
-    for cmd in ["info", "toc", "mcp", "dump", "blocks"] {
+    for cmd in ["info", "toc", "find", "mcp", "dump", "blocks"] {
         let text = help(&[cmd, "--help"]);
         assert_eq!(text, help(&[cmd, "-h"]), "{cmd}: -h and --help differ");
         assert!(text.contains(&format!("Usage: pdfsift {cmd}")), "{text}");
@@ -79,6 +80,7 @@ fn help_texts_match_the_snapshot() {
         &[][..],
         &["info"],
         &["toc"],
+        &["find"],
         &["mcp"],
         &["dump"],
         &["blocks"],

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/vitorsilverio/pdfsift/main/docs/schema/pdfsift.schema.json",
   "title": "pdfsift --json, schema 1",
-  "description": "Output of `pdfsift <file.pdf> --json` (decision 0010). The root describes the conversion; `#/$defs/info` describes `pdfsift info --json` and `#/$defs/toc` describes `pdfsift toc --json`. Each output carries its own integer `schema` version, raised only on an incompatible change (a field removed, renamed or retyped). New fields and new item types are additive and keep the version: consumers must ignore fields and item types they do not know, so this schema does not forbid them.",
+  "description": "Output of `pdfsift <file.pdf> --json` (decision 0010). The root describes the conversion; `#/$defs/info` describes `pdfsift info --json` `#/$defs/toc` describes `pdfsift toc --json` and `#/$defs/find` describes `pdfsift find --json`. Each output carries its own integer `schema` version, raised only on an incompatible change (a field removed, renamed or retyped). New fields and new item types are additive and keep the version: consumers must ignore fields and item types they do not know, so this schema does not forbid them.",
   "$ref": "#/$defs/document",
   "$defs": {
     "document": {
@@ -336,6 +336,45 @@
           "description": "Suggested next command lines.",
           "type": "array",
           "items": { "type": "string" }
+        }
+      }
+    },
+
+    "find": {
+      "title": "pdfsift find --json, schema 1",
+      "description": "Output of `pdfsift find <file.pdf> <term>... --json`: one line of JSON. Hits come best first (more distinct terms, then document order).",
+      "type": "object",
+      "required": ["schema", "source", "terms", "total_hits", "shown", "hits"],
+      "properties": {
+        "schema": { "const": 1 },
+        "source": { "type": "string" },
+        "terms": { "type": "array", "items": { "type": "string" } },
+        "total_hits": { "type": "integer", "minimum": 0 },
+        "shown": { "type": "integer", "minimum": 0 },
+        "unsearched_pages": {
+          "description": "Pages in range without a text layer (scans): they cannot match.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/page_number" }
+        },
+        "hits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["page", "section", "kind", "text"],
+            "properties": {
+              "page": { "$ref": "#/$defs/page_number" },
+              "section": {
+                "description": "Enclosing headings, outermost first.",
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "kind": { "enum": ["paragraph", "list", "table", "footnote", "caption", "heading", "code", "figure"] },
+              "text": { "description": "The sentence, list item, caption, or the matched table row joined by ` | `.", "type": "string" },
+              "caption": { "type": "string" },
+              "header": { "description": "Table hits: the header row.", "type": "array", "items": { "type": "string" } },
+              "row": { "description": "Table hits: the matched row.", "type": "array", "items": { "type": "string" } }
+            }
+          }
         }
       }
     },

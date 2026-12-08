@@ -548,11 +548,11 @@ where: MCP JSON-RPC error (code message)
 exit: -
 when: tools/call names an unknown tool
 ---
--32602 unknown tool "pdf_x"; use pdf_info, pdf_toc or pdf_to_markdown
+-32602 unknown tool "pdf_x"; use pdf_info, pdf_toc, pdf_search or pdf_to_markdown
 
 ## rpc-no-tool-name
 where: MCP JSON-RPC error (code message)
 exit: -
 when: tools/call without a name
 ---
--32602 missing tool "name"; use pdf_info, pdf_toc or pdf_to_markdown
+-32602 missing tool "name"; use pdf_info, pdf_toc, pdf_search or pdf_to_markdown
