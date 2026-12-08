@@ -135,8 +135,31 @@ pub fn words_with_hints(chars: &[Char]) -> (Vec<Word>, Vec<furniture::Hint>) {
         out.push(w);
         hints.push(hint(pagination));
     }
+    // A run of glyphs without Unicode (U+FFFD each) is a leader drawn with an unmapped
+    // dot glyph (GPO Economic Indicators: `2015 ��������������������  18,295.0`). It
+    // says nothing and costs a token per glyph. A lone one stays: an unknown letter
+    // inside a word is still worth flagging.
+    let keep: Vec<bool> = out
+        .iter()
+        .map(|w| w.len < UNMAPPED_LEADER || w.text.chars().any(|c| c != '\u{FFFD}'))
+        .collect();
+    if keep.contains(&false) {
+        // A word glued to a dropped leader is not glued to the word before it.
+        for i in 1..out.len() {
+            if !keep[i - 1] {
+                out[i].glued = false;
+            }
+        }
+        let mut k = keep.iter();
+        out.retain(|_| *k.next().unwrap_or(&true));
+        let mut k = keep.iter();
+        hints.retain(|_| *k.next().unwrap_or(&true));
+    }
     (out, hints)
 }
+
+/// Shortest run of U+FFFD taken as a leader and dropped.
+const UNMAPPED_LEADER: usize = 2;
 
 fn same_size(a: f32, b: f32) -> bool {
     (a - b).abs() <= SIZE_TOL * a.max(b)

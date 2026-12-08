@@ -9,9 +9,11 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 - `--line-breaks sentence` (MCP: `line_breaks`): opt-in that puts one sentence per line inside paragraphs, list items, quotes and footnotes, so `grep` returns about half the characters. The rendered Markdown is identical and the default (`joined`) output is unchanged byte for byte; JSON is unaffected.
 
 ### Changed
+- `find`: section levels shared by every hit shown are printed once (`all under: …`) instead of opening each hit line; a query term found only in a hit's section path now helps its rank.
 - Agents are steered to the cheapest route: `info` suggests `pdfsift find <file> <term>` first (MCP: `pdf_search`), the MCP descriptions of `pdf_info` and `pdf_to_markdown` say to search for a specific fact before converting, and the Agent Skill and AGENTS.md snippet in `integrations/` teach find → `--pages` for questions and info → toc → `--pages` for reading.
 
 ### Fixed
+- Words made only of unmapped glyphs (two or more U+FFFD: leaders drawn with a dot glyph that has no Unicode) are dropped; GPO Economic Indicators loses 1,119 lines of `�` and its tables are detected again.
 - De-hyphenation: a single line-end hyphen kerned into its own text object no longer switches the whole document to "hyphens are separate objects". That switch kept every in-run hyphen (`Rep-resentatives`, `addi-tional`, `environ-mental` in a US public law); the document convention now needs a strict majority of line-end hyphens in objects of their own, otherwise the lexical rules decide.
 - Table cells: a leader written as one run of four or more dots (`New Construction ........`) is dropped too.
 - Leader dots no longer become table columns: the due dates of Form 1040-ES came out as `| 1st payment | . | . | … | April 15, 2026 |` (19 columns) and are now `| 1st payment | April 15, 2026 |`; a run of leader dots at the end of a cell (`Alabama . . . . . .`) is dropped too. A column of `.` under a header label ("not available" in statistics tables) stays.

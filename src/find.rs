@@ -105,6 +105,9 @@ pub struct Hit {
     /// header): ranking only.
     #[serde(skip)]
     pub matched: usize,
+    /// Query terms found only in the section path, not in the unit: ranking only.
+    #[serde(skip)]
+    pub in_section: usize,
     /// Index of the table node, to print consecutive rows of one table together.
     #[serde(skip)]
     pub table: Option<usize>,
@@ -474,6 +477,7 @@ pub fn search(
                         header: None,
                         row: None,
                         matched: $matched,
+                        in_section: 0,
                         table: None,
                         columns: Vec::new(),
                     });
@@ -621,6 +625,7 @@ pub fn search(
                         header: Some(header.clone()),
                         row: Some(row.clone()),
                         matched: distinct_terms(&all).max(distinct_terms(&row_found)),
+                        in_section: 0,
                         table: Some(index),
                         columns,
                     });
@@ -639,6 +644,7 @@ pub fn search(
                         header: Some(header.clone()),
                         row: None,
                         matched: distinct_terms(&[head_found, cap_found].concat()),
+                        in_section: 0,
                         table: Some(index),
                         columns: Vec::new(),
                     });
@@ -657,6 +663,7 @@ pub fn search(
                             header: None,
                             row: None,
                             matched: k,
+                            in_section: 0,
                             table: None,
                             columns: Vec::new(),
                         });
@@ -700,6 +707,7 @@ pub fn search(
                         header: None,
                         row: None,
                         matched: distinct_terms(&found),
+                        in_section: 0,
                         table: None,
                         columns: Vec::new(),
                     });
@@ -723,7 +731,47 @@ pub fn search(
         Kind::Caption => 1,
         _ => 2,
     };
-    hits.sort_by_key(|h| (std::cmp::Reverse(h.matched), shape(h.kind)));
+    // A term found only in the enclosing section path counts too, after the unit's own
+    // (`find econi.pdf "New Construction" 2023`: the 2023 row of that section's table
+    // outranks every other 2023 row; round 3 of the agent experiment).
+    for h in &mut hits {
+        if h.kind == Kind::Heading {
+            continue;
+        }
+        let mut unit = vec![h.text.clone()];
+        unit.extend(h.caption.clone());
+        unit.extend(h.header.iter().flatten().cloned());
+        let own: BTreeSet<usize> = occurrences(
+            &unit.join(
+                "
+",
+            ),
+            &terms,
+        )
+        .iter()
+        .map(|f| f.term)
+        .collect();
+        let extra = occurrences(
+            &h.section.join(
+                "
+",
+            ),
+            &terms,
+        )
+        .iter()
+        .map(|f| f.term)
+        .filter(|t| !own.contains(t))
+        .collect::<BTreeSet<_>>()
+        .len();
+        h.in_section = extra;
+    }
+    hits.sort_by_key(|h| {
+        (
+            std::cmp::Reverse(h.matched + h.in_section),
+            std::cmp::Reverse(h.matched),
+            shape(h.kind),
+        )
+    });
     (hits, unsearched.into_iter().collect())
 }
 
@@ -837,14 +885,45 @@ fn caption_title(c: &str) -> String {
     }
 }
 
+/// The leading section levels every shown hit shares, when there are two hits or more:
+/// a report's title and cover headings would otherwise open every hit line (GPO
+/// Economic Indicators: `Economic Indicators > JANUARY 2025 > Council of Economic
+/// Advisers > …`). Each hit keeps at least its innermost level.
+fn shared_levels(shown: &[Hit]) -> usize {
+    let Some((first, rest)) = shown.split_first() else {
+        return 0;
+    };
+    if rest.is_empty() {
+        return 0;
+    }
+    let mut n = shown
+        .iter()
+        .map(|h| h.section.len())
+        .min()
+        .unwrap_or(0)
+        .saturating_sub(1);
+    for h in rest {
+        n = n.min(
+            first
+                .section
+                .iter()
+                .zip(&h.section)
+                .take_while(|(a, b)| a == b)
+                .count(),
+        );
+    }
+    n
+}
+
 /// A caption is cut at ` (` only when what stays is at least this long, so "Table 1 (continued)" survives.
 const CAPTION_MIN: usize = 25;
 
-/// The hit's header line text: the table caption (tables), else the section path.
-fn title(h: &Hit) -> String {
+/// The hit's header line text: the table caption (tables), else the section path
+/// without its first `skip` levels (printed once above the hits, [`shared_levels`]).
+fn title(h: &Hit, skip: usize) -> String {
     let t = match (&h.caption, h.kind) {
         (Some(c), Kind::Table) => clip(&caption_title(c), CAPTION_CAP, false),
-        _ => section_line(&h.section),
+        _ => section_line(&h.section[skip.min(h.section.len())..]),
     };
     if t.is_empty() {
         "(no heading)".to_string()
@@ -924,10 +1003,18 @@ pub fn text(report: &Report, max: usize, file: &str, mcp: bool) -> String {
         return out;
     }
     let shown = &report.hits[..report.hits.len().min(max)];
+    let skip = shared_levels(shown);
+    if skip > 0 {
+        let _ = writeln!(
+            out,
+            "all under: {}",
+            section_line(&shown[0].section[..skip])
+        );
+    }
     let mut i = 0;
     while i < shown.len() {
         let h = &shown[i];
-        let _ = writeln!(out, "p.{} · {}{}", h.page, title(h), h.kind.tag());
+        let _ = writeln!(out, "p.{} · {}{}", h.page, title(h, skip), h.kind.tag());
         if let (Some(t), Some(header)) = (h.table, &h.header) {
             // Consecutive rows of the same table share one header.
             let mut group = vec![h];
