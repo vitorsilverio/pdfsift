@@ -4,6 +4,9 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+- `--line-breaks sentence` (MCP: `line_breaks`): opt-in that puts one sentence per line inside paragraphs, list items, quotes and footnotes, so `grep` returns about half the characters. The rendered Markdown is identical and the default (`joined`) output is unchanged byte for byte; JSON is unaffected.
+
 ### Fixed
 - Tables whose caption or notes are a cell spanning every column (tagged PDFs such as U.S. Census reports) no longer repeat that text in every cell: the caption comes out as a paragraph before the table, the notes as a paragraph after it, and a section label spanning the row stays in its first column. On the Census income report this cuts the Markdown by 44%. In `--json`, the notes are in the new `notes` field of a table.
 

@@ -39,6 +39,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+RUST_SENT = False  # --rust-sent: measure `pdfsift --line-breaks sentence` instead of the Python prototype
 
 # ---------------------------------------------------------------- sentence / wrap logic
 
@@ -357,6 +358,11 @@ def get_texts(pdf, cache, pdfsift):
                           cache / f"{stem}.layout.txt")
     for name, fn in STRATEGIES.items():
         texts[name] = transform(texts["current"], fn)
+    if RUST_SENT:
+        # The shipped implementation (--line-breaks sentence) replaces the prototype's `sent`.
+        texts["sent_py"] = texts["sent"]
+        texts["sent"] = run([pdfsift, str(pdf), "--no-images", "--line-breaks", "sentence"],
+                            cache / f"{stem}.sent-rs.md")
     return texts
 
 
@@ -373,7 +379,10 @@ def main():
     ap.add_argument("--pdfsift", default=str(ROOT / "target/release/pdfsift.exe"))
     ap.add_argument("--cache", default=str(ROOT / "target/lb"))
     ap.add_argument("--out", default=None)
+    ap.add_argument("--rust-sent", action="store_true", help="use the Rust --line-breaks sentence output as `sent`")
     args = ap.parse_args()
+    global RUST_SENT
+    RUST_SENT = args.rust_sent
     if not os.path.exists(args.pdfsift):
         alt = ROOT / "target/release/pdfsift"
         args.pdfsift = str(alt)

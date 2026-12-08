@@ -253,6 +253,12 @@ fn tools() -> Value {
                         "description": "Write the images and link them (default true). false: text only.",
                         "default": true
                     },
+                    "line_breaks": {
+                        "type": "string",
+                        "enum": ["joined", "sentence"],
+                        "description": "Lines inside a paragraph: \"joined\" (default, one line per paragraph) or \"sentence\" (one sentence per line, so grep returns a sentence instead of a whole paragraph; same rendered text).",
+                        "default": "joined"
+                    },
                     "password": password_schema()
                 },
                 "required": ["path"],
@@ -421,6 +427,12 @@ fn to_markdown(args: &Value) -> Result<Vec<String>> {
         Some(Value::Bool(b)) => *b,
         Some(_) => bail!("\"images\" must be true or false; pass false to skip the image files"),
     };
+    let line_breaks = match args.get("line_breaks") {
+        None | Some(Value::Null) => convert::LineBreaks::Joined,
+        Some(Value::String(s)) if s == "joined" => convert::LineBreaks::Joined,
+        Some(Value::String(s)) if s == "sentence" => convert::LineBreaks::Sentence,
+        Some(_) => bail!("\"line_breaks\" must be \"joined\" or \"sentence\""),
+    };
     let path = pdf_path(args)?;
     let pages = dump::parse_pages(spec).map_err(|e| {
         anyhow::anyhow!(
@@ -438,6 +450,7 @@ fn to_markdown(args: &Value) -> Result<Vec<String>> {
         images: images.then_some(None),
         image_stats: false,
         json: false,
+        line_breaks,
         password: password(args)?.map(str::to_owned),
     };
     let out = convert::convert(&path, &opts)?;

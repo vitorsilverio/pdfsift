@@ -2,7 +2,7 @@
 
 ## Estado
 
-- **Medido, nada implementado.** `src/` não foi tocado. A decisão é do usuário (formato congelado na 1.0).
+- **Implementado como opt-in (microtarefa 1.1-f)**, ver a seção "Implementação" no fim. A medição abaixo (seções 1 a 6) é do protótipo Python; o padrão continua `joined`. Escolher outro padrão é decisão do usuário (formato congelado na 1.0).
 - **Data:** 2026-12-07. pdfsift 1.0.0 (release, build do worktree), `pdftotext` 4.00 (Xpdf, `-enc UTF-8`).
 - **Script:** `evals/linebreaks.py` (stdlib; `markdown_it` e `tiktoken` só se existirem). Reproduz tudo: `python -I evals/linebreaks.py --out relatório.md` (cache em `target/lb/`). Usa as 29 tarefas de `evals/agents/tasks.json` (16 PDFs distintos, 3 deles do corpus gerado).
 
@@ -124,3 +124,32 @@ Exemplo (`fs20243057.pdf`, item de lista com `sent`):
 
 - `docs/roadmap.md`: microtarefa 1.1-c medida (achado 053); decisão pendente do usuário: opt-in `--line-breaks sentence` sim/não.
 - `docs/questoes-abertas.md`: nova questão "quebra de linha por frase: opt-in, padrão ou 2.0?" (contrato de usage.md, parágrafos) e "linha de tabela com legenda repetida no cabeçalho" (de 048).
+
+## Implementação (microtarefa 1.1-f, opt-in)
+
+**Interface.** `pdfsift doc.pdf --line-breaks <joined|sentence>` (padrão `joined`, saída idêntica byte a byte à 1.0) e o parâmetro `line_breaks` (`"joined"` padrão, `"sentence"`) da ferramenta MCP `pdf_to_markdown`. O JSON não muda. `docs/usage.md` ganhou a opção e a seção "Line breaks inside prose"; a garantia "Lines joined by a single space" continua valendo para o padrão. CHANGELOG `[Unreleased]` / Added.
+
+**Código.** `src/linebreaks.rs`, função pura `sentence_per_line(&str) -> String`, aplicada em `convert::convert` ao Markdown já emitido (depois da de-hifenização, que roda antes na emissão). Decisão de projeto: pós-processar o texto final, como o protótipo, em vez de mexer em `markdown.rs` (3600 linhas), porque o texto final já reflete tudo (escapes, listas, notas, citações) e a regra "só parágrafo" se decide por linha. Linhas de prosa: parágrafos, texto de item de lista (continuação recuada pela largura do marcador), citações (`> ` repetido), definições `[^n]:` (4 espaços). Não tocam: títulos ATX, linhas de tabela (`|`), cercas de código/layout (``` ou ~~~, inclusive cercas mais longas), comentários HTML (inclusive de várias linhas), linhas de imagem (`![`, `\[image`), linhas `<`, réguas. Linha com tabulação, espaço duplo, ou espaço no começo ou no fim fica inteira (quebra rígida).
+
+**Regra de fronteira** (`split_sentences`). Pontuação final (`.`, `!`, `?`, seguida de fechos `" ' ” ’ » ) ] * _`), um espaço, e a palavra seguinte (depois de aberturas `" ' “ ‘ « ( [ * _ ¿ ¡`) começa com **maiúscula ou dígito**. Não quebra: reticências (`...`, `…`); abreviações (lista inglês + português: `et al.`, `Fig.`, `Eq.`, `No.`, `vs.`, `Sr.`, `Sra.`, `Dr.`, `p.`, `pp.`, `cap.`, `ex.`, `etc.`...); iniciais e siglas pontuadas (todo segmento entre `.` e `-` é uma letra: `J.`, `H.-P.`, `e.g.`, `i.e.`, `U.S.`); número solto de até 2 dígitos (`Section 3.`) e numeração de seção (`3.5.1.`); abreviações que só valem diante de dígito (meses, `Pub.`, `Rev.`, `Ser.`: `Pub. 505`, `fev. 2026`); o ano entre parênteses de uma referência (`da. (2024).`); dentro de código inline, texto e destino de link, e spans de ênfase (`**Line 12b. Prior year's tax.**`); e quando a nova linha seria lida como outro bloco (`#`, `>`, `|`, `=`, `<`, `~`, `-`/`+`/`*` + espaço, `1.`/`1)`, `[...`, régua ou sublinhado setext, cerca).
+
+**Correções sobre o protótipo** (falsos cortes da seção 4): `[37] Lee, H.-P.` (inicial com hífen), `Pub.`/`Rev.`/`Ser.`/`Cat.` seguidos de número ou `No.`, `(2015).` separado do autor, `**Line 12b.` partido dentro de negrito, `1\.` (número de lista escapado) e `3.5.1.` (numeração). Um primeiro build do `--line-breaks` entrou em pânico em `’2015` (fatia de bytes dentro de caractere multibyte), pego pelo teste de integração do corpus; agora há um teste que passa por todos os prefixos de um texto multibyte.
+
+**Testes.** 20 testes unitários em `linebreaks.rs` (inglês e português: abreviações, iniciais, decimais, reticências, aspas e parênteses depois do ponto, código e links, blocos que não podem começar uma linha, listas aninhadas, citações aninhadas, notas, cercas longas, comentário de várias linhas, idempotência, entrada degenerada e multibyte). `tests/line_breaks.rs` roda o corpus inteiro (45 PDFs: gerados e de terceiros; `pulldown-cmark` como **dev-dependency** com só a feature `html`, MIT, sem dependências transitivas além de `pulldown-cmark-escape`) e verifica, por documento: (1) o HTML renderizado (tabelas, notas, quebra suave lida como espaço) é igual ao do modo `joined`; (2) tirar as quebras inseridas devolve exatamente a saída `joined` (linha a linha); mais o padrão idêntico a `joined` e o JSON inalterado. Os snapshots existentes não mudaram. Pula com mensagem se não houver PDFium.
+
+**Medição sobre a saída Rust** (`python -I evals/linebreaks.py --rust-sent`, que troca a variante `sent` do protótipo pela saída de `pdfsift --line-breaks sentence`; mesmas 29 tarefas e 16 PDFs):
+
+| medida | protótipo (seção 2) | Rust |
+|---|---:|---:|
+| caracteres do `grep -n`, 28 tarefas (uma palavra) | -52% | **-53%** (38 591 para 18 095) |
+| caracteres do `grep -n -C2` | -37% | -38% |
+| todas as palavras (101 buscas), `-n` | -46% | -47% |
+| todas as palavras, `-C2` | -30% | -30% |
+| gabarito presente (co-localizado, 20 buscas, `-n`) | 20/20 | **20/20** |
+| expressões da pergunta/gabarito ainda numa linha | 235/238 | 235/238 |
+| caracteres / tokens (cl100k) do documento | +0,04% / +0,1% | +0,03% / +0,1% |
+| parágrafos iguais ao `current` (markdown-it, 15 docs) | 15/15 | 15/15, mesma sequência de blocos |
+
+**Taxa de erro do separador.** Não há gabarito manual. Auditoria sobre a saída Rust dos 15 documentos do `evals`: 1585 quebras inseridas; 142 marcadas como suspeitas (palavra anterior com até 4 letras, ou linha nova que não começa por maiúscula); inspeção de todas as 142 e de uma amostra aleatória (semente 7) de 60 das 1585. Falsos cortes claros achados: 1 (`Cat.` / `No. 10231X` em formulário do IRS, corrigido com `cat` na lista), ou seja ~0,1% (1/1585). Cortes discutíveis mas inofensivos: rótulos de referência (`[27] Harvard Gazette.` / título), `*Revista*.` / `Springer, 2013`, legendas `Table A-4a.` / título em negrito (o corte é na fronteira sintática; só acrescenta uma quebra). A medida é uma contagem por inspeção, não precisão contra anotação humana; não mede **cortes que faltam** (frases não separadas por regra conservadora: `U.S. Navy`, `I.`, sigla seguida de maiúscula, reticências, frase que começa com minúscula ou símbolo, abreviação real no fim de frase).
+
+**Não verificado.** Agentes reais (nenhuma rodada); outros renderizadores além de pulldown-cmark (testes de `markdown-it` só no script do protótipo); línguas sem espaço entre frases (japonês, chinês: nunca quebra); a recomendação de padrão continua a do item 6 (decidir depois da rodada de agentes).

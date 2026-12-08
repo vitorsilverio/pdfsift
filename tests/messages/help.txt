@@ -33,6 +33,7 @@ Options:
       --json                 JSON instead of Markdown: {source, pages, warnings, items: [{type, page}]}
   -q, --quiet                No warnings on stderr (errors are still printed)
       --password <PASSWORD>  Password of an encrypted PDF
+      --line-breaks <MODE>   Lines inside paragraphs: joined (default) or one sentence per line (cheaper grep) [default: joined] [possible values: joined, sentence]
   -h, --help                 Print help
   -V, --version              Print version
 
