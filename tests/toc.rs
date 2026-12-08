@@ -89,10 +89,20 @@ fn every_pdf_has_a_consistent_deterministic_toc() {
         assert_eq!(text.lines().count(), list.len() + 1, "{}", pdf.display());
         // `1 page`, `2 pages` (loose-layout is the first one-page corpus document).
         let unit = if pages == 1 { "page" } else { "pages" };
-        assert!(text.starts_with(&format!(
-            "<!-- toc from {}; {pages} {unit} -->\n",
-            v["source"].as_str().expect("source")
-        )));
+        // `; N destinations corrected against the page text` when the outline was fixed.
+        let corrected = match v["corrected"].as_u64() {
+            None => String::new(),
+            Some(1) => "; 1 destination corrected against the page text".to_string(),
+            Some(n) => format!("; {n} destinations corrected against the page text"),
+        };
+        assert!(
+            text.starts_with(&format!(
+                "<!-- toc from {}; {pages} {unit}{corrected} -->\n",
+                v["source"].as_str().expect("source")
+            )),
+            "{}",
+            pdf.display()
+        );
         for e in list {
             let (p, end) = (e["page"].as_u64().unwrap(), e["end_page"].as_u64().unwrap());
             assert!(1 <= p && p <= end && end <= pages, "{}: {e}", pdf.display());
