@@ -6,6 +6,7 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ### Added
 - `pdfsift find <file.pdf> <term>... [--pages SPEC] [--max N] [--json]` and the MCP tool `pdf_search`: where a term appears, with its page, section path and the smallest useful unit (the sentence, the list item, or for a table the caption, header row and matched row). Case- and accent-insensitive, several terms OR-ed and ranked by how many they contain, searching the same text as the conversion. `find --json` is described by `#/$defs/find` in the schema.
+- `--line-breaks sentence` (MCP: `line_breaks`): opt-in that puts one sentence per line inside paragraphs, list items, quotes and footnotes, so `grep` returns about half the characters. The rendered Markdown is identical and the default (`joined`) output is unchanged byte for byte; JSON is unaffected.
 
 ### Fixed
 - A repeated footer that carries real content (a footnote with a data statement and a DOI, repeated on every page of a Zenodo article) is no longer dropped entirely: its first occurrence stays in the output and only the repetitions are removed. Running titles, journal lines, copyright lines and page numbers are still removed.

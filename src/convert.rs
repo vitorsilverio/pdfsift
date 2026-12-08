@@ -17,7 +17,19 @@ use crate::engine::PdfError;
 use crate::markdown::{self, HeadingSource, OutlineEntry, ScanNote};
 use crate::{engine, figures, json, layout, scanned, tags};
 
+/// How the lines of a paragraph are emitted (`--line-breaks`, achado 053).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LineBreaks {
+    /// One line per paragraph (the 1.0 contract).
+    #[default]
+    Joined,
+    /// One sentence per line, as soft line breaks. Markdown only.
+    Sentence,
+}
+
 pub struct Options {
+    /// Line breaks inside paragraphs (Markdown only; JSON is unaffected).
+    pub line_breaks: LineBreaks,
     /// 0-based page indices; None = all.
     pub pages: Option<Vec<PdfPageIndex>>,
     pub output: Option<PathBuf>,
@@ -275,7 +287,13 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
     } else {
         let out = markdown::render(&pages, &outline(doc), &mopts);
         warnings.extend(out.warnings);
-        (out.markdown, None)
+        (
+            match opts.line_breaks {
+                LineBreaks::Joined => out.markdown,
+                LineBreaks::Sentence => crate::linebreaks::sentence_per_line(&out.markdown),
+            },
+            None,
+        )
     };
     let no_text = no_text(file, &pages, mopts.pages.as_ref(), &mopts.scans);
     Ok(Converted {

@@ -29,6 +29,7 @@ mod info;
 mod inline;
 mod json;
 mod layout;
+mod linebreaks;
 mod links;
 mod lists;
 mod markdown;
@@ -124,6 +125,9 @@ struct Cli {
     /// Password of an encrypted PDF.
     #[arg(long, value_name = "PASSWORD")]
     password: Option<String>,
+    /// Lines inside paragraphs: joined (default) or one sentence per line (cheaper grep).
+    #[arg(long, value_enum, value_name = "MODE", default_value_t = LineBreaks::Joined)]
+    line_breaks: LineBreaks,
     /// Debug: force the heading source (validation of each source on the corpus).
     #[arg(long, value_enum, default_value_t = Headings::Auto, hide = true)]
     heading_source: Headings,
@@ -133,6 +137,12 @@ struct Cli {
     // `global` because `disable_help_flag` also removes the subcommands' flag.
     #[arg(short, long, action = ArgAction::HelpShort, global = true)]
     help: Option<bool>,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum LineBreaks {
+    Joined,
+    Sentence,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -297,6 +307,10 @@ fn run(cli: Cli) -> Result<()> {
                 images: (!cli.no_images).then_some(cli.assets),
                 image_stats: cli.image_stats,
                 json: cli.json,
+                line_breaks: match cli.line_breaks {
+                    LineBreaks::Joined => convert::LineBreaks::Joined,
+                    LineBreaks::Sentence => convert::LineBreaks::Sentence,
+                },
                 heading_source: match cli.heading_source {
                     Headings::Auto => markdown::HeadingSource::Auto,
                     Headings::Outline => markdown::HeadingSource::Outline,

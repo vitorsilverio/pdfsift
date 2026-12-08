@@ -28,6 +28,7 @@ pdfsift mcp                        # MCP server over stdio
 | `--json` | Structured output (blocks, metadata, warnings) instead of Markdown |
 | `--password <password>` | For encrypted PDFs |
 | `--no-page-markers` | Omits the `<!-- page: N -->` comments, on by default (decision 0010) |
+| `--line-breaks <joined\|sentence>` | Lines inside paragraphs. `joined` (default) is the output described below, unchanged. `sentence` is an additive opt-in: see [Line breaks](#line-breaks-inside-prose---line-breaks-sentence) |
 | `-q, --quiet` | Suppresses warnings on stderr |
 
 ## Output contract
@@ -74,6 +75,17 @@ JSON: `heading` ([schema](schema/pdfsift.schema.json#/$defs/heading)).
 | Lines joined by a single space; end-of-line hyphenation undone; a paragraph that crosses a column or page comes out whole (JSON: `page` is the starting one). Raised digits and signs outside a note become Unicode superscripts (`m³`, `x⁻¹`); subscripts stay as text. | Where a paragraph ends; the hyphenation decision (hyphen kept or dropped); what counts as a running header. |
 
 JSON: `paragraph` ([schema](schema/pdfsift.schema.json#/$defs/paragraph)).
+
+#### Line breaks inside prose (`--line-breaks sentence`)
+
+The guarantee above (lines joined by a single space) is the **default** and is not changed by this option: without it the output is byte-identical to previous 1.x versions. `--line-breaks sentence` (MCP: `"line_breaks": "sentence"`) is an opt-in that puts **one sentence per line** inside paragraphs, list item text, quote paragraphs and footnote definitions, after de-hyphenation. A soft line break does not end a CommonMark paragraph, so the rendered text is the same; the point is that `grep` returns one sentence instead of a whole paragraph (about half the characters, [finding 053](achados/053-quebras-de-linha-e-grep.md)).
+
+```markdown
+- Federally-funded sites: These sites are authorized by the SECURE Water Act of 2009.
+  Groundwater levels are continuously measured at 15- to 60-minute intervals.
+```
+
+Continuation lines are indented as CommonMark requires (the item's content width, `> ` again in a quote, four spaces in a footnote definition). A line break is never inserted inside a word, a code span, a link, or after an abbreviation or initial (`e.g.`, `et al.`, `Fig.`, `Dr.`, `J.`); a sentence start that CommonMark would read as another block (`#`, `>`, `-`, `1.`, `|`...) stays on the previous line. Headings, tables, code and layout blocks, HTML comments and image lines are never touched, and `--json` is unaffected. Removing the inserted newlines gives the default output exactly. The sentence boundary is a heuristic: a wrong cut only adds a line break.
 
 ### Lists
 
@@ -391,7 +403,7 @@ The full catalogue, with the exact text of each of the 77 messages, where it app
 | `pdf_info` | `path`, `password?` | metadata and diagnosis (the text of `pdfsift info`, with the next steps as tool calls) |
 | `pdf_toc` | `path`, `password?` | table of contents with pages (the text of `pdfsift toc`) |
 | `pdf_search` | `path`, `query` (string or array of strings), `pages?`, `max?` (default 10), `password?` | where a term appears: each hit with page, section and the sentence or the table caption + header + matched row (the text of `pdfsift find`); prefer it to converting the whole PDF to look for a specific fact |
-| `pdf_to_markdown` | `path`, `pages?` (`"2-4"`), `images?` (default `true`), `password?` | Markdown, with images in `<tmp>/pdfsift/…` by absolute path; warnings in a second text block |
+| `pdf_to_markdown` | `path`, `pages?` (`"2-4"`), `images?` (default `true`), `line_breaks?` (`"joined"` default, or `"sentence"`), `password?` | Markdown, with images in `<tmp>/pdfsift/…` by absolute path; warnings in a second text block |
 
 - **Flow suggested to the model** (in the descriptions and in `initialize`'s `instructions`): `pdf_info` first; for a long PDF, `pdf_toc` and then `pdf_to_markdown` with `pages`; for a specific fact or term, `pdf_search`.
 - **Paths**: absolute, or relative to the server's working directory (which the client chooses; in Claude Desktop it is not the project). A missing file answers with the directory used.

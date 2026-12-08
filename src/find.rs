@@ -1056,6 +1056,7 @@ pub fn find(file: &Path, terms: &[String], opts: &Options) -> Result<Report> {
         image_stats: false,
         json: true,
         password: opts.password.clone(),
+        line_breaks: convert::LineBreaks::Joined,
     };
     let converted = convert::convert(file, &copts)?;
     let Some(doc) = converted.document else {
