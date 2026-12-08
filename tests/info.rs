@@ -124,7 +124,12 @@ fn every_corpus_pdf_is_summarised_deterministically() {
 
 /// Only the `images` documents hold scanned pages.
 fn out_has_no_scan_on_text_corpus(pdf: &str, out: &str) -> bool {
-    pdf.replace('\\', "/").contains("/images/") || !line(out, "text").contains("scanned")
+    // Plus the two OCR scans added in finding 051.
+    let p = pdf.replace('\\', "/");
+    p.contains("/images/")
+        || p.ends_with("nasa/tn-d-4349.pdf")
+        || p.ends_with("usgs/fs107-01-spanish-ocr.pdf")
+        || !line(out, "text").contains("scanned")
 }
 
 #[test]

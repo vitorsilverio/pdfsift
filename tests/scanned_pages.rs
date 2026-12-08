@@ -343,6 +343,11 @@ fn no_false_alarm_on_the_corpus() {
         if pdf.components().any(|c| c.as_os_str() == "images") {
             continue;
         }
+        // Finding 051: two third-party files are real scans with an OCR layer (a 1968 NASA
+        // report and a Spanish USGS fact sheet); they must be detected as such.
+        if pdf.ends_with("tn-d-4349.pdf") || pdf.ends_with("fs107-01-spanish-ocr.pdf") {
+            continue;
+        }
         let Some(run) = convert(&pdf, &[]) else {
             return;
         };
@@ -353,6 +358,12 @@ fn no_false_alarm_on_the_corpus() {
         for bad in ["(scanned", "OCR layer", "has no text"] {
             if slide_deck && bad == "has no text" {
                 assert!(run.stdout.contains("<!-- pdfsift: page 13 has no text -->"));
+                continue;
+            }
+            // Finding 051: pages 67 and 70 of the NOAA KLM guide are full-page raster
+            // diagrams whose only text is the footer (removed as furniture): not scans.
+            if pdf.ends_with("klm-users-guide-sec3.pdf") && bad == "has no text" {
+                assert!(run.stdout.contains("<!-- pdfsift: page 67 has no text -->"));
                 continue;
             }
             assert!(

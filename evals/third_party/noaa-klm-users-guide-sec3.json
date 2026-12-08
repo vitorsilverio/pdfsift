@@ -1,0 +1,28 @@
+{
+ "pdf": "tests/corpus/third-party/noaa/klm-users-guide-sec3.pdf",
+ "pages": 79,
+ "note": "NOAA KLM User's Guide section 3 (Word, tagged): two-column key-value tables of instrument parameters (page 4) and small captioned tables (page 5). Rows checked against page 4-5 of the text layer.",
+ "rows": [
+  [
+   "Quantizing Level",
+   "10 bits"
+  ],
+  [
+   "Rate",
+   "39.936 kpps"
+  ],
+  [
+   "Roll Axis",
+   "38 in-oz-sec, CCW, (+Y axis)"
+  ],
+  [
+   "1, 2",
+   "0-25%",
+   "0-500"
+  ],
+  [
+   "26-100%",
+   "501-1023"
+  ]
+ ]
+}

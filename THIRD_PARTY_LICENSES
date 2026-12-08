@@ -104,6 +104,88 @@ tests/corpus/third-party/commons/material-didactico-16-diapositivas.pdf
   License: Creative Commons Attribution 4.0 International (CC BY 4.0)
            https://creativecommons.org/licenses/by/4.0
 
+tests/corpus/third-party/census/acsbr-023.pdf
+  U.S. Census Bureau. "Household Income in States and Metropolitan Areas:
+  2023", American Community Survey Briefs ACSBR-023, September 2024. U.S.
+  Government work (17 U.S.C. 105).
+  Source:  https://www2.census.gov/library/publications/2024/demo/acsbr-023.pdf
+  License: U.S. public domain (17 U.S.C. 105, work of the U.S. Government)
+           https://www.copyright.gov/title17/92chap1.html#105
+
+tests/corpus/third-party/gpo/econi-2025-01.pdf
+  Council of Economic Advisers for the Joint Economic Committee. "Economic
+  Indicators, January 2025", Government Publishing Office (govinfo
+  ECONI-2025-01). U.S. Government work (17 U.S.C. 105).
+  Source:  https://www.govinfo.gov/content/pkg/ECONI-2025-01/pdf/ECONI-2025-01.pdf
+  License: U.S. public domain (17 U.S.C. 105, work of the U.S. Government)
+           https://www.copyright.gov/title17/92chap1.html#105
+
+tests/corpus/third-party/govinfo/PLAW-118publ5.pdf
+  U.S. Congress. "Public Law 118-5, Fiscal Responsibility Act of 2023" (H.R.
+  3746), 137 Stat. 10, June 3, 2023, Government Publishing Office (govinfo
+  PLAW-118publ5). U.S. Government work (17 U.S.C. 105).
+  Source:  https://www.govinfo.gov/content/pkg/PLAW-118publ5/pdf/PLAW-118publ5.pdf
+  License: U.S. public domain (17 U.S.C. 105, work of the U.S. Government)
+           https://www.copyright.gov/title17/92chap1.html#105
+
+tests/corpus/third-party/noaa/klm-users-guide-sec3.pdf
+  NOAA/NESDIS and NASA. "NOAA KLM User's Guide, Section 3.0: Description of
+  the NOAA KLM Sensor Package", April 2014 revision, NOAA National Centers
+  for Environmental Information. U.S. Government work (17 U.S.C. 105).
+  Source:  https://www.ncei.noaa.gov/pub/data/cdo/documentation/podguides/N-15%20thru%20N-19/pdf/2.0%20Section%203.0%20Description%20of%20the%20NOAA%20KLM%20Sensor%20Package.pdf
+  License: U.S. public domain (17 U.S.C. 105, work of the U.S. Government)
+           https://www.copyright.gov/title17/92chap1.html#105
+
+tests/corpus/third-party/noaa/noaa-n-booklet.pdf
+  NASA Goddard Space Flight Center and NOAA/NESDIS. "NOAA-N" launch booklet
+  (NOAA-N/1 ... NOAA-N/40). U.S. Government work (17 U.S.C. 105).
+  Source:  https://www.cpc.ncep.noaa.gov/products/stratosphere/strat_a_f/NOAA-N.pdf
+  License: U.S. public domain (17 U.S.C. 105, work of the U.S. Government)
+           https://www.copyright.gov/title17/92chap1.html#105
+
+tests/corpus/third-party/fed/feds-2024036.pdf
+  Damjan Pfajfar and Fabian Winkler (Board of Governors of the Federal
+  Reserve System staff). "Households' Preferences Over Inflation and
+  Monetary Policy Tradeoffs", FEDS 2024-036,
+  https://doi.org/10.17016/FEDS.2024.036. Work of Federal Reserve Board
+  employees (17 U.S.C. 105).
+  Source:  https://www.federalreserve.gov/econres/feds/files/2024036pap.pdf
+  License: U.S. public domain (17 U.S.C. 105, work of the U.S. Government)
+           https://www.copyright.gov/title17/92chap1.html#105
+
+tests/corpus/third-party/plos/journal.pone.0250887.pdf
+  Luke A. McGuinness, Athena L. Sheppard. "A descriptive analysis of the
+  data availability statements accompanying medRxiv preprints and a
+  comparison with their published counterparts", PLOS ONE 16(5): e0250887
+  (2021), https://doi.org/10.1371/journal.pone.0250887. CC BY 4.0.
+  Source:  https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0250887
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+           http://creativecommons.org/licenses/by/4.0/
+
+tests/corpus/third-party/nasa/tn-d-4349.pdf
+  Theodore E. Fessler, NASA Lewis Research Center. "Operational Amplifiers
+  for Use in Nuclear Spectroscopy", NASA Technical Note TN D-4349, March
+  1968 (NTRS 19680008785). U.S. Government work (17 U.S.C. 105).
+  Source:  https://ntrs.nasa.gov/citations/19680008785
+  License: U.S. public domain (17 U.S.C. 105, work of the U.S. Government)
+           https://www.copyright.gov/title17/92chap1.html#105
+
+tests/corpus/third-party/usgs/fs107-01-spanish-ocr.pdf
+  U.S. Geological Survey. "Ciencia, Sociedad, Soluciones: Una Introduccion
+  al USGS", USGS Fact Sheet FS-107-01 (Spanish), October 2001. U.S.
+  Government work (USGS-authored, U.S. public domain).
+  Source:  https://pubs.usgs.gov/fs/2001/0107/report.pdf
+  License: U.S. public domain (17 U.S.C. 105, work of the U.S. Government)
+           https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
+
+tests/corpus/third-party/nps/ccrp-newsletter-2025-01.pdf
+  National Park Service Climate Change Response Program. "Climate Change
+  Response Newsletter, January 2025, Issue 121". U.S. Government work (17
+  U.S.C. 105; photographs credited "NPS Image").
+  Source:  https://home.nps.gov/orgs/ccrp/upload/2025-01-CCRP-Newsletter.pdf
+  License: U.S. public domain (17 U.S.C. 105, work of the U.S. Government)
+           https://www.nps.gov/aboutus/disclaimer.htm
+
 
 PDFium (shipped with the binaries)
 ----------------------------------

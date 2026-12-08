@@ -16,7 +16,7 @@ question) and the same task text. The baseline is therefore not restricted to "d
 
 | File | What |
 |---|---|
-| `tasks.json` | 29 tasks: `id`, `pdf` (relative to the repo), `question`, `gold`, `score`, `tests` (structure), `long`, `evidence` |
+| `tasks.json` | 57 tasks: `id`, `pdf` (relative to the repo), `question`, `gold`, `score`, `tests` (structure), `long`, `evidence` |
 | `prompt_A.md`, `prompt_B.md` | the exact instructions for a test agent; placeholders `{pdf}`, `{question}`, `{n}` inside the `<!-- task -->` block, plus `{tool_invocation}` and `{filter_note}` |
 | `make_prompts.py` | fills the prompts for the Claude agents: one file per batch and condition + `manifest.json` |
 | `score.py` | reads the runs JSONL, writes the Markdown report |

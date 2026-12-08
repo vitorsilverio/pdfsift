@@ -540,5 +540,529 @@
    "mecanismos de autenticação"
   ],
   "long": false
+ },
+ {
+  "id": "acs23-wy-income",
+  "pdf": "tests/corpus/third-party/census/acsbr-023.pdf",
+  "pages": 9,
+  "question": "In Table 1 (Median Household Income and Gini Index by State and Puerto Rico), what is Wyoming's 2023 ACS median household income estimate in dollars (the estimate, not the margin of error)?",
+  "gold": "72,415",
+  "score": {
+   "type": "number",
+   "value": 72415,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "72,415"
+  ],
+  "evidence_page": 3,
+  "long": false
+ },
+ {
+  "id": "acs23-al-gini",
+  "pdf": "tests/corpus/third-party/census/acsbr-023.pdf",
+  "pages": 9,
+  "question": "In Table 1, what is Alabama's 2023 ACS Gini index estimate?",
+  "gold": "0.477",
+  "score": {
+   "type": "number",
+   "value": 0.477,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "0.477"
+  ],
+  "evidence_page": 3,
+  "long": false
+ },
+ {
+  "id": "acs23-sf-metro",
+  "pdf": "tests/corpus/third-party/census/acsbr-023.pdf",
+  "pages": 9,
+  "question": "According to the discussion of Table 2 (the 25 most populous metro areas), what was the highest median household income among them in 2023, and which metro area had it? Give the amount in dollars.",
+  "gold": "$127,792 (San Francisco metro area)",
+  "score": {
+   "type": "number",
+   "value": 127792,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "prose",
+  "evidence": [
+   "127,792"
+  ],
+  "evidence_page": 5,
+  "long": false
+ },
+ {
+  "id": "econi-unemp-black-2020",
+  "pdf": "tests/corpus/third-party/gpo/econi-2025-01.pdf",
+  "pages": 40,
+  "question": "In the 'Selected Unemployment Rates' table (Chart 12), what was the annual unemployment rate in 2020 for Black or African American workers?",
+  "gold": "11.4",
+  "score": {
+   "type": "number",
+   "value": 11.4,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "11.4"
+  ],
+  "evidence_page": 14,
+  "long": true
+ },
+ {
+  "id": "econi-newconstr-2023",
+  "pdf": "tests/corpus/third-party/gpo/econi-2025-01.pdf",
+  "pages": 40,
+  "question": "In the 'New Construction' table (billions of dollars, seasonally adjusted annual rates), what were total new construction expenditures in 2023?",
+  "gold": "2,023.7",
+  "score": {
+   "type": "number",
+   "value": 2023.7,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "2,023.7"
+  ],
+  "evidence_page": 21,
+  "long": true
+ },
+ {
+  "id": "econi-gdp-q4-2024",
+  "pdf": "tests/corpus/third-party/gpo/econi-2025-01.pdf",
+  "pages": 40,
+  "question": "In the text at the top of the Gross Domestic Product page, by what annual rate did real GDP in chained (2017) dollars rise in the fourth quarter of 2024 according to advance estimates?",
+  "gold": "2.3 percent",
+  "score": {
+   "type": "number",
+   "value": 2.3,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "prose",
+  "evidence": [
+   "rose 2.3 percent"
+  ],
+  "evidence_page": 3,
+  "long": true
+ },
+ {
+  "id": "plaw-debt-limit-end",
+  "pdf": "tests/corpus/third-party/govinfo/PLAW-118publ5.pdf",
+  "pages": 41,
+  "question": "Under Division D, Sec. 401(a) (In General), the public debt limit in section 3101(b) of title 31 shall not apply for a period ending on what date?",
+  "gold": "January 1, 2025",
+  "score": {
+   "type": "regex",
+   "pattern": "january\\s*1,?\\s*2025"
+  },
+  "tests": "list-item",
+  "evidence": [
+   "ending on January 1, 2025"
+  ],
+  "evidence_page": 40,
+  "long": true
+ },
+ {
+  "id": "plaw-snap-fy2024-age",
+  "pdf": "tests/corpus/third-party/govinfo/PLAW-118publ5.pdf",
+  "pages": 41,
+  "question": "In Sec. 311(a), the amended work-requirement exemption for SNAP lists age thresholds by fiscal year. For fiscal year 2024, individuals over what age are exempt?",
+  "gold": "53",
+  "score": {
+   "type": "number",
+   "value": 53,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "list-item",
+  "evidence": [
+   "fiscal year 2024 over 53"
+  ],
+  "evidence_page": 28,
+  "long": true
+ },
+ {
+  "id": "plaw-sec401-page",
+  "pdf": "tests/corpus/third-party/govinfo/PLAW-118publ5.pdf",
+  "pages": 41,
+  "question": "On which PDF page (counting from 1 at the first page of the file) does Sec. 401, Temporary Extension of Public Debt Limit, begin?",
+  "gold": "40",
+  "score": {
+   "type": "number",
+   "value": 40,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "heading-page",
+  "evidence": [
+   "SEC. 401. TEMPORARY EXTENSION"
+  ],
+  "evidence_page": 40,
+  "long": true
+ },
+ {
+  "id": "klm-mirp-rate",
+  "pdf": "tests/corpus/third-party/noaa/klm-users-guide-sec3.pdf",
+  "pages": 79,
+  "question": "In the key-value table that ends with 'Electronic Calibration' on PDF page 4 (AVHRR/3 characteristics), what is the rate of the Data Sample Pulse from the MIRP?",
+  "gold": "39.936 kpps",
+  "score": {
+   "type": "number",
+   "value": 39.936,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "39.936"
+  ],
+  "evidence_page": 4,
+  "long": true
+ },
+ {
+  "id": "klm-roll-momentum",
+  "pdf": "tests/corpus/third-party/noaa/klm-users-guide-sec3.pdf",
+  "pages": 79,
+  "question": "In the same table (PDF page 4), what is the uncompensated momentum about the Roll axis?",
+  "gold": "38 in-oz-sec, CCW (+Y axis)",
+  "score": {
+   "type": "contains",
+   "all": [
+    "38 in-oz-sec"
+   ]
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "38 in-oz-sec"
+  ],
+  "evidence_page": 4,
+  "long": true
+ },
+ {
+  "id": "klm-albedo-counts",
+  "pdf": "tests/corpus/third-party/noaa/klm-users-guide-sec3.pdf",
+  "pages": 79,
+  "question": "In Table 3.1.2.1-3 (AVHRR/3 Visible Channel Gain and Intercept Characteristics), which counts range corresponds to 26-100% albedo for channels 1 and 2?",
+  "gold": "501-1023",
+  "score": {
+   "type": "regex",
+   "pattern": "501\\s*[-–]\\s*1023"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "501-1023"
+  ],
+  "evidence_page": 5,
+  "long": true
+ },
+ {
+  "id": "noaan-weight-liftoff",
+  "pdf": "tests/corpus/third-party/noaa/noaa-n-booklet.pdf",
+  "pages": 40,
+  "question": "In the 'NOAA-N CHARACTERISTICS' box, what is the spacecraft weight at lift-off in kilograms?",
+  "gold": "1419.8 kg",
+  "score": {
+   "type": "number",
+   "value": 1419.8,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "key-value",
+  "evidence": [
+   "1419.8"
+  ],
+  "evidence_page": 6,
+  "long": true
+ },
+ {
+  "id": "noaan-load-power-80",
+  "pdf": "tests/corpus/third-party/noaa/noaa-n-booklet.pdf",
+  "pages": 40,
+  "question": "In the same 'NOAA-N CHARACTERISTICS' box, what load power does the spacecraft require for an 80 degree Sun angle, in watts?",
+  "gold": "750 W",
+  "score": {
+   "type": "number",
+   "value": 750,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "key-value",
+  "evidence": [
+   "750 W"
+  ],
+  "evidence_page": 6,
+  "long": true
+ },
+ {
+  "id": "feds-fn3-binder",
+  "pdf": "tests/corpus/third-party/fed/feds-2024036.pdf",
+  "pages": 37,
+  "question": "In footnote 3 of the paper, what percent of households in the Binder and Skinner (2023) survey correctly identify the FOMC's 2 percent inflation target?",
+  "gold": "35 percent",
+  "score": {
+   "type": "number",
+   "value": 35,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "footnote",
+  "evidence": [
+   "35 percent of households in their survey correctly identify"
+  ],
+  "evidence_page": 5,
+  "long": true
+ },
+ {
+  "id": "feds-fn7-easterly",
+  "pdf": "tests/corpus/third-party/fed/feds-2024036.pdf",
+  "pages": 37,
+  "question": "According to footnote 7 (citing Easterly and Fischer, 2001), which households particularly often report inflation as their top national concern?",
+  "gold": "lower income households",
+  "score": {
+   "type": "contains",
+   "all": [
+    "lower income"
+   ]
+  },
+  "tests": "footnote",
+  "evidence": [
+   "particularly lower income households"
+  ],
+  "evidence_page": 6,
+  "long": true
+ },
+ {
+  "id": "feds-heading-conclusion",
+  "pdf": "tests/corpus/third-party/fed/feds-2024036.pdf",
+  "pages": 37,
+  "question": "On which PDF page (counting from 1 at the first page of the file) does section 5, Conclusion, begin?",
+  "gold": "25",
+  "score": {
+   "type": "number",
+   "value": 25,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "heading-page",
+  "evidence": [
+   "5. Conclusion"
+  ],
+  "evidence_page": 25,
+  "long": true
+ },
+ {
+  "id": "plos-table-mandates",
+  "pdf": "tests/corpus/third-party/plos/journal.pone.0250887.pdf",
+  "pages": 11,
+  "question": "In the table of journal data sharing policy (preprinted records subsequently published), what percentage of the published versions had an open data availability statement for journals that mandate open data?",
+  "gold": "61.4%",
+  "score": {
+   "type": "number",
+   "value": 61.4,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "table-cell",
+  "evidence": [
+   "61.4%"
+  ],
+  "evidence_page": 6,
+  "long": false
+ },
+ {
+  "id": "plos-heading-limitations",
+  "pdf": "tests/corpus/third-party/plos/journal.pone.0250887.pdf",
+  "pages": 11,
+  "question": "On which PDF page does section 4.2, Strengths and limitations, begin?",
+  "gold": "7",
+  "score": {
+   "type": "number",
+   "value": 7,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "heading-page",
+  "evidence": [
+   "4.2 Strengths"
+  ],
+  "evidence_page": 7,
+  "long": false
+ },
+ {
+  "id": "plos-footer-page6",
+  "pdf": "tests/corpus/third-party/plos/journal.pone.0250887.pdf",
+  "pages": 11,
+  "question": "The running footer at the bottom of page 6 of the file carries a page counter in the form 'n / total'. What does it read on that page?",
+  "gold": "6 / 11",
+  "score": {
+   "type": "regex",
+   "pattern": "\\b6\\s*/\\s*11\\b"
+  },
+  "tests": "furniture",
+  "evidence": [
+   "6 / 11"
+  ],
+  "evidence_page": 6,
+  "long": false
+ },
+ {
+  "id": "nasa-risetime",
+  "pdf": "tests/corpus/third-party/nasa/tn-d-4349.pdf",
+  "pages": 28,
+  "question": "The SUMMARY of the scanned NASA report says the circuits treated have rise times as low as how many nanoseconds?",
+  "gold": "10",
+  "score": {
+   "type": "number",
+   "value": 10,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "ocr-prose",
+  "evidence": [
+   "rise times as low as 10 nano"
+  ],
+  "evidence_page": 3,
+  "long": true
+ },
+ {
+  "id": "nasa-heading-concluding",
+  "pdf": "tests/corpus/third-party/nasa/tn-d-4349.pdf",
+  "pages": 28,
+  "question": "On which PDF page does the section CONCLUDING REMARKS begin?",
+  "gold": "27",
+  "score": {
+   "type": "number",
+   "value": 27,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "heading-page",
+  "evidence": [
+   "CONCLUDING REMARKS"
+  ],
+  "evidence_page": 27,
+  "long": true
+ },
+ {
+  "id": "nasa-heading-slewing",
+  "pdf": "tests/corpus/third-party/nasa/tn-d-4349.pdf",
+  "pages": 28,
+  "question": "On which PDF page does the subsection 'Slewing Rate' begin?",
+  "gold": "12",
+  "score": {
+   "type": "number",
+   "value": 12,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "heading-page",
+  "evidence": [
+   "Slewing Rate"
+  ],
+  "evidence_page": 12,
+  "long": true
+ },
+ {
+  "id": "usgs107-offices",
+  "pdf": "tests/corpus/third-party/usgs/fs107-01-spanish-ocr.pdf",
+  "pages": 2,
+  "question": "En la hoja informativa sobre el USGS (escaneada, con capa OCR), cuantas oficinas aproximadamente tiene el USGS?",
+  "gold": "400",
+  "score": {
+   "type": "number",
+   "value": 400,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "ocr-prose",
+  "evidence": [
+   "400 oficinas"
+  ],
+  "evidence_page": 1,
+  "long": false
+ },
+ {
+  "id": "usgs107-founded",
+  "pdf": "tests/corpus/third-party/usgs/fs107-01-spanish-ocr.pdf",
+  "pages": 2,
+  "question": "En que ano fue creado el USGS por una ley del Congreso, segun la hoja informativa?",
+  "gold": "1879",
+  "score": {
+   "type": "number",
+   "value": 1879,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "ocr-prose",
+  "evidence": [
+   "1879"
+  ],
+  "evidence_page": 1,
+  "long": false
+ },
+ {
+  "id": "usgs107-enfoque-page",
+  "pdf": "tests/corpus/third-party/usgs/fs107-01-spanish-ocr.pdf",
+  "pages": 2,
+  "question": "En que pagina del archivo PDF comienza la seccion 'Enfoque Cientifico'?",
+  "gold": "2",
+  "score": {
+   "type": "number",
+   "value": 2,
+   "tol": 0,
+   "locale": "en"
+  },
+  "tests": "heading-page",
+  "evidence": [
+   "Enfoque"
+  ],
+  "evidence_page": 2,
+  "long": false
+ },
+ {
+  "id": "nps-community-email",
+  "pdf": "tests/corpus/third-party/nps/ccrp-newsletter-2025-01.pdf",
+  "pages": 2,
+  "question": "To join the Community of Practice that is testing the Climate Change Quick Guide, which e-mail address should you contact?",
+  "gold": "climate_change@nps.gov",
+  "score": {
+   "type": "regex",
+   "pattern": "climate_change@\\s*nps\\.gov"
+  },
+  "tests": "prose",
+  "evidence": [
+   "climate_change@"
+  ],
+  "evidence_page": 2,
+  "long": false
+ },
+ {
+  "id": "nps-park-page",
+  "pdf": "tests/corpus/third-party/nps/ccrp-newsletter-2025-01.pdf",
+  "pages": 2,
+  "question": "Which park recently published a page exploring how urban parks stand to be affected by climate change?",
+  "gold": "Rock Creek Park",
+  "score": {
+   "type": "contains",
+   "all": [
+    "rock creek"
+   ]
+  },
+  "tests": "sidebar",
+  "evidence": [
+   "Rock Creek Park"
+  ],
+  "evidence_page": 2,
+  "long": false
  }
 ]
