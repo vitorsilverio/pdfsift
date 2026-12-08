@@ -141,3 +141,19 @@ S saiu mais barato em 10 das 12 perguntas.
 - **Erro de página no pdfsift:** a continuação da tabela HIRS/3 (p.13) sai dentro da p.12. Os dois agentes S citaram a p.12 para uma linha que está na p.13. A resposta estava certa; a página citada, não.
 
 **Conclusão parcial:** com o Haiku, "mais certeiro" ainda não se mostrou nos acertos, porque ele detecta as armadilhas e paga para sair delas. "Mais barato" se confirma justamente nas armadilhas. Para medir acerto é preciso um modelo que não desconfie tanto (modelo gratuito, ou um limite de chamadas).
+
+## Rodada 4b — 2026-12-08: armadilhas com o modelo gratuito (Nemotron, OpenCode)
+
+Mesma caixa de areia da 3b, binário `69ae92c`. O plano: 3 tarefas da rodada 4. O limite diário do plano gratuito (50 requisições) acabou no meio: só 3 das 6 execuções terminaram.
+
+| Tarefa | C, padrão | S, pdfsift |
+|---|---|---|
+| DCASE Tabela I, Device/Tram | certo (51.08); 22.672 tokens | certo; 20.681 (−9%) |
+| DCASE Tabela II, Device/C | **errado: 48.52** (certo: 59.09); 20.674 | sem resposta (429 no meio da execução) |
+| KLM HIRS/3 canal 13 | 429 | 429 |
+
+**O primeiro erro do caminho padrão por armadilha do pdftotext.** O Nemotron leu o `pdftotext` sem `-layout`, que imprime os valores da tabela coluna a coluna, e tomou o valor errado sem desconfiar. O Haiku, na mesma tarefa, desconfiou e renderizou a página. É a hipótese da rodada 4: o modelo mais fraco é que transforma a armadilha em erro. Ainda é um caso só; repetir amanhã, com a cota renovada, nas 12 tarefas.
+
+## Depois da rodada 4
+
+- **`find` mostra a tabela pequena sob o hit da legenda** (perda da FEDS Tabela 8, +9,1k): `find feds "Table 8" beta` agora traz a tabela de layout inteira (7 linhas) logo abaixo da legenda, com `β 0.991` na coluna (1).

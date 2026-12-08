@@ -29,6 +29,14 @@ from round2 import PROMPT, snippet  # noqa: E402
 SHELL_OK = ["pdftotext *", "pdfinfo *", "grep *", "head *", "tail *", "sed -n *", "wc *"]
 
 
+
+def load_tasks():
+    """tasks.json plus the later task lists (tasks-round4.json, ...): ids are unique."""
+    out = []
+    for f in sorted(HERE.glob("tasks*.json")):
+        out += json.loads(f.read_text("utf8"))
+    return out
+
 def config(extra_ok, model):
     bash = {"*": "deny"}
     for p in SHELL_OK + extra_ok:
@@ -59,7 +67,7 @@ def config(extra_ok, model):
 
 def setup(a):
     out = Path(a.out)
-    tasks = json.loads((HERE / "tasks.json").read_text("utf8"))
+    tasks = load_tasks()
     for cond in ("C", "S"):
         d = out / cond
         (d / "pdfs").mkdir(parents=True, exist_ok=True)
@@ -114,7 +122,7 @@ def text_of(events):
 
 def run(a):
     out = Path(a.out)
-    tasks = {t["id"]: t for t in json.loads((HERE / "tasks.json").read_text("utf8"))}
+    tasks = {t["id"]: t for t in load_tasks()}
     # On Windows the npm shim `opencode` is a shell script; the runnable one is .cmd.
     exe = shutil.which("opencode.cmd") or shutil.which("opencode")
     if not exe:

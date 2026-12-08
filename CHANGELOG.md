@@ -9,6 +9,7 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 - `--line-breaks sentence` (MCP: `line_breaks`): opt-in that puts one sentence per line inside paragraphs, list items, quotes and footnotes, so `grep` returns about half the characters. The rendered Markdown is identical and the default (`joined`) output is unchanged byte for byte; JSON is unaffected.
 
 ### Changed
+- `find`: a caption hit of a small layout table (1,200 characters or less) prints the table under it, aligned: the caption alone never holds the value asked for.
 - `find` in tables: a group label row (`| Data Sample Pulse from MIRP | |`) heads the rows below it in their section path, so `find "Data Sample Pulse" Rate` ranks and shows `Rate | 39.936 kpps` under its group.
 - `find` in layout tables (kept as a code block): a term found in the column header (even broken over several lines: `Black` / `or` / `African` / `American`) ranks the rows of that table, and the hit prints the header with the row, aligned, so it shows which column each number is under. A header split from its rows into a separate block is joined back.
 - `find`: section levels shared by every hit shown are printed once (`all under: …`) instead of opening each hit line; a query term found only in a hit's section path now helps its rank.

@@ -785,6 +785,18 @@ pub fn search(
                 {
                     for (t, n) in prose_units(c, &terms, false).into_iter().take(1) {
                         push!(*page, Kind::Caption, t, n, ctx);
+                        // A small table found by its caption comes with it: the caption
+                        // alone never holds the value asked for (FEDS Table 8, round 4:
+                        // the agent had to read the page).
+                        if text.chars().count() <= SMALL_LAYOUT_TABLE
+                            && let Some(h) = hits.last_mut()
+                            && h.page == *page
+                        {
+                            h.layout = Some((
+                                own.iter().map(|l| l.trim_end().to_string()).collect(),
+                                String::new(),
+                            ));
+                        }
                     }
                 }
             }
@@ -946,6 +958,9 @@ fn is_data_row(line: &str) -> bool {
     };
     line.split_whitespace().filter(|w| numeric(w)).count() >= 3
 }
+
+/// A layout table this short (characters) is shown whole under a caption hit.
+const SMALL_LAYOUT_TABLE: usize = 1200;
 
 /// Longest column header of a layout table shown with its rows, in lines.
 const LAYOUT_HEAD_MAX: usize = 16;
@@ -1171,6 +1186,9 @@ pub fn text(report: &Report, max: usize, file: &str, mcp: bool) -> String {
             {
                 group.push(n);
             }
+            if h.kind == Kind::Caption {
+                let _ = writeln!(out, "> {}", h.text);
+            }
             out.push_str(
                 "```
 ",
@@ -1179,7 +1197,7 @@ pub fn text(report: &Report, max: usize, file: &str, mcp: bool) -> String {
                 let _ = writeln!(out, "{l}");
             }
             for g in &group {
-                if let Some((_, row)) = &g.layout {
+                if let Some((_, row)) = g.layout.as_ref().filter(|(_, r)| !r.is_empty()) {
                     let _ = writeln!(out, "{row}");
                 }
             }
