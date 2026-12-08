@@ -42,6 +42,12 @@ pdfsift is installed; run it as `{wrapper}` (for example `{wrapper} info file.pd
 """
 
 
+def load_tasks(path=None):
+    """The tasks of tasks.json, or of another list in its schema (tasks-round4.json)."""
+    f = Path(path) if path else HERE / "tasks.json"
+    return json.loads(f.read_text("utf8"))
+
+
 def snippet():
     text = (ROOT / "integrations/AGENTS-snippet.md").read_text("utf8")
     # Only the leading comment (how to use the snippet); the `<!-- page: N -->` example stays.
@@ -52,7 +58,7 @@ def prepare(a):
     out = Path(a.out)
     (out / "pdfs").mkdir(parents=True, exist_ok=True)
     (out / "prompts").mkdir(exist_ok=True)
-    tasks = json.loads((HERE / "tasks.json").read_text("utf8"))
+    tasks = load_tasks(a.tasks_file)
     if a.tasks:
         keep = set(a.tasks.split(","))
         tasks = [t for t in tasks if t["id"] in keep]
@@ -85,7 +91,7 @@ def answer_line(text, key):
 
 
 def score(a):
-    tasks = {t["id"]: t for t in json.loads((HERE / "tasks.json").read_text("utf8"))}
+    tasks = {t["id"]: t for t in load_tasks(a.tasks_file)}
     runs = [json.loads(l) for l in Path(a.results).read_text("utf8").splitlines() if l.strip()]
     rows = {}
     for r in runs:
@@ -115,8 +121,10 @@ if __name__ == "__main__":
     p.add_argument("--pdfsift", required=True)
     p.add_argument("--pdfium", required=True)
     p.add_argument("--tasks")
+    p.add_argument("--tasks-file", help="task list (default tasks.json); e.g. tasks-round4.json")
     s = sub.add_parser("score")
     s.add_argument("--out", required=True)
     s.add_argument("results")
+    s.add_argument("--tasks-file")
     a = ap.parse_args()
     prepare(a) if a.cmd == "prepare" else score(a)

@@ -1,0 +1,24 @@
+{"task":"tools-thought-dewey-iii","cond":"S","model":"haiku","answer":"Belief based on evidence (whether examined or not)","tokens":35869,"tools":"pdfsift","tool_uses":1}
+{"task":"dcase-t1-streettraffic-general","cond":"S","model":"haiku","answer":"73.21","tokens":35825,"tools":"pdfsift","tool_uses":1}
+{"task":"dcase-t1-tram-device","cond":"S","model":"haiku","answer":"51.08","tokens":36405,"tools":"pdfsift","tool_uses":1}
+{"task":"tools-thought-dewey-iii","cond":"C","model":"haiku","answer":"belief based on evidence (whether examined or not)","tokens":36746,"tools":"pdftotext, grep","tool_uses":1}
+{"task":"meanflow-t2-mpsenet-rtf","cond":"S","model":"haiku","answer":"0.019","tokens":36165,"tools":"pdfsift","tool_uses":1}
+{"task":"dcase-t2-device-C","cond":"S","model":"haiku","answer":"59.09","tokens":37514,"tools":"pdfsift find, pdfsift --pages","tool_uses":3}
+{"task":"meanflow-t2-mpsenet-rtf","cond":"C","model":"haiku","answer":"0.019","tokens":36991,"tools":"pdftotext, sed, Bash","tool_uses":2}
+{"task":"dcase-t1-streettraffic-general","cond":"C","model":"haiku","answer":"73.21","tokens":36873,"tools":"pdftotext -layout","tool_uses":3}
+{"task":"klm-hirs3-ch13-wavelength","cond":"S","model":"haiku","answer":"4.57 micrometers","tokens":37943,"tools":"pdfsift find, pdfsift --pages","tool_uses":2,"note":"said the row is on p.12 (really p.13): pdfsift merged the table continuation into p.12"}
+{"task":"dcase-t2-device-C","cond":"C","model":"haiku","answer":"59.09","tokens":42736,"tools":"pdftotext, pdftoppm, Read","tool_uses":6,"note":"pdftotext gave 54.23 (wrong row); recovered by rendering the page image"}
+{"task":"klm-hirs3-ch13-wavelength","cond":"C","model":"haiku","answer":"4.57 micrometers","tokens":43553,"tools":"Bash, pdftotext","tool_uses":3,"note":"pdftotext showed 4.45 on ch13 line; recovered by computing 10000/wavenumber"}
+{"task":"dcase-t1-tram-device","cond":"C","model":"haiku","answer":"51.08","tokens":47267,"tools":"pdftotext (layout and raw), Bash, grep","tool_uses":6,"note":"layout made 74.10 look like Tram; recovered with -raw"}
+{"task":"feds-table5-pdfpage","cond":"S","model":"haiku","answer":"18","tokens":35428,"tools":"pdfsift find","tool_uses":1}
+{"task":"acs23-t2-sf-change-moe","cond":"S","model":"haiku","answer":"2.6","tokens":36196,"tools":"pdfsift find","tool_uses":1}
+{"task":"feds-table8-beta","cond":"S","model":"haiku","answer":"0.991","tokens":51365,"tools":"pdfsift (find, --pages 25)","tool_uses":3,"note":"find hits lacked the values; page read was large"}
+{"task":"acs23-t2-sf-change-moe","cond":"C","model":"haiku","answer":"2.6","tokens":40423,"tools":"Bash, pdftotext, grep, sed","tool_uses":3}
+{"task":"klm-hirs3-ch17-bandwidth","cond":"S","model":"haiku","answer":"28 cm-1","tokens":38011,"tools":"pdfsift","tool_uses":2,"note":"again cites p.12 for a p.13 row"}
+{"task":"klm-amsua-ch8-component","cond":"S","model":"haiku","answer":"A1-2","tokens":37334,"tools":"pdfsift","tool_uses":3}
+{"task":"feds-table5-pdfpage","cond":"C","model":"haiku","answer":"18","tokens":50000,"tools":"Bash, pdftotext, pdfinfo","tool_uses":4}
+{"task":"feds-table8-folio","cond":"S","model":"haiku","answer":"23","tokens":41283,"tools":"pdfsift (find, --pages, blocks), Bash","tool_uses":4,"note":"recovered the removed footer with pdfsift blocks"}
+{"task":"feds-table8-folio","cond":"C","model":"haiku","answer":"23","tokens":37684,"tools":"pdftotext, grep, sed, bash","tool_uses":4}
+{"task":"feds-table8-beta","cond":"C","model":"haiku","answer":"0.991","tokens":42289,"tools":"Bash, pdftotext, pdftoppm, Read","tool_uses":7,"note":"pdftotext dropped the row labels; confirmed by rendering the page"}
+{"task":"klm-hirs3-ch17-bandwidth","cond":"C","model":"haiku","answer":"28 cm-1","tokens":42137,"tools":"pdftotext, pdfinfo, pdftoppm, Read","tool_uses":5,"note":"text layer dropped the cells; read the rendered page"}
+{"task":"klm-amsua-ch8-component","cond":"C","model":"haiku","answer":"A1-2","tokens":43525,"tools":"pdftotext, pdftoppm, Read, Bash","tool_uses":6,"note":"pdftotext misplaced the column; read the rendered page"}

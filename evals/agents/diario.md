@@ -118,3 +118,26 @@ Leitura honesta: o pdfsift nunca errou onde o padrão acertou, acertou uma que o
 - **`find`** (`a09c44d`): os níveis de seção comuns a todos os hits saem uma vez só (`all under: …`), e um termo da busca no título da seção conta no ranking. `find econi "New Construction" 2023` agora traz a linha certa em primeiro.
 - **`find` com 10 hits na lei:** não se repetiu. Com "fiscal year 2024" e "age", o trecho certo (53 anos) já vem em primeiro; a falha da rodada 3 veio da busca que o agente montou.
 - **`toc` do FEDS** (`fc0923b`): o PDF tem o outline errado (capa inserida depois: 10 entradas uma página antes, e o apêndice apontando para a p.2). O `toc` agora confere cada destino com o texto da página e corrige; a saída diz quantos corrigiu. Dos 39 PDFs do corpus com outline, só o FEDS mudou.
+
+## Rodada 4 — 2026-12-08: armadilhas do pdftotext (Haiku)
+
+- **Versão:** commit `69ae92c` (todas as correções acima), binário release.
+- **Tarefas:** 12 novas em `tasks-round4.json`, escolhidas por um agente para *enganar* o fluxo padrão. Ele rodou `pdftotext` e `pdftotext -layout` na página e só ficou com casos em que a resposta sai desalinhada, separada do rótulo ou ambígua. As respostas certas foram conferidas na imagem da página, não na saída do pdfsift. Os tipos: tabelas com colunas deslocadas (arXiv DCASE, KLM HIRS/AMSU, FEDS), texto em duas colunas, página de tabela contra página que a cita, e número de página impresso (que o pdfsift remove de propósito: a tarefa ficou porque é honesta).
+- **Método:** o mesmo das rodadas 2 e 3.
+
+| Condição | Acertos | Tokens, média | Tokens, mediana | Chamadas | Renderizou a página |
+|---|---:|---:|---:|---:|---:|
+| C, padrão | 12/12 | 41.685 | 42.213 | 50 | 4 |
+| S, pdfsift | 12/12 | 38.278 (−8,2%) | 36.870 (−12,7%) | 23 (−54%) | 0 |
+
+S saiu mais barato em 10 das 12 perguntas.
+
+**Leitura:**
+- **O pdftotext enganou de fato** em 7 das 12 perguntas: deu o valor da linha errada (DCASE C: 54.23 em vez de 59.09), fez 74.10 parecer a coluna Tram, pôs 4.45 na linha do canal 13 ou perdeu os rótulos das linhas. O Haiku **desconfiou em todos os casos** e se recuperou: renderizou a página como imagem (4 vezes), usou `pdftotext -raw` ou recalculou o comprimento de onda a partir do número de onda. Por isso o acerto empatou: com este modelo, a armadilha vira custo, não erro (+5k a +15k tokens e 4 a 7 chamadas).
+- **O pdfsift entregou a linha certa direto:** 1 a 3 chamadas, sem imagem.
+- **Onde S perdeu:**
+  - FEDS Tabela 8, beta: +9,1k. O `find "Table 8" beta` achou a legenda, mas não a tabela: a tabela é um bloco de layout e o hit de legenda não a mostra. O agente leu a página.
+  - Número de página impresso: +3,6k. O pdfsift remove o rodapé; o agente o recuperou com `pdfsift blocks`.
+- **Erro de página no pdfsift:** a continuação da tabela HIRS/3 (p.13) sai dentro da p.12. Os dois agentes S citaram a p.12 para uma linha que está na p.13. A resposta estava certa; a página citada, não.
+
+**Conclusão parcial:** com o Haiku, "mais certeiro" ainda não se mostrou nos acertos, porque ele detecta as armadilhas e paga para sair delas. "Mais barato" se confirma justamente nas armadilhas. Para medir acerto é preciso um modelo que não desconfie tanto (modelo gratuito, ou um limite de chamadas).
