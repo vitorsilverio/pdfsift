@@ -38,3 +38,7 @@ Regressão achada e corrigida durante o trabalho: LibreOffice marcado T9 (`tests
 - A parte seguinte precisa ser detectada como tabela sozinha (a cadeia pede `Table` nas duas páginas); com 1 a 2 linhas sem tags continua em parágrafos.
 - Documento Google Docs real não é gerável offline: o Chrome é uma aproximação (`NonStruct` entre `P` e o texto, `thead` repetido, MCIDs de outras páginas só no Chrome).
 - Não verificado: cabeçalho repetido com `rowspan`, tabelas aninhadas entre páginas.
+
+## Atualização (2026-12-08, 1.1.0): um pedaço por página
+
+A junção continua igual na análise (colunas, cabeçalho, tipo da tabela), mas a emissão mudou: cada linha sai depois do marcador da sua página, num pedaço de tabela por página. Antes, a tabela inteira saía na página onde começava, e o experimento com agentes mostrou o custo disso (rodada 4, `evals/agents/diario.md`): na tabela HIRS/3 do guia KLM da NOAA, as linhas da p. 13 saíam na p. 12, e o `find` e os agentes citavam a página errada. O pedaço seguinte repete o cabeçalho só onde o PDF repete (`Shift::repeats_header`); senão, sua primeira linha é o cabeçalho, como na conversão daquela página sozinha. Os blocos de layout continuam inteiros na primeira página (uma linha de layout sozinha perde as colunas). O usuário decidiu tratar a mudança como correção na 1.1, não como quebra de contrato.
