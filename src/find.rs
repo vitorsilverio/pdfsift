@@ -443,7 +443,8 @@ fn continues(prev: &PrevTable, page: usize, caption: Option<&str>, header: &[Str
 
 /// Searches the nodes of a conversion. `pages` restricts the hits (not the heading
 /// context: headings of earlier pages still name the section). Hits come back best
-/// first: more distinct terms first, document order within equal counts. Also returns
+/// first: more distinct terms first; within equal counts headings, then captions, then
+/// the rest, each in document order. Also returns
 /// the pages in range that have no text layer.
 pub fn search(
     doc: &Document,
@@ -714,8 +715,15 @@ pub fn search(
             }
         }
     }
-    // Stable: equal counts keep document order.
-    hits.sort_by_key(|h| std::cmp::Reverse(h.matched));
+    // Stable: equal counts put headings, then captions, first (a "where does section X
+    // begin" query, achado 055: `manut-heading-33` had its heading 11th of 18), then keep
+    // document order.
+    let shape = |k: Kind| match k {
+        Kind::Heading => 0,
+        Kind::Caption => 1,
+        _ => 2,
+    };
+    hits.sort_by_key(|h| (std::cmp::Reverse(h.matched), shape(h.kind)));
     (hits, unsearched.into_iter().collect())
 }
 

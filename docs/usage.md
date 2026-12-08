@@ -290,7 +290,7 @@ p.11 · 2.2 Barriers to the Policy
 1 hit (showing 1); read a page with: pdfsift policy.pdf --pages 11
 ```
 
-- **Matching**: case, accents and whitespace are ignored (`regulacao` finds `regulação`); a term is a literal substring, not a regex. Several terms are OR-ed: hits that contain more of the terms come first, document order otherwise. `--pages` limits the hits, not the section context.
+- **Matching**: case, accents and whitespace are ignored (`regulacao` finds `regulação`); a term is a literal substring, not a regex. Several terms are OR-ed: hits that contain more of the terms come first; among equals, headings, then captions, then everything else, each in document order. `--pages` limits the hits, not the section context.
 - **Size**: a unit is cut to about 300 characters around the match, with `…`. A table with more than 6 columns prints its row label column and the matched columns (`(columns shown: 2 of 19)`) with shortened header cells; when the match is in the row label, the whole row. Consecutive rows of one table share one header. A table that goes on from the previous page without a repeated header takes the earlier table's caption and header.
 - **`--max N`** (default 10, at most 1000): hits shown. The last line says how many there are. Pages without a text layer (scans) cannot match and are named in a `note:` line.
 - **No hits** is not an error: exit 0 and a line suggesting to check the spelling, `pdfsift info` and `pdfsift toc`. The exit codes of [decision 0007](decisoes/0007-codigos-de-saida.md) apply otherwise (2 for `--pages` beyond the last page, 3 encrypted, 4 when the whole document has no text; the output is still written).
