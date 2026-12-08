@@ -5,7 +5,19 @@ Estado atual para retomar uma sessão interrompida. Atualize ao fim de cada roda
 ## Prioridade (definida pelo usuário em 2026-11-29)
 Não precisamos ser perfeitos: **bom o bastante para ser a melhor opção**. Primeiro, ser claramente melhor que `pdftotext` e publicar rápido (alfa 0.1.0); depois, subir versões com melhorias.
 
-## Rodada atual (2026-12-03): 1.0.0
+## Rodada atual (2026-12-08): experimento com agentes, rumo à 1.1.0
+Branch `fix/tabela-linhas-largura-total`, não publicada. Critério do usuário: agentes com pdfsift devem ser **mais certeiros e mais baratos** que o fluxo padrão. O registro completo está em `evals/agents/diario.md` (rodadas 1 a 4b, método, falhas, ameaças à validade). Até aqui:
+- **Mais barato:** confirmado nas tarefas difíceis e nas armadilhas (rodada 4: −8% de tokens na média, −54% de chamadas).
+- **Mais certeiro:** o Haiku desconfia das armadilhas do pdftotext e se recupera pagando tokens. Só o Nemotron (gratuito) errou pelo caminho padrão (1 caso, rodada 4b).
+
+Próximos passos:
+1. Repetir a 4b com a cota do OpenRouter renovada (12 tarefas de `tasks-round4.json`, `opencode_sandbox.py`).
+2. Tabela HIRS/3 do KLM: a continuação da p.13 sai dentro da p.12 e o agente cita a página errada.
+3. Tabela de desemprego do econi (p.14): cabeçalho e dados saem em dois blocos.
+4. Hits com ruído (pontos de guia no texto corrido, seção errada no 1040-ES).
+5. Publicar a 1.1.0 (minor: pré-autorizada).
+
+## Rodada anterior (2026-12-03): 1.0.0
 A 0.7.0 foi publicada em 2026-12-03. A 0.7.1 foi preparada e não publicada: virou a 1.0.0, com o formato congelado (decisão do usuário, sem nova rodada dos colegas). Depois da 1.0: rodada do experimento com agentes (kit no achado 048), registro MCP e listas (`docs/divulgacao/listas-e-registros.md`), posts de divulgação. Três agentes:
 
 | Branch | Tarefa | Achado | Modelo |
