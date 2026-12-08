@@ -244,7 +244,7 @@ fn nodes(built: &markdown::Built) -> Vec<Node> {
     // items are recognised as a continuation; any other item closes it.
     let mut open_list: Option<(usize, usize)> = None;
     let mut open_quote: Option<(usize, usize)> = None;
-    for it in &built.items {
+    for it in built.items.iter().filter(|it| !markdown::leader_only(it)) {
         let is_list = matches!(it, Item::List { .. } | Item::ListPara { .. });
         let is_quote = matches!(it, Item::Paragraph { quote, .. } if *quote > 0);
         if !matches!(it, Item::PageMarker(_) | Item::Footnote { .. }) {

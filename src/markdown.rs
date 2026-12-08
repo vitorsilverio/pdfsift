@@ -630,12 +630,20 @@ fn join_rich<'a>(segs: &[Seg], ev: &DocEvidence, links: &'a [Link]) -> Vec<RichC
                 Join::Glue => {}
             }
         }
-        for (k, w) in s.words.iter().enumerate() {
-            if k > 0 && !w.glued {
+        let leader = leader_words(s.words);
+        let mut first = true;
+        for (w, _) in s.words.iter().zip(&leader).filter(|(_, l)| !**l) {
+            if !first && !w.glued {
                 out.push((' ', None));
             }
+            first = false;
             let attrs = word_attrs(w, s.page, links);
-            out.extend(w.text.chars().zip(attrs).map(|(c, a)| (c, Some(a))));
+            out.extend(
+                unleadered(&w.text)
+                    .chars()
+                    .zip(attrs)
+                    .map(|(c, a)| (c, Some(a))),
+            );
         }
     }
     // Soft hyphens that do not end a line are invisible (Typst leaves them in the text).
@@ -1847,6 +1855,9 @@ fn markdown_text(built: &Built, opts: &Options) -> String {
         if matches!(it, Item::PageMarker(_)) && !opts.page_markers {
             continue;
         }
+        if leader_only(it) {
+            continue;
+        }
         let is_item = matches!(it, Item::List { .. });
         let is_list = is_item || matches!(it, Item::ListPara { .. });
         let is_note = matches!(it, Item::Footnote { .. });
@@ -2525,6 +2536,58 @@ pub(crate) fn header_and_body(
     (header, body)
 }
 
+/// Which words of one line are a dot leader (`INTRODUCTION . . . . . . 1`, `Atlanta,
+/// GA . . . . . 88,378`): a run of [`DOT_LEADER`] words made only of dots or more, or
+/// one such word of that many dots. They lead the eye to the next column and cost a
+/// token per dot (Census P60-279 carried 18,574 characters of them), so the text drops
+/// them; the layout stages keep them, as evidence of a row. `...` and a stray `.` stay.
+pub(crate) fn leader_words(words: &[Word]) -> Vec<bool> {
+    let dots =
+        |w: &Word| !w.text.is_empty() && w.text.chars().all(|c| matches!(c, '.' | '·' | '…' | '‥'));
+    let mut out = vec![false; words.len()];
+    let mut i = 0;
+    while i < words.len() {
+        if !dots(&words[i]) {
+            i += 1;
+            continue;
+        }
+        let j = (i..words.len())
+            .find(|&k| !dots(&words[k]))
+            .unwrap_or(words.len());
+        if j - i >= DOT_LEADER
+            || words[i..j]
+                .iter()
+                .any(|w| w.text.chars().count() >= DOT_LEADER)
+        {
+            out[i..j].iter_mut().for_each(|x| *x = true);
+        }
+        i = j;
+    }
+    out
+}
+
+/// A paragraph made only of a dot leader (the leader of a row whose label and value
+/// became blocks of their own, 1040-ES p. 2): nothing is left to print.
+pub(crate) fn leader_only(it: &Item) -> bool {
+    matches!(it, Item::Paragraph { segs, .. }
+        if !segs.is_empty() && segs.iter().all(|s| !s.words.is_empty() && leader_words(s.words).iter().all(|l| *l)))
+}
+
+/// A word's text without a leader glued to its end (`Satellites.........`, NOAA-N
+/// booklet contents): [`DOT_LEADER`] dots or more after something else.
+pub(crate) fn unleadered(text: &str) -> &str {
+    let t = text.trim_end_matches(['.', '·', '…', '‥']);
+    let dots = text[t.len()..].chars().count();
+    if t.is_empty() || dots < DOT_LEADER {
+        text
+    } else {
+        t
+    }
+}
+
+/// Shortest dot leader dropped from the text: words, or dots in one word.
+const DOT_LEADER: usize = 4;
+
 /// Rows of words as pre-formatted text, like `pdftotext -layout`: a run of words closer
 /// than a cell gap (`LINE_SPLIT_GAP`) keeps single spaces, and each run starts at the
 /// column of its x position (median character advance), at least two spaces after the
@@ -2547,7 +2610,8 @@ pub(crate) fn layout_text(rows: &[Vec<Word>]) -> String {
         let mut s = String::new();
         let mut col = 0usize;
         let mut prev: Option<&Word> = None;
-        for w in row {
+        let leader = leader_words(row);
+        for (w, _) in row.iter().zip(&leader).filter(|(_, l)| !**l) {
             let at = (((w.bbox.left - left) / cw).round().max(0.0) as usize).min(col + 200);
             match prev {
                 None => {}
@@ -2567,8 +2631,9 @@ pub(crate) fn layout_text(rows: &[Vec<Word>]) -> String {
                 s.push_str(&" ".repeat(at));
                 col = at;
             }
-            s.push_str(&w.text);
-            col += w.text.chars().count();
+            let t = unleadered(&w.text);
+            s.push_str(t);
+            col += t.chars().count();
             prev = Some(w);
         }
         lines.push(s.trim_end().to_string());
