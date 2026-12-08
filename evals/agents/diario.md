@@ -193,3 +193,12 @@ S5 saiu mais barato que C em 12 das 20 perguntas, e mais barato que S3 em 9.
 - **Census Gini 1996 (51k, 4 chamadas; S3 36,9k):** o hit trazia a linha certa, mas com 19 colunas. O "1996" casava o rótulo da linha, e nesse caso o `find` mostrava todas as colunas; o agente teve de contar até a 14ª e acabou lendo as páginas. **Corrigido depois da rodada:** quando um termo nomeia uma coluna no cabeçalho, o hit mostra só o rótulo e essa coluna (`| 1996 | 0.455 |`, "columns shown: 2 of 19").
 
 **Lição para o artigo:** uma correção de estrutura (a lista virar tabela) piorou o custo de uma pergunta vizinha. Por isso o experimento precisa ser repetido depois de cada correção, não só nas perguntas que a motivaram.
+
+**Confirmação (rodada 5b, mesmo dia, commit `3ca9fa0`):** refiz só as duas perguntas que pioraram, com as correções.
+
+| Pergunta | S3 (1.0+) | S5 (1.1.1) | S5b (`3ca9fa0`) |
+|---|---:|---:|---:|
+| Census Gini 1996 | 36.867 (1 chamada) | 51.066 (4) | 38.484 (3) |
+| 1040-ES, pessoa casada | 38.794 (3) | 53.540 (10) | 37.452 (2) |
+
+As duas voltaram à faixa da rodada 3, com a resposta certa. No Gini, o agente ainda conferiu a página. No 1040-ES, o hit trouxe "A married individual … and are:" acima da tabela, e o agente nem estranhou a premissa da pergunta. Com a S5b no lugar das duas, a média da rodada 5 ficaria em cerca de 36.900 tokens, a mesma da rodada 3. Caso de uma execução só; a variação entre execuções do mesmo agente é da ordem de 1 a 2k.
