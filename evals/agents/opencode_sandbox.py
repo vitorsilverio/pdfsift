@@ -18,7 +18,7 @@ Python is not allowed in either: a model that may run any Python may run anythin
 the token counts OpenCode reports (its JSON events), in the format round2.py scores.
 The OpenRouter key is read by OpenCode from OPENROUTER_API_KEY; it is never printed.
 """
-import argparse, json, re, shutil, subprocess, sys, time
+import argparse, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -29,18 +29,25 @@ from round2 import PROMPT, snippet  # noqa: E402
 SHELL_OK = ["pdftotext *", "pdfinfo *", "grep *", "head *", "tail *", "sed -n *", "wc *"]
 
 
-def config(extra_ok):
+def config(extra_ok, model):
     bash = {"*": "deny"}
     for p in SHELL_OK + extra_ok:
         bash[p] = "allow"
     return {
         "$schema": "https://opencode.ai/config.json",
+        # The session title is written by a "small model", by default a paid one: keep
+        # every call on the free model under test.
+        "model": model,
+        "small_model": model,
         "permission": {
             "edit": "deny",
             "webfetch": "deny",
             "websearch": "deny",
             "external_directory": "deny",
             "task": "deny",
+            # Skills installed on the machine (e.g. a "pdf" skill teaching pypdf) would
+            # steer both conditions; the experiment controls the instructions itself.
+            "skill": "deny",
             "read": "allow",
             "grep": "allow",
             "glob": "allow",
@@ -75,7 +82,7 @@ def setup(a):
                 "(for example `bin/pdfsift info pdfs/file.pdf`).\n",
                 "utf8",
             )
-        (d / "opencode.json").write_text(json.dumps(config(extra), indent=2), "utf8")
+        (d / "opencode.json").write_text(json.dumps(config(extra, a.model), indent=2), "utf8")
     print(f"sandboxes ready in {out}")
 
 
@@ -108,7 +115,8 @@ def text_of(events):
 def run(a):
     out = Path(a.out)
     tasks = {t["id"]: t for t in json.loads((HERE / "tasks.json").read_text("utf8"))}
-    exe = shutil.which("opencode")
+    # On Windows the npm shim `opencode` is a shell script; the runnable one is .cmd.
+    exe = shutil.which("opencode.cmd") or shutil.which("opencode")
     if not exe:
         sys.exit("opencode not found on PATH")
     for tid in a.tasks:
@@ -117,10 +125,18 @@ def run(a):
             d = out / cond
             pdf = "pdfs/" + Path(t["pdf"]).name
             prompt = PROMPT.format(pdf=pdf, question=t["question"], extra="")
+            # opencode.cmd (Windows) passes only the first line of an argument: one line.
+            prompt = " ".join(prompt.split())
             start = time.time()
+            # OpenCode takes its project from PWD (inherited from the calling shell), not
+            # from the process's working directory: without --dir and PWD it ran in the
+            # repository, with no opencode.json and so no restrictions.
+            env = dict(os.environ, PWD=str(d.resolve()))
             p = subprocess.run(
-                [exe, "run", "--pure", "--format", "json", "-m", a.model, prompt],
-                cwd=d, capture_output=True, text=True, encoding="utf-8", timeout=a.timeout,
+                [exe, "run", "--pure", "--dir", str(d.resolve()), "--format", "json",
+                 "-m", a.model, prompt],
+                cwd=d, env=env, capture_output=True, text=True, encoding="utf-8",
+                timeout=a.timeout,
             )
             events = []
             for line in p.stdout.splitlines():
@@ -128,6 +144,9 @@ def run(a):
                     events.append(json.loads(line))
                 except json.JSONDecodeError:
                     pass
+            raw = out / "raw"
+            raw.mkdir(exist_ok=True)
+            (raw / f"{tid}_{cond}.jsonl").write_text(p.stdout, "utf8")
             tok, tools = tokens_of(events)
             reply = text_of(events)
             m = re.findall(r"^\s*\**ANSWER:?\**\s*(.+?)\s*$", reply, re.M)
@@ -158,6 +177,7 @@ if __name__ == "__main__":
     s.add_argument("--out", required=True)
     s.add_argument("--pdfsift", required=True)
     s.add_argument("--pdfium", required=True)
+    s.add_argument("--model", default="openrouter/nvidia/nemotron-3-ultra-550b-a55b:free")
     r = sub.add_parser("run")
     r.add_argument("--out", required=True)
     r.add_argument("--model", required=True)

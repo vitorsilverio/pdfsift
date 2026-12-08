@@ -44,7 +44,8 @@ pdfsift is installed; run it as `{wrapper}` (for example `{wrapper} info file.pd
 
 def snippet():
     text = (ROOT / "integrations/AGENTS-snippet.md").read_text("utf8")
-    return re.sub(r"<!--.*?-->\s*", "", text, flags=re.S).strip()
+    # Only the leading comment (how to use the snippet); the `<!-- page: N -->` example stays.
+    return re.sub(r"\A\s*<!--.*?-->\s*", "", text, count=1, flags=re.S).strip()
 
 
 def prepare(a):

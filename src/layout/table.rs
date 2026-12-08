@@ -338,15 +338,18 @@ pub fn drop_leader_columns(body: &mut Body) {
         }
     }
     // The rest of a leader inside a cell (`65 or older or blind . . . . .`): a run of
-    // two or more words of dots at the end of a cell's last line. One `.` alone is
-    // punctuation that came apart from its word, not a leader.
+    // two or more words of dots at the end of a cell's last line, or one word of four
+    // or more dots (`New Construction ........`, a table of contents whose leader is
+    // a single run). One `.` alone is punctuation that came apart from its word, and
+    // `...` an ellipsis, not a leader.
     let dots = |w: &Word| {
         !w.text.is_empty() && w.text.chars().all(|ch| matches!(ch, '.' | '·' | '…' | '‥'))
     };
     for cell in rows.iter_mut().flatten() {
         if let Some(line) = cell.last_mut() {
             let run = line.iter().rev().take_while(|w| dots(w)).count();
-            if run >= 2 && run < line.len() {
+            let long = run == 1 && line.last().is_some_and(|w| w.text.chars().count() >= 4);
+            if (run >= 2 || long) && run < line.len() {
                 line.truncate(line.len() - run);
             }
         }

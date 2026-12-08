@@ -52,3 +52,61 @@ S saiu mais barato em 11 das 20 perguntas. Chamadas de ferramenta: 35 (C) e 37 (
 **Ameaças à validade:** uma repetição por pergunta; perguntas fáceis (um fato, documentos curtos); só um modelo; o mesmo autor escreveu as tarefas e o pdfsift; custo inclui o contexto fixo do harness, que dilui as diferenças.
 
 **Próximos passos:** (1) cortar o passo extra depois do `find`; (2) rodada com as tarefas longas e multipágina; (3) a mesma comparação com um modelo gratuito pelo OpenCode.
+
+## Entre as rodadas 2 e 3 — o que mudou (commit `b145b91`)
+
+- **Pontilhado vira coluna** (achado da rodada 2, pergunta do 1040-ES): os pontos de guia (`1st payment . . . . . April 15, 2026`) viravam 17 colunas de `.`. Agora a coluna feita só de pontos sai da tabela, e os pontos no fim de uma célula também (Census p60: −3,5% de caracteres; a tabela de datas do 1040-ES ficou `| 3rd payment | Sept. 15, 2026 |`).
+- **Parar no hit:** o trecho para `AGENTS.md`, o Skill, a descrição MCP de `pdf_search` e o rodapé do `find` agora dizem para responder e parar quando um hit já traz a resposta, e abrir a página só quando nenhum traz (`if a hit is not enough, read its page: …`).
+
+## Rodada 3 — 2026-12-08: tarefas difíceis (Haiku)
+
+- **Versão:** commit `b145b91`, binário release.
+- **Tarefas:** as 20 tarefas de `tasks.json` marcadas `long` (documentos de 16 a 62 páginas) que a rodada 2 não usou: 9 células de tabela (2 em tabela multipágina), 5 páginas de título, 2 notas de rodapé, 2 itens de lista em lei federal, 2 pares chave-valor em caixa.
+- **Método:** o mesmo da rodada 2 (C livre contra S com instruções; um subagente por pergunta; tokens reais do harness).
+
+| Condição | Acertos | Tokens, média | Tokens, mediana | Maior custo | Chamadas | Usou pdfsift |
+|---|---:|---:|---:|---:|---:|---:|
+| C, padrão | 20/20 | 38.457 | 37.116 | 50.913 | 59 | 0 |
+| S, pdfsift | 20/20 | 36.945 (−3,9%) | 35.923 (−3,2%) | 41.408 | 32 (−46%) | 20 |
+
+S saiu mais barato em 15 das 20 perguntas.
+
+**Leitura:**
+- **Acerto empatado:** nestas tarefas o Haiku acertou tudo também pelo caminho padrão. O pdftotext com `-layout` alinhou bem as tabelas do Census e do econi, e o agente conferiu a aritmética quando desconfiou.
+- **Custo:** o ganho vem das tabelas grandes. Na Gini do Census, C gastou 50,9k em 5 chamadas, contra 36,9k em 1. No 90º percentil, 44,4k contra 41,4k. Na construção nova do econi, 46,4k contra 40,5k: C chegou a renderizar páginas como imagem. Nas perguntas de página de título, S responde com 1 `find` (o hit `[heading]` traz a página) e C pagina o texto com `pdftotext -f/-l`.
+- **Chamadas:** quase a metade. Cada chamada é uma volta do modelo, então isso também é latência.
+
+**Falhas do pdfsift achadas nesta rodada:**
+- Pontilhado colado numa palavra só (`New Construction ........`) ainda ficava na célula do sumário. **Corrigido** depois da rodada (uma palavra de 4 ou mais pontos no fim da célula sai).
+- PLAW-118publ5: a hifenização de fim de linha não é desfeita (`Rep-resentatives`, `addi-tional`, `there-after`). A investigar.
+- `find "fiscal year 2024"` na lei tem dezenas de hits; o trecho da Sec. 311 fica fora dos 10 primeiros e o agente teve de ler a página.
+- O caminho de seção nos hits do econi repete o título do documento (`Economic Indicators > JANUARY 2025 > Council of Economic Advisers > …`): tokens gastos em toda linha.
+
+## Rodada 3b — 2026-12-08: modelo gratuito pelo OpenCode (Nemotron)
+
+- **Modelo:** `nvidia/nemotron-3-ultra-550b-a55b:free` (OpenRouter), pela CLI do OpenCode 1.19.6 (`opencode_sandbox.py`).
+- **Caixa de areia:** uma pasta por condição com `opencode.json`: só leitura, `pdftotext`/`pdfinfo`/`grep`/`head`/`tail`/`sed -n`/`wc` no shell, nada de Python, edição, web ou pastas de fora. Em S, mais `bin/pdfsift` e um `AGENTS.md` com o trecho de `integrations/`, que o OpenCode carrega como instrução do projeto, como faria num projeto real.
+- **Custo:** soma dos tokens que o OpenCode reporta por passo (entrada + saída + raciocínio + cache lido).
+- **Tarefas:** só 2 (limite de 50 requisições por dia do plano gratuito, ~5 requisições por execução): `f1040es-3rd-payment` e `arxiv-dcase-park`.
+
+| Tarefa | C, padrão | S, pdfsift |
+|---|---|---|
+| 1040-ES, 3º pagamento | certo; 23.742 tokens; 2 chamadas | certo; 19.664 (−17%); 2 chamadas |
+| arXiv, Tabela I | certo; 32.551 tokens; 3 chamadas | certo; 12.688 (−61%); 1 chamada |
+
+Em C o Nemotron despejou as 200 primeiras linhas do `pdftotext` antes de procurar; em S foi direto ao `find`. No 1040-ES ainda abriu a página depois de um hit que já trazia a data.
+
+**Falhas do próprio experimento (corrigidas antes destes números):**
+- O OpenCode toma a pasta do projeto da variável `PWD` herdada do shell, não do diretório do processo. A primeira tentativa rodou no repositório do pdfsift, sem o `opencode.json` e portanto **sem as restrições** (o agente usou `ls` e `find` e achou o PDF no corpus). Nada foi escrito. Agora `--dir` e `PWD` apontam para a caixa de areia, e `opencode debug config` confirma as permissões.
+- No Windows, `opencode.cmd` só passa a primeira linha de um argumento: o modelo recebia "Answer a question about a PDF file." sem a pergunta. O prompt agora vai numa linha.
+- O OpenCode carregou sozinho uma skill "pdf" instalada na máquina (que ensina pypdf) e chamou um modelo pago para o título da sessão. Skills negadas; `small_model` fixado no modelo gratuito.
+
+## Placar até aqui (critério: mais certeiro **e** mais barato)
+
+| Rodada | Modelo | Tarefas | Acerto C → S | Custo S contra C |
+|---|---|---:|---|---|
+| 2 | Haiku | 20 fáceis | 19 → 20 | −0,8% média, +0,1% mediana |
+| 3 | Haiku | 20 difíceis | 20 → 20 | −3,9% média, −46% chamadas |
+| 3b | Nemotron | 2 | 2 → 2 | −17% e −61% |
+
+Leitura honesta: o pdfsift nunca errou onde o padrão acertou, acertou uma que o padrão errou, e é mais barato nas tarefas difíceis e com o modelo mais fraco. A vantagem sobre o Haiku em perguntas fáceis é pequena, porque o padrão já é bom e o custo fixo do harness (~34k tokens) dilui qualquer diferença. "Mais certeiro" ainda se apoia numa pergunta só: falta uma amostra em que o padrão erre mais (modelos mais fracos, tabelas sem `-layout`).

@@ -1,0 +1,40 @@
+{"task":"arbor-dracaena-freq","cond":"S","model":"haiku","answer":"0,26%","tokens":35210,"tools":"pdfsift find","tool_uses":1}
+{"task":"arbor-roystonea","cond":"S","model":"haiku","answer":"75","tokens":35509,"tools":"pdfsift","tool_uses":1}
+{"task":"arbor-dracaena-freq","cond":"C","model":"haiku","answer":"0,26%","tokens":36273,"tools":"pdftotext, grep, sed","tool_uses":2}
+{"task":"census-endnote-native","cond":"C","model":"haiku","answer":"83.9 percent","tokens":37268,"tools":"pdftotext, grep, sed","tool_uses":2}
+{"task":"census-a4b-gini-1996","cond":"S","model":"haiku","answer":"0.455","tokens":36867,"tools":"pdfsift","tool_uses":1}
+{"task":"census-endnote-native","cond":"S","model":"haiku","answer":"83.9 percent (p.17, endnotes)","tokens":35946,"tools":"pdfsift","tool_uses":1}
+{"task":"census-a4a-p90-2015","cond":"S","model":"haiku","answer":"196,300","tokens":41408,"tools":"pdfsift find, --pages 38","tool_uses":2}
+{"task":"arbor-roystonea","cond":"C","model":"haiku","answer":"75","tokens":36902,"tools":"pdftotext, grep, sed","tool_uses":4}
+{"task":"census-a4b-gini-1996","cond":"C","model":"haiku","answer":"0.455","tokens":50913,"tools":"pdftotext, grep, sed","tool_uses":5}
+{"task":"census-a4a-p90-2015","cond":"C","model":"haiku","answer":"196,300","tokens":44352,"tools":"pdftotext, grep, sed","tool_uses":4}
+{"task":"feds-fn7-easterly","cond":"S","model":"haiku","answer":"Lower income households.","tokens":35164,"tools":"pdfsift find","tool_uses":1}
+{"task":"f1040es-std-deduction","cond":"C","model":"haiku","answer":"$6,600","tokens":36582,"tools":"pdftotext, grep, sed","tool_uses":2}
+{"task":"econi-unemp-black-2020","cond":"C","model":"haiku","answer":"11.4 percent","tokens":36964,"tools":"pdftotext, sed","tool_uses":2}
+{"task":"feds-fn7-easterly","cond":"C","model":"haiku","answer":"Particularly lower income households","tokens":36638,"tools":"pdftotext, grep, sed","tool_uses":3}
+{"task":"feds-fn3-binder","cond":"S","model":"haiku","answer":"35 percent","tokens":37757,"tools":"pdfsift","tool_uses":3}
+{"task":"econi-newconstr-2023","cond":"S","model":"haiku","answer":"2,023.7 billion dollars","tokens":40496,"tools":"pdfsift find, --pages 21","tool_uses":2}
+{"task":"feds-fn3-binder","cond":"C","model":"haiku","answer":"35 percent","tokens":36701,"tools":"pdftotext, grep, sed","tool_uses":3}
+{"task":"f1040es-std-deduction","cond":"S","model":"haiku","answer":"$6,600","tokens":38794,"tools":"pdfsift","tool_uses":3}
+{"task":"econi-unemp-black-2020","cond":"S","model":"haiku","answer":"11.4 percent","tokens":39018,"tools":"pdfsift find, --pages 14","tool_uses":2}
+{"task":"econi-newconstr-2023","cond":"C","model":"haiku","answer":"2,023.7 billion dollars","tokens":46431,"tools":"Read, pdftotext, Bash","tool_uses":6}
+{"task":"arbor-heading-conclusoes","cond":"S","model":"haiku","answer":"Page 27","tokens":35228,"tools":"pdfsift","tool_uses":1}
+{"task":"manut-heading-33","cond":"S","model":"haiku","answer":"9","tokens":36337,"tools":"pdfsift find","tool_uses":1}
+{"task":"plaw-debt-limit-end","cond":"S","model":"haiku","answer":"January 1, 2025","tokens":35436,"tools":"pdfsift","tool_uses":1}
+{"task":"plaw-sec401-page","cond":"S","model":"haiku","answer":"Page 40","tokens":35703,"tools":"pdfsift","tool_uses":1}
+{"task":"plaw-debt-limit-end","cond":"C","model":"haiku","answer":"January 1, 2025","tokens":35461,"tools":"pdftotext, grep, sed","tool_uses":2}
+{"task":"plaw-snap-fy2024-age","cond":"C","model":"haiku","answer":"Over 53 years of age (fiscal year 2024)","tokens":38563,"tools":"Bash, pdftotext","tool_uses":3}
+{"task":"manut-heading-33","cond":"C","model":"haiku","answer":"9","tokens":37518,"tools":"pdftotext, Bash","tool_uses":3}
+{"task":"plaw-sec401-page","cond":"C","model":"haiku","answer":"40","tokens":35819,"tools":"pdftotext, pdfinfo, awk, grep","tool_uses":3}
+{"task":"plaw-snap-fy2024-age","cond":"S","model":"haiku","answer":"Individuals over 53 years of age (fiscal year 2024)","tokens":38732,"tools":"pdfsift find, --pages","tool_uses":4}
+{"task":"arbor-heading-conclusoes","cond":"C","model":"haiku","answer":"27","tokens":37461,"tools":"pdftotext, pdfinfo, Bash, grep","tool_uses":3}
+{"task":"nasa-heading-concluding","cond":"S","model":"haiku","answer":"Page 27","tokens":35081,"tools":"pdfsift","tool_uses":1}
+{"task":"nasa-heading-slewing","cond":"S","model":"haiku","answer":"Page 12","tokens":35900,"tools":"pdfsift","tool_uses":1}
+{"task":"noaan-load-power-80","cond":"S","model":"haiku","answer":"750 W","tokens":35869,"tools":"pdfsift","tool_uses":1}
+{"task":"noaan-load-power-80","cond":"C","model":"haiku","answer":"750 W","tokens":37390,"tools":"Bash, pdftotext, grep","tool_uses":1}
+{"task":"klm-albedo-counts","cond":"S","model":"haiku","answer":"501-1023 counts","tokens":35764,"tools":"pdfsift find","tool_uses":1}
+{"task":"noaan-weight-liftoff","cond":"C","model":"haiku","answer":"~1419.8 kg (3130 lb at lift-off)","tokens":38893,"tools":"Read, pdftotext, Bash","tool_uses":2}
+{"task":"noaan-weight-liftoff","cond":"S","model":"haiku","answer":"~1419.8 kg (3130 lb) at lift-off","tokens":38689,"tools":"pdfsift","tool_uses":3}
+{"task":"klm-albedo-counts","cond":"C","model":"haiku","answer":"501-1023 counts","tokens":36594,"tools":"pdftotext, sed","tool_uses":3}
+{"task":"nasa-heading-concluding","cond":"C","model":"haiku","answer":"27","tokens":34941,"tools":"pdftotext, pdfinfo, awk, grep","tool_uses":2}
+{"task":"nasa-heading-slewing","cond":"C","model":"haiku","answer":"PDF page 12","tokens":37477,"tools":"Bash, pdftotext, pdfinfo, python","tool_uses":4}

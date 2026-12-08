@@ -9460,32 +9460,32 @@
       "type": "table",
       "page": 40,
       "header": [
-        "Status of the Labor Force ......................................................................................................................................................",
+        "Status of the Labor Force",
         "11"
       ],
       "rows": [
         [
-          "Selected Unemployment Rates ..............................................................................................................................................",
+          "Selected Unemployment Rates",
           "12"
         ],
         [
-          "Selected Measures of Unemployment and Unemployment Insurance Programs ..................................................................",
+          "Selected Measures of Unemployment and Unemployment Insurance Programs",
           "13"
         ],
         [
-          "Nonagricultural Employment ...............................................................................................................................................",
+          "Nonagricultural Employment",
           "14"
         ],
         [
-          "Average Weekly Hours, Hourly Earnings, and Weekly Earnings—Private Nonagricultural Industries ...............................",
+          "Average Weekly Hours, Hourly Earnings, and Weekly Earnings—Private Nonagricultural Industries",
           "15"
         ],
         [
-          "Employment Cost Index—Private Industry .........................................................................................................................",
+          "Employment Cost Index—Private Industry",
           "15"
         ],
         [
-          "Productivity and Related Data, Business and Nonfarm Business Sectors .............................................................................",
+          "Productivity and Related Data, Business and Nonfarm Business Sectors",
           "16"
         ]
       ],
@@ -9504,28 +9504,28 @@
       "type": "table",
       "page": 40,
       "header": [
-        "Industrial Production and Capacity Utilization ...................................................................................................................",
+        "Industrial Production and Capacity Utilization",
         "17"
       ],
       "rows": [
         [
-          "Industrial Production—Major Market Groups and Selected Manufactures .........................................................................",
+          "Industrial Production—Major Market Groups and Selected Manufactures",
           "18"
         ],
         [
-          "New Construction ................................................................................................................................................................",
+          "New Construction",
           "19"
         ],
         [
-          "New Private Housing and Vacancy Rates .............................................................................................................................",
+          "New Private Housing and Vacancy Rates",
           "19"
         ],
         [
-          "Business Sales and Inventories—Manufacturing and Trade .................................................................................................",
+          "Business Sales and Inventories—Manufacturing and Trade",
           "20"
         ],
         [
-          "Manufacturers’ Shipments, Inventories, and Orders .............................................................................................................",
+          "Manufacturers’ Shipments, Inventories, and Orders",
           "21"
         ]
       ],
@@ -9544,24 +9544,24 @@
       "type": "table",
       "page": 40,
       "header": [
-        "Producer Prices .....................................................................................................................................................................",
+        "Producer Prices",
         "22"
       ],
       "rows": [
         [
-          "Consumer Prices—All Urban Consumers ............................................................................................................................",
+          "Consumer Prices—All Urban Consumers",
           "23"
         ],
         [
-          "Changes in Producer Prices ..................................................................................................................................................",
+          "Changes in Producer Prices",
           "24"
         ],
         [
-          "Changes in Consumer Prices—All Urban Consumers .........................................................................................................",
+          "Changes in Consumer Prices—All Urban Consumers",
           "24"
         ],
         [
-          "Prices Received and Paid by Farmers ....................................................................................................................................",
+          "Prices Received and Paid by Farmers",
           "25"
         ]
       ],
@@ -9580,36 +9580,36 @@
       "type": "table",
       "page": 40,
       "header": [
-        "Money Stock and Debt Measures .........................................................................................................................................",
+        "Money Stock and Debt Measures",
         "26"
       ],
       "rows": [
         [
-          "Components of Money Stock ...............................................................................................................................................",
+          "Components of Money Stock",
           "27"
         ],
         [
-          "Aggregate Reserves and Monetary Base ................................................................................................................................",
+          "Aggregate Reserves and Monetary Base",
           "27"
         ],
         [
-          "Bank Credit at All Commercial Banks .................................................................................................................................",
+          "Bank Credit at All Commercial Banks",
           "28"
         ],
         [
-          "Sources and Uses of Funds, Nonfarm Nonfinancial Corporate Business .............................................................................",
+          "Sources and Uses of Funds, Nonfarm Nonfinancial Corporate Business",
           "29"
         ],
         [
-          "Consumer Credit ..................................................................................................................................................................",
+          "Consumer Credit",
           "29"
         ],
         [
-          "Interest Rates and Bond Yields .............................................................................................................................................",
+          "Interest Rates and Bond Yields",
           "30"
         ],
         [
-          "Common Stock Prices and Yields .........................................................................................................................................",
+          "Common Stock Prices and Yields",
           "31"
         ]
       ],
@@ -9628,16 +9628,16 @@
       "type": "table",
       "page": 40,
       "header": [
-        "Federal Receipts, Outlays, and Debt ....................................................................................................................................",
+        "Federal Receipts, Outlays, and Debt",
         "32"
       ],
       "rows": [
         [
-          "Federal Receipts by Source and Outlays by Function ...........................................................................................................",
+          "Federal Receipts by Source and Outlays by Function",
           "33"
         ],
         [
-          "Federal Sector, National Income Accounts Basis ..................................................................................................................",
+          "Federal Sector, National Income Accounts Basis",
           "34"
         ]
       ],
@@ -9656,16 +9656,16 @@
       "type": "table",
       "page": 40,
       "header": [
-        "Industrial Production and Consumer Prices—Major Industrial Countries ..........................................................................",
+        "Industrial Production and Consumer Prices—Major Industrial Countries",
         "35"
       ],
       "rows": [
         [
-          "U.S. International Trade in Goods and Services ...................................................................................................................",
+          "U.S. International Trade in Goods and Services",
           "35"
         ],
         [
-          "U.S. International Transactions ............................................................................................................................................",
+          "U.S. International Transactions",
           "36"
         ]
       ],
