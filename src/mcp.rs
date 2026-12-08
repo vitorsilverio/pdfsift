@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 
-use crate::{convert, dump, info, markdown, toc, watchdog};
+use crate::{convert, dump, find, info, markdown, toc, watchdog};
 
 /// Protocol revisions this server speaks, newest first. The tools-only subset used here
 /// (text content, `isError`, `instructions`) is the same in all of them.
@@ -40,7 +40,7 @@ const INVALID_PARAMS: i64 = -32602;
 const INSTRUCTIONS: &str = "pdfsift converts local PDF files into structured Markdown \
 (headings, paragraphs, lists, tables, image links) with heuristics, offline. For a PDF you \
 have not seen, call pdf_info first; for long ones (more than ~20 pages) call pdf_toc and \
-then pdf_to_markdown with \"pages\" to read only the sections you need. Paths are local \
+then pdf_to_markdown with \"pages\" to read only the sections you need. To look up a specific fact or term, call pdf_search first: it is far cheaper than converting the whole PDF. Paths are local \
 file paths, absolute or relative to the server's working directory.";
 
 /// Printed on stderr when the server is started by hand in a terminal.
@@ -231,6 +231,39 @@ fn tools() -> Value {
             "annotations": { "readOnlyHint": true, "openWorldHint": false }
         },
         {
+            "name": "pdf_search",
+            "title": "Search a PDF",
+            "description": "Find where a term appears: returns each hit with its page, section     and (for tables) the caption and header row, plus the matched row. Prefer this over     converting the whole PDF when you look for a specific fact. Case, accents and spacing are     ignored; several terms match any of them, and hits with more of the terms come first.     Read more around a hit with pdf_to_markdown and \"pages\".",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "path": path_schema(),
+                    "query": {
+                        "description": "Word or phrase to look for, or an array of them (any of     them matches).",
+                        "oneOf": [
+                            { "type": "string" },
+                            { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+                        ]
+                    },
+                    "pages": {
+                        "type": "string",
+                        "description": "Pages to search, 1-based: \"3\", \"2-4\", \"1,5-7\". Default: all."
+                    },
+                    "max": {
+                        "type": "integer",
+                        "description": "Hits to return (default 10).",
+                        "minimum": 1,
+                        "maximum": 1000,
+                        "default": 10
+                    },
+                    "password": password_schema()
+                },
+                "required": ["path", "query"],
+                "additionalProperties": false
+            },
+            "annotations": { "readOnlyHint": true, "openWorldHint": false }
+        },
+        {
             "name": "pdf_to_markdown",
             "title": "PDF to Markdown",
             "description": "Convert a PDF, or some of its pages, into structured Markdown: \
@@ -274,7 +307,7 @@ pub(crate) fn call_tool(params: Option<&Value>) -> RpcResult {
     let Some(name) = params.and_then(|p| p.get("name")).and_then(Value::as_str) else {
         return Err((
             INVALID_PARAMS,
-            "missing tool \"name\"; use pdf_info, pdf_toc or pdf_to_markdown".into(),
+            "missing tool \"name\"; use pdf_info, pdf_toc, pdf_search or pdf_to_markdown".into(),
         ));
     };
     let empty = json!({});
@@ -288,11 +321,14 @@ pub(crate) fn call_tool(params: Option<&Value>) -> RpcResult {
             Ok(vec![next_steps_for_tools(&text)])
         },
         "pdf_toc" => |a| Ok(vec![toc::text(&toc::toc(&pdf_path(a)?, password(a)?)?)]),
+        "pdf_search" => search,
         "pdf_to_markdown" => to_markdown,
         _ => {
             return Err((
                 INVALID_PARAMS,
-                format!("unknown tool \"{name}\"; use pdf_info, pdf_toc or pdf_to_markdown"),
+                format!(
+                    "unknown tool \"{name}\"; use pdf_info, pdf_toc, pdf_search or pdf_to_markdown"
+                ),
             ));
         }
     };
@@ -406,6 +442,53 @@ pub(crate) fn next_steps_for_tools(text: &str) -> String {
         out.push('\n');
     }
     out
+}
+
+/// `pdf_search`: the `query` is a string or an array of strings.
+fn search(args: &Value) -> Result<Vec<String>> {
+    let terms: Vec<String> = match args.get("query") {
+        Some(Value::String(s)) => vec![s.clone()],
+        Some(Value::Array(a)) => a
+            .iter()
+            .map(|v| v.as_str().map(str::to_owned))
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(|| anyhow::anyhow!("\"query\" must be a string or an array of strings"))?,
+        _ => bail!("missing \"query\"; pass the word or phrase to look for (or an array of them)"),
+    };
+    if terms.iter().all(|t| t.trim().is_empty()) {
+        bail!("\"query\" is empty; pass the word or phrase to look for");
+    }
+    let spec = match args.get("pages") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => Some(s.as_str()),
+        Some(_) => {
+            bail!("\"pages\" must be a string; use 1-based pages like \"3\", \"2-4\" or \"1,5-7\"")
+        }
+    };
+    let max = match args.get("max") {
+        None | Some(Value::Null) => find::DEFAULT_MAX,
+        Some(v) => match v.as_u64() {
+            Some(n) if (1..=1000).contains(&n) => n as usize,
+            _ => bail!("\"max\" must be an integer from 1 to 1000"),
+        },
+    };
+    let path = pdf_path(args)?;
+    let pages = find::parse_pages(spec).map_err(|e| {
+        anyhow::anyhow!(
+            "invalid \"pages\": {e}; use 1-based pages like \"3\", \"2-4\" or \"1,5-7\""
+        )
+    })?;
+    let opts = find::Options {
+        pages,
+        password: password(args)?.map(str::to_owned),
+    };
+    let report = find::find(&path, &terms, &opts)?;
+    // No text at all is not a failed call: the answer ("no hits", and why) is the text.
+    let mut texts = vec![find::text(&report, max, "", true)];
+    if let Some(e) = &report.no_text {
+        texts.push(warnings_block(&[for_tools(&e.to_string())]));
+    }
+    Ok(texts)
 }
 
 fn to_markdown(args: &Value) -> Result<Vec<String>> {
@@ -572,7 +655,31 @@ mod tests {
                 t["name"].as_str().expect("name")
             })
             .collect();
-        assert_eq!(names, ["pdf_info", "pdf_toc", "pdf_to_markdown"]);
+        assert_eq!(
+            names,
+            ["pdf_info", "pdf_toc", "pdf_search", "pdf_to_markdown"]
+        );
+    }
+
+    #[test]
+    fn pdf_search_arguments_are_checked() {
+        for (args, needle) in [
+            (r#"{"path":"x.pdf"}"#, "missing \"query\""),
+            (r#"{"path":"x.pdf","query":["  "]}"#, "\"query\" is empty"),
+            (
+                r#"{"path":"x.pdf","query":[1]}"#,
+                "string or an array of strings",
+            ),
+            (r#"{"path":"x.pdf","query":"a","max":0}"#, "\"max\" must be"),
+            (
+                r#"{"path":"x.pdf","query":"a","pages":3}"#,
+                "\"pages\" must be a string",
+            ),
+        ] {
+            let args: Value = serde_json::from_str(args).expect("json");
+            let e = search(&args).expect_err("bad arguments");
+            assert!(format!("{e:#}").contains(needle), "{args}: {e:#}");
+        }
     }
 
     #[test]

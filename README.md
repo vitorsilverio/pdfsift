@@ -48,6 +48,7 @@ Prebuilt for Linux (x86_64, aarch64; glibc 2.34+ for the archives, 2.17+ for the
 ```sh
 pdfsift info file.pdf             # run first: pages, scanned pages, size in tokens, what to run next
 pdfsift toc file.pdf              # sections with page ranges, e.g. "- 3 Methods (pp. 4-7)"
+pdfsift find file.pdf term ...    # where a term is: page, section, the sentence or table row with its header
 pdfsift file.pdf --pages 4-7      # only those pages (PDF page order, from 1)
 pdfsift file.pdf                  # Markdown on stdout
 pdfsift file.pdf -o file.md       # to a file
@@ -56,7 +57,7 @@ pdfsift file.pdf --no-page-markers
 pdfsift file.pdf --assets figs/   # where images go
 pdfsift file.pdf --no-images      # text only, images as [image: caption]
 pdfsift file.pdf --json           # the same content as JSON items, each with its page (schema: docs/schema/pdfsift.schema.json)
-pdfsift mcp                       # MCP server on stdio (pdf_info, pdf_toc, pdf_to_markdown)
+pdfsift mcp                       # MCP server on stdio (pdf_info, pdf_toc, pdf_search, pdf_to_markdown)
 ```
 
 - **Images** are written as files and referenced as `![caption](path)`: on stdout they go to `<tmp>/pdfsift/<name>-<hash>/` with absolute paths (the header comment names the directory), with `-o out.md` to `out_assets/` with relative paths. Open the path to look at an image.
@@ -68,7 +69,7 @@ pdfsift mcp                       # MCP server on stdio (pdf_info, pdf_toc, pdf_
 
 ### For agents
 
-- **MCP:** `claude mcp add pdfsift -- npx -y @vitorsilverio/pdfsift mcp` (Claude Code), or `{"command": "npx", "args": ["-y", "@vitorsilverio/pdfsift", "mcp"]}` in other clients ([more](docs/usage.md#client-configuration)). Tools: `pdf_info`, `pdf_toc`, `pdf_to_markdown {path, pages?, images?, password?}`.
+- **MCP:** `claude mcp add pdfsift -- npx -y @vitorsilverio/pdfsift mcp` (Claude Code), or `{"command": "npx", "args": ["-y", "@vitorsilverio/pdfsift", "mcp"]}` in other clients ([more](docs/usage.md#client-configuration)). Tools: `pdf_info`, `pdf_toc`, `pdf_search {path, query, pages?, max?, password?}`, `pdf_to_markdown {path, pages?, images?, password?}`.
 - **Listed in** the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.vitorsilverio/pdfsift) (`io.github.vitorsilverio/pdfsift`) and on [Glama](https://glama.ai/mcp/servers/vitorsilverio/pdfsift), where you can browse the tools, see the quality score and try the server online in the MCP Inspector:
 
   [![vitorsilverio/pdfsift MCP server](https://glama.ai/mcp/servers/vitorsilverio/pdfsift/badges/score.svg)](https://glama.ai/mcp/servers/vitorsilverio/pdfsift)

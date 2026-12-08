@@ -42,6 +42,9 @@ pub struct Converted {
     /// No selected page has text (exit 4, decision 0007): the text is still complete,
     /// so the caller writes it and then reports this.
     pub no_text: Option<PdfError>,
+    /// With [`Options::json`]: the document the text was serialized from, for callers
+    /// that search it (`pdfsift find`).
+    pub document: Option<json::Document>,
 }
 
 /// Outline guards: a malicious outline can be arbitrarily deep, long or cyclic.
@@ -264,21 +267,22 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
         links: crate::links::document_links(doc, &pages),
         lang: raw_doc.as_ref().and_then(tags::RawDoc::language),
     };
-    let text = if opts.json {
+    let (text, document) = if opts.json {
         let mut jdoc = json::document(&pages, &outline(doc), &mopts);
         warnings.append(&mut jdoc.warnings);
         jdoc.warnings = warnings.clone();
-        json::to_string(&jdoc)
+        (json::to_string(&jdoc), Some(jdoc))
     } else {
         let out = markdown::render(&pages, &outline(doc), &mopts);
         warnings.extend(out.warnings);
-        out.markdown
+        (out.markdown, None)
     };
     let no_text = no_text(file, &pages, mopts.pages.as_ref(), &mopts.scans);
     Ok(Converted {
         text,
         warnings,
         no_text,
+        document,
     })
 }
 

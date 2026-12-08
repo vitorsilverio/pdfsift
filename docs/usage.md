@@ -12,6 +12,8 @@ pdfsift info <file.pdf>            # diagnosis before converting: pages, metadat
                                    # page size, text layer (scanned/OCR), images, estimated Markdown tokens
                                    # and the suggested next command; --json: the same as one JSON line
 pdfsift toc <file.pdf> [--json]    # table of contents (outline, else detected headings) with each section's page range, for --pages
+pdfsift find <file.pdf> <term>... [--pages SPEC] [--max N] [--json]
+                                   # where a term appears: page, section and the sentence or table row (with its header)
 pdfsift mcp                        # MCP server over stdio
 ```
 
@@ -270,6 +272,30 @@ Items (`type`), in reading order, all with `page`. Fields and types in the [sche
 
 Top-level fields: `schema`, `source` (file name only), `pages` (`selected`, `total`), `images_dir` (null when no image was written), `warnings`, `items`. With `--no-images`, an image without alt text produces no item (as in the Markdown).
 
+### `find`
+
+`pdfsift find file.pdf term...` answers "where is X" without reading the document. It searches the text of the conversion (the same reading order, de-hyphenation and header/footer removal as `pdfsift file.pdf`) and prints each hit with its page, the heading path of its section and the smallest useful unit: the sentence of a paragraph, footnote or caption, the list item, or, for a table, the caption, the header row and the matched row as a tiny GFM table.
+
+```text
+$ pdfsift find census.pdf 1996 Gini --pages 40
+p.40 · Table A-4b. Selected Measures of Household Income Dispersion: 1967 to 2022—Con.
+| Year | Mean household income of quintiles / Lowest quintile | ... | Gini index of income inequality | ... |
+| --- | --- | ... | --- | ... |
+| 1996 | 15,100 | ... | 0.455 | ... |
+1 hit (showing 1); read a page with: pdfsift census.pdf --pages 40
+
+$ pdfsift find policy.pdf offtake
+p.11 · 2.2 Barriers to the Policy
+> 6. Offtake problems
+1 hit (showing 1); read a page with: pdfsift policy.pdf --pages 11
+```
+
+- **Matching**: case, accents and whitespace are ignored (`regulacao` finds `regulação`); a term is a literal substring, not a regex. Several terms are OR-ed: hits that contain more of the terms come first, document order otherwise. `--pages` limits the hits, not the section context.
+- **Size**: a unit is cut to about 300 characters around the match, with `…`. A table with more than 6 columns prints its row label column and the matched columns (`(columns shown: 2 of 19)`) with shortened header cells; when the match is in the row label, the whole row. Consecutive rows of one table share one header. A table that goes on from the previous page without a repeated header takes the earlier table's caption and header.
+- **`--max N`** (default 10, at most 1000): hits shown. The last line says how many there are. Pages without a text layer (scans) cannot match and are named in a `note:` line.
+- **No hits** is not an error: exit 0 and a line suggesting to check the spelling, `pdfsift info` and `pdfsift toc`. The exit codes of [decision 0007](decisoes/0007-codigos-de-saida.md) apply otherwise (2 for `--pages` beyond the last page, 3 encrypted, 4 when the whole document has no text; the output is still written).
+- **`--json`**: one line, [`#/$defs/find`](schema/pdfsift.schema.json#/$defs/find): `{"schema":1,"source":…,"terms":[…],"total_hits":n,"shown":m,"hits":[{"page","section":[…],"kind","text"}]}`. `kind` is `paragraph`, `list`, `table`, `footnote`, `caption`, `heading`, `code` or `figure`; table hits also carry `caption`, `header` and `row` (whole, not shortened). `unsearched_pages` appears when scans were skipped.
+
 ### `info --json` and `toc --json`
 
 `pdfsift info file.pdf` prints a short diagnosis as text; with `--json`, one JSON line ([`#/$defs/info`](schema/pdfsift.schema.json#/$defs/info)):
@@ -305,7 +331,7 @@ next: run OCR on the scanned pages to get their text (e.g. ocrmypdf images.pdf i
 
 Guaranteed: `source` is `outline`, `headings` or `none`; `end_page` is never before `page` and is the page where the next section starts (shared) or the last of the document, which works directly for `--pages page-end_page`. May change: which headings enter when there is no outline (`headings`), and the text of the readable mode.
 
-**Version and schema** ([decision 0010](decisoes/0010-contrato-de-saida.md), [finding 038](achados/038-schema-json.md)): the first key is `"schema": 1`, also in `info --json` and `toc --json` (one counter per output). It only goes up on an incompatible change (a field removed, renamed or retyped); new fields and item types are additive and do not raise it, so **ignore fields and item types you do not know**. The schema root describes the conversion, `#/$defs/info` and `#/$defs/toc` the other two outputs.
+**Version and schema** ([decision 0010](decisoes/0010-contrato-de-saida.md), [finding 038](achados/038-schema-json.md)): the first key is `"schema": 1`, also in `info --json`, `toc --json` and `find --json` (one counter per output). It only goes up on an incompatible change (a field removed, renamed or retyped); new fields and item types are additive and do not raise it, so **ignore fields and item types you do not know**. The schema root describes the conversion, `#/$defs/info`, `#/$defs/toc` and `#/$defs/find` the others.
 
 ## Where images go
 
@@ -351,7 +377,7 @@ The full catalogue, with the exact text of each of the 77 messages, where it app
 
 - Short: fits at a glance (54 lines; `tests/help.rs` caps it at 60).
 - `-h` and `--help` print the same compact help, one line per option (a custom flag: clap's `--help` puts each description on another line and doubles the size); this holds for the subcommands too.
-- Order: one line saying what it is; 7 examples in the `info` → `toc` → `--pages` flow, plus `-o`, `--json` and `mcp`; usage, commands and options; how to read the output (top comment, `<!-- page: N -->`, image path on stdout and with `-o`, scanned page); exit codes 0–4, one per line, with the action.
+- Order: one line saying what it is; 8 examples in the `info` → `toc` → `find` → `--pages` flow, plus `-o`, `--json` and `mcp`; usage, commands and options; how to read the output (top comment, `<!-- page: N -->`, image path on stdout and with `-o`, scanned page); exit codes 0–4, one per line, with the action.
 - It says pages are in PDF order from 1 (not the printed numbering) and that the file is a local path.
 - `dump` and `blocks` stay visible, marked `Debug:`.
 - `pdfsift --help` should be enough for an agent to use the tool correctly without reading anything else; what did not fit (the `--json` schema, pitfalls) is in the [Agent Skill](../integrations/skill/pdfsift/SKILL.md). Dry run and evaluation: [finding 021](achados/021-avaliacao-agentes.md).
@@ -364,9 +390,10 @@ The full catalogue, with the exact text of each of the 77 messages, where it app
 |---|---|---|
 | `pdf_info` | `path`, `password?` | metadata and diagnosis (the text of `pdfsift info`, with the next steps as tool calls) |
 | `pdf_toc` | `path`, `password?` | table of contents with pages (the text of `pdfsift toc`) |
+| `pdf_search` | `path`, `query` (string or array of strings), `pages?`, `max?` (default 10), `password?` | where a term appears: each hit with page, section and the sentence or the table caption + header + matched row (the text of `pdfsift find`); prefer it to converting the whole PDF to look for a specific fact |
 | `pdf_to_markdown` | `path`, `pages?` (`"2-4"`), `images?` (default `true`), `password?` | Markdown, with images in `<tmp>/pdfsift/…` by absolute path; warnings in a second text block |
 
-- **Flow suggested to the model** (in the descriptions and in `initialize`'s `instructions`): `pdf_info` first; for a long PDF, `pdf_toc` and then `pdf_to_markdown` with `pages`.
+- **Flow suggested to the model** (in the descriptions and in `initialize`'s `instructions`): `pdf_info` first; for a long PDF, `pdf_toc` and then `pdf_to_markdown` with `pages`; for a specific fact or term, `pdf_search`.
 - **Paths**: absolute, or relative to the server's working directory (which the client chooses; in Claude Desktop it is not the project). A missing file answers with the directory used.
 - **Cap**: responses above 200,000 characters are cut at the end of a line, with a comment saying where it stopped and suggesting `pages`.
 - **Errors** of argument or conversion (those of [decision 0007](decisoes/0007-codigos-de-saida.md): not found, not a PDF, damaged, encrypted, pages outside the document) come back as a result with `isError: true` and the actionable message, citing the arguments (`"password"`, `"pages"`) instead of the command-line options; protocol errors come as a JSON-RPC error.
