@@ -330,6 +330,21 @@ pub fn label(b: &Block, labels: &[&str]) -> Label {
     }
 }
 
+/// The text starts with a table caption label, a number and punctuation (`Table
+/// 3.2.1.4-3. HIRS/3 …`): the [`Label::Strong`] test of [`label`] without the style.
+pub fn is_table_caption_text(text: &str) -> bool {
+    let text = text.trim_start().to_lowercase();
+    TABLE_LABELS.iter().any(|l| {
+        text.strip_prefix(l)
+            .filter(|r| l.ends_with('.') || !r.starts_with(char::is_alphabetic))
+            .and_then(|r| number(r.trim_start()))
+            .is_some_and(|tail| {
+                let t = tail.trim_start();
+                !t.is_empty() && t.starts_with(['.', ':', '–', '—', '-', '|'])
+            })
+    })
+}
+
 /// Marks of a table caption repeated on the next page (achado 027 left them unseen).
 const CONTINUED: &[&str] = &[
     "(continued",
@@ -426,7 +441,7 @@ pub fn find_tables(
 
 /// The caption block's label as a table caption; a figure label never captions a
 /// table.
-fn table_label(b: &Block) -> Option<Label> {
+pub(crate) fn table_label(b: &Block) -> Option<Label> {
     (label(b, LABELS) == Label::None).then(|| label(b, TABLE_LABELS))
 }
 

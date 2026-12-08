@@ -50,9 +50,10 @@ Range (K)
 * Tolerance on IFOV values are ±0.2 mr with a ±0.1 mr design goal.
 ```
 
-| | Table 3.1.2.1-2. AVHRR/3 System Performance Characteristics. |
-|---|---|
+Table 3.1.2.1-2. AVHRR/3 System Performance Characteristics.
+
 | Parameter/Characteristic | Value |
+|---|---|
 | Telescope | 8 in. diameter afocal Cassegrain |
 | Scan Motor | 360 rpm hysteresis - synchronous |
 
@@ -117,9 +118,10 @@ AVHRR/3 data is sampled only at specified times during the Earth scene and backs
 <!-- page: 5 -->
 Visible Channels 1, 2 and 3A have dual slope gain characteristics with slope intercepts as shown in Table 3.1.2.1-3.
 
-| | Table 3.1.2.1-3. AVHRR/3 Visible Channel Gain and Intercept Characteristics. | |
-|:---:|:---:|:---:|
+Table 3.1.2.1-3. AVHRR/3 Visible Channel Gain and Intercept Characteristics.
+
 | Channel | % Albedo | Counts |
+|:---:|:---:|:---:|
 | 1, 2 | 0-25% 26-100% | 0-500 501-1023 |
 | 3A | 12.5% 12.6-100% | 0-500 501-1023 |
 
@@ -376,9 +378,10 @@ One level each scan line
 
 290 K (with baseplate at 283 K)
 
-| | | Table 3.2.1.1-2. HIRS/3 Spectral Characteristics. | | |
-|---|---|---|---|---|
+Table 3.2.1.1-2. HIRS/3 Spectral Characteristics.
+
 | Channel Number | Central Wavenumber ⁻¹ (cm) | Wavelength (micrometers) | Half Power Bandwidth ⁻¹ (cm) | Noise Equivalent Delta Radiance (NEΔN) ²⁻¹ mW/(m -sr-cm) |
+|---|---|---|---|---|
 | 1 | 669 | 14.95 | 3 | 3.00 |
 | 2 | 680 | 14.71 | 10 | 0.67 |
 | 3 | 690 | 14.49 | 12 | 0.50 |
@@ -419,9 +422,10 @@ The scan logic and control set the sequence of Earth viewing steps to provide a 
 The characteristics of the instrument temperature sensors are shown in Table 3.2.1.2.1-1, where it may be noted that calibration sources are measured very precisely.
 
 <!-- page: 14 -->
-| | | Table 3.2.1.2.1-1. HIRS/3 Sensor Temperature Ranges. | | |
-|---|---|---|---|---|
+Table 3.2.1.2.1-1. HIRS/3 Sensor Temperature Ranges.
+
 | Channel Sensor Location | Subcomm Analog (K) | Digital “A” (K) | Approx. Digital “A” Sensitivity (Counts/K) | Nominal @ Operating Temperature |
+|---|---|---|---|---|
 | Patch - full range | 90-320 | 90-320 | 53 | @100K |
 | Patch - expanded range | | 90-150 | 141 | @100K |
 | Radiator | 150-320 | 150-320 | 60 | @170K |
@@ -510,9 +514,10 @@ Bits 1-26
 
 Two 13 bit words have the same function in all 64 elements. The function assembled in these words is described in Table 3.2.1.4-1.
 
-| | | Table 3.2.1.4-1. Functions of Bits 1-26 in the HIRS/3 Elements. | |
-|---|---|---|---|
+Table 3.2.1.4-1. Functions of Bits 1-26 in the HIRS/3 Elements.
+
 | Word # | Bits | Function | Range (Decimal) |
+|---|---|---|---|
 | 1 | 1-8 | Scan Encoder Position | 0 to 199 |
 | | 9-13 | Electronic Cal Level Indicator | 0 to 31 |
 | 2 | 1 - 6 | Channel 1 Period Monitor | 0 to 63 |
@@ -548,9 +553,10 @@ One HIRS/3 word is contained in two contiguous 8-bit TIP words. These two words 
 Tables 3.2.4-3 and 3.2.4-4 contain the HIRS/3 Digital “A” Radiometric and housekeeping functions, and the Digital “A” Status Telemetry, respectively.
 
 <!-- page: 18 -->
-| | | | Table 3.2.1.4-3. HIRS/3 Digital “A” Radiometric and Housekeeping Functions. |
-|:---:|---|---|---|
+Table 3.2.1.4-3. HIRS/3 Digital “A” Radiometric and Housekeeping Functions.
+
 | Element # | Bit # | Function | Remarks |
+|:---:|---|---|---|
 | 0 – 55 | 27-39 | Radiometric Channel No. 1 -1 (668.5 cm ) | 0 counts radiance from scene equal radiance from Filter Wheel (FW). Minus (-) values are colder than FW. Plus (+) values are warmer than FW. |
 | | 40-52 | Radiometric Channel No. 17 ⁻¹ (2,420 cm) | 0 counts offset from FW radiance. Plus and minus are hotter and cooler than offset. |
 | | 53-65 | Radiometric Channel No. 2 ⁻¹ (680 cm) | No offset. |
@@ -777,9 +783,10 @@ The HIRS/4 instrument is contained within a single package which is mounted on t
 
 Table 3.2.2.1-1 lists the general characteristics of the HIRS/4 instrument. Table 3.2.2.1-2 lists the spectral channel and sensitivity requirements for the HIRS/4.
 
-| | Table 3.2.2.1-1. HIRS/4 System Characteristics. |
-|---|---|
+Table 3.2.2.1-1. HIRS/4 System Characteristics.
+
 | Optical Field of View (FOV) | 0.7 degrees all channels |
+|---|---|
 | Included Energy | 98% within 1.80 degrees |
 | Channel to channel registration | LW: <1.5% of Ch. 8 FOV FWHM SW: <1 % of Ch. 19 FOV FWHM |
 
@@ -873,9 +880,10 @@ One level each scan line
 290 K (with baseplate at 283 K)
 
 <!-- page: 26 -->
-| | | | | Table 3.2.2.1-2. HIRS/4 Spectral Requirements. | | |
-|:---:|---|:---:|:---:|---|:---:|:---:|
+Table 3.2.2.1-2. HIRS/4 Spectral Requirements.
+
 | Channel # | Channel Frequency | | Half Power Bandwidth ⁻¹ (cm) | Maximum Anticipated Scene Temp (K) | Specified NedN ² (mW/m -⁻¹ sr-cm) | Design Goal |
+|:---:|---|:---:|:---:|---|:---:|:---:|
 | | ⁻¹ (cm) | (µm) | | | | |
 | LW 1 | 6685 | 14.95 | 3 | 280 | 3.00 | 0.75 |
 | 2 | 680 | 14.71 | 10 | 265 | 0.67 | 0.25 |
@@ -924,9 +932,10 @@ Electronic circuits provide the functions of power conversion, command, telemetr
 <!-- page: 28 -->
 Table 3.2.2.2.1-1 shows the sensor temperature ranges for the HIRS/4 instrument.
 
-| | | Table 3.2.2.2.1-1. HIRS/4 Sensor Temperature Ranges. | | | |
-|---|---|---|---|---|---|
+Table 3.2.2.2.1-1. HIRS/4 Sensor Temperature Ranges.
+
 | Channel Sensor Location | Subcomm Analog (K) | Digital “A” (K) | Approx. Digital “A” Sensitivity (Counts/K) | Nominal @ Operating Temperatures | Notes |
+|---|---|---|---|---|---|
 | Patch - full range | 90-320 | 90-320 | 53 | @95K | 2 |
 | Patch -expanded range | | 90-150 | 141 | @95K | |
 | Radiator | 150-320 | 150-320 | 60 | @167K | 2 |
@@ -1003,9 +1012,10 @@ Instrument Serial Number is unique for each instrument. The HIRS/4 instruments a
 
 Command Status is a tabulation of the state of the command relays and its complete format is contained in Table 3.2.2.4-1.
 
-| | | Table 3.2.2.4-1. HIRS/4 Digital “A” Data Output Format. | |
-|:---:|---|---|---|
+Table 3.2.2.4-1. HIRS/4 Digital “A” Data Output Format.
+
 | Element # | Bit # | Function | Range Counts |
+|:---:|---|---|---|
 | 0 - 55 (Earth Scan Elements) | 1-8 | Encoder Position | 0 to 200 |
 | | 9-13 | Electronic Cal Level | 0 to 31 |
 | | 14-19 | Channel 1 Period Monitor | 0 to 63 |
@@ -1133,9 +1143,10 @@ General
 Hardware for the two lowest frequencies is located in one module (AMSU-A2) and that for the remaining thirteen frequencies in the second module (AMSU-A1). This arrangement puts the two lower atmospheric moisture viewing channels into one module and the oxygen absorption channels into a second common module to ensure commonality of viewing angle independent of any module and/or spacecraft misalignment due to structural or thermal distortions. The AMSU-A1's concept of multiplexing thirteen frequencies in this second module is provided by a two-antenna system. This multiplexing approach provides minimum front-end RF loss and a constant 3.3 degree antenna beamwidth with greater than 95 percent beam efficiency. The radiometer characteristics of the AMSU-A channels are summarized in Table 3.3.2.1-1.
 
 <!-- page: 37 -->
-| | | | | Table 3.3.2.1-1. Channel Characteristics and Specifications of AMSU-A | | | |
-|:---:|---|:---:|:---:|---|:---:|:---:|:---:|
+Table 3.3.2.1-1. Channel Characteristics and Specifications of AMSU-A
+
 | Channel # | Channel Frequency (MHz) | # bands | Nominal Bandwidth (MHz) | Nominal Beamwidth (MHz) | NE ∆ T (K) (Spec.) | Polarization ¹ at nadir | Instrument Component |
+|:---:|---|:---:|:---:|---|:---:|:---:|:---:|
 | 1 | 23,800 | 1 | 270 | 3.3 | 0.30 | V | **A2** |
 | 2 | 31,400 | 1 | 180 | 3.3 | 0.30 | V | **A2** |
 | 3 | 50,300 | 1 | 180 | 3.3 | 0.40 | V | **A1-2** |
@@ -1387,9 +1398,10 @@ AMSU-B is a cross-track, line scanned instrument designed to measure scene radia
 
 The AMSU-B instrument consists of a scanning parabolic reflector antenna which is rotated once every 8/3 seconds and focuses incoming radiation into a quasi-optic system which then separates the frequencies of interest into three separate feed horns of the receiver assembly. The receiver subsystem provides further demultiplexing of the 183 GHz signal in order to selectively acquire three defined double sided bands around the 183 GHz signal. The passbands for all five channels are shown in Table 3.4.1-1. The center frequencies for channels 18, 19, and 20 are 183.31 ± 1.00 GHz, 183.31 ± 3.00 GHz, and 183.31 ± 7.00 GHz, respectively. Further information regarding the AMSU-B channels can be found in Section 3.3.2.1
 
-| | Table 3.4.1-1. AMSU-B Channel Characteristics (based on actual instrument build and measured NE)T from thermal vacuum data). | | | | |
-|---|---|---|---|---|---|
+Table 3.4.1-1. AMSU-B Channel Characteristics (based on actual instrument build and measured NE)T from thermal vacuum data).
+
 | Channel Number | Center freq of channel (GHz) | No. of pass bands | Bandwidth per passband (MHz) | ¹ NE ∆ T (K) | Polarization ² angle |
+|---|---|---|---|---|---|
 | 16 | | 2 | 1000 | .37 | 90-2 |
 | 17 | | 2 | 1000 | .84 | 90-2 |
 | 18 | | 2 | 500 | 1.06 | 902- |
@@ -1555,9 +1567,10 @@ Medium Energy Proton Electron Detector
 
 The Medium Energy Proton Electron Detector (MEPED) provides both directional and omni-directional measurements. The directional sensors, called telescopes, make independent measurements of the particle types in the energy intervals shown in Table 3.5.1.2-1. Directional measurements are made near the local vertical and near 90 degrees to the local vertical. The particle channels are designated by direction of view (0 or 9), particle type (E or P), and sequential energy range (1-6 for protons, 1-3 for electrons). Table 3.5.1.2-1 contains the particle types and energy intervals measured by the MEPED directional sensors.
 
-| | | Table 3.5.1.2-1. Particle types and energy intervals measured by the MEPED directional sensors. |
-|:---:|:---:|---|
+Table 3.5.1.2-1. Particle types and energy intervals measured by the MEPED directional sensors.
+
 | Particle type | Channel Designations | Energy Interval (keV) |
+|:---:|:---:|---|
 | Protons | 0P1 and 9P1 | 30-80 |
 | | 0P2 and 9P2 | 80-250 |
 | | 0P3 and 9P3 | 250-800 |
@@ -1604,9 +1617,10 @@ The MEPED consists of two proton telescopes, (each containing two solid state de
 The two proton telescope sensors are located at 0 and near 90 degrees to the local vertical. Each sensor has logic circuits which select six energy ranges from 30 keV to greater than 6900 keV. The energy intervals detected are shown in Table 3.5.2.2-1.
 
 <!-- page: 55 -->
-| Table 3.5.2.2-1. Proton telescope detection energy levels. | |
-|---|:---:|
+Table 3.5.2.2-1. Proton telescope detection energy levels.
+
 | Energy Interval Designation | Ep Range (keV) |
+|---|:---:|
 | 0P1 and 9P1 | 30-80 |
 | 0P2 and 9P2 | 80-250 |
 | 0P3 and 9P3 | 250-800 |
@@ -1616,9 +1630,10 @@ The two proton telescope sensors are located at 0 and near 90 degrees to the loc
 
 The two electron telescopes sensors are located at 0 and near 90 degrees to the local vertical. Each sensor has logic circuits which select three energy thresholds from 30 keV to 300 keV. Each energy channel has a veto for particle energy deposits of >2500 keV, which reduces the contamination from high energy proton fluxes. The energy intervals are shown in Table 3.5.2.2-2.
 
-| Table 3.5.2.2-2. Electron telescope detection energy intervals. | |
-|---|:---:|
+Table 3.5.2.2-2. Electron telescope detection energy intervals.
+
 | Energy Interval Designation | Ep Range (keV) |
+|---|:---:|
 | 0E1 and 9E1 | >30 |
 | 0E2 and 9E2 | >100 |
 | 0E3 and 9E3 | >300 |
@@ -2051,9 +2066,10 @@ precipitation contaminated pixels. The MHS instrument represents an improvement 
 
 A parabolic mirror is rotated to sample the Earth scene at 90 equidistant angular positions, at a rate of three scans every eight seconds, and at the same time to provide reference measurements against two calibration sources, i.e. an on-board blackbody target and a view on free space. The radiation is then conveyed on four feeds at 89, 157, 183 and 190 GHz via a “quasi-optical” arrangement of lenses, dichroic plates and a polarizing beam splitter. The instrument channels and pass-band characteristics are as shown in Table 3.9.1-1 and Figure 3.9.1-1.
 
-| | | | Table 3.9.1-1. MHS Channels and Passband Characteristics. | | |
-|---|---|---|---|---|---|
+Table 3.9.1-1. MHS Channels and Passband Characteristics.
+
 | Channel (Note 1) | Central Frequency (GHz) | No of Passbands | RF Bandwidth (MHz) (Note 2) | NE∆T (K) (Note 3) | Polarization (Note 4) |
+|---|---|---|---|---|---|
 | H1 | 89.0 | 1 | 2800 | 0.22 | V |
 
 <!-- page: 73 -->

@@ -316,6 +316,18 @@ pub fn lift_full_width(body: &mut Body) -> (Vec<Cell>, Vec<Cell>) {
             && row[0].iter().any(|l| !l.is_empty())
             && row.iter().all(|c| *c == row[0])
     };
+    // A table caption the structure tree put in one cell of the top row (NOAA KLM
+    // guide p. 18: centred over the columns, it lands in the last one) is a caption
+    // too.
+    if rows.len() > *header + 1 && caption_row(&rows[0]) {
+        let cell = rows[0]
+            .iter()
+            .find(|c| !c.is_empty())
+            .cloned()
+            .unwrap_or_default();
+        rows[0].iter_mut().for_each(|c| *c = cell.clone());
+        *header = (*header).max(2);
+    }
     while *header > 1 && rows.len() > *header && full(&rows[0]) {
         let mut row = rows.remove(0);
         above.push(row.swap_remove(0));
@@ -334,6 +346,16 @@ pub fn lift_full_width(body: &mut Body) -> (Vec<Cell>, Vec<Cell>) {
         }
     }
     (above, below)
+}
+
+/// A row with one non-empty cell whose text is a table caption (`Table 3.2.1.4-3. …`).
+fn caption_row(row: &[Cell]) -> bool {
+    let mut filled = row.iter().filter(|c| c.iter().any(|l| !l.is_empty()));
+    let Some(cell) = filled.next() else {
+        return false;
+    };
+    let text: Vec<&str> = cell.iter().flatten().map(|w| w.text.as_str()).collect();
+    filled.next().is_none() && crate::captions::is_table_caption_text(&text.join(" "))
 }
 
 /// Takes out of a grid the columns made of leader dots (achado 056): a table of
@@ -2136,11 +2158,7 @@ mod tests {
             let mut bs = vec![
                 block(&[("65 or older or blind", 50.0, y(0))]),
                 block(&[("$2,050", 300.0, y(0)), ("$4,100", 300.0, y(1))]),
-                block(&[(
-                    format!("65 or older and blind {leader}").trim(),
-                    50.0,
-                    y(1),
-                )]),
+                block(&[(format!("65 or older and blind {leader}").trim(), 50.0, y(1))]),
             ];
             if !leader.is_empty() {
                 bs.insert(1, block(&[(dots, 147.0, y(0))]));
@@ -3110,6 +3128,42 @@ mod tests {
         let before = body.clone();
         assert_eq!(lift_full_width(&mut body), (Vec::new(), Vec::new()));
         assert_eq!(body, before);
+    }
+
+    #[test]
+    fn a_caption_in_one_cell_of_the_top_row_is_lifted() {
+        // NOAA KLM guide p. 18: the structure tree puts the centred caption in the last
+        // cell; the header is the next row.
+        let cell = |t: &str, x: f32, y: f32| -> Cell { vec![words(t, x, y)] };
+        let caption = cell("Table 3.2.1.4-3. HIRS/3 Functions.", 50.0, 0.0);
+        let mut body = Body::Grid {
+            align: vec![Align::Left; 2],
+            header: 1,
+            rows: vec![
+                vec![Vec::new(), caption.clone()],
+                vec![cell("Element", 0.0, 20.0), cell("Function", 50.0, 20.0)],
+                vec![cell("0", 0.0, 30.0), cell("Channel 1", 50.0, 30.0)],
+            ],
+        };
+        let (above, _) = lift_full_width(&mut body);
+        assert_eq!(above, vec![caption]);
+        let Body::Grid { rows, header, .. } = &body else {
+            panic!("grid");
+        };
+        assert_eq!((*header, rows.len()), (1, 2));
+        // A top row that is not a caption stays.
+        let mut other = Body::Grid {
+            align: vec![Align::Left; 2],
+            header: 1,
+            rows: vec![
+                vec![Vec::new(), cell("Table 2 shows", 50.0, 0.0)],
+                vec![cell("a", 0.0, 20.0), cell("b", 50.0, 20.0)],
+                vec![cell("c", 0.0, 30.0), cell("d", 50.0, 30.0)],
+            ],
+        };
+        let before = other.clone();
+        lift_full_width(&mut other);
+        assert_eq!(other, before);
     }
 
     #[test]
