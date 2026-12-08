@@ -85,6 +85,11 @@
     },
     {
       "type": "paragraph",
+      "page": 1,
+      "text": "Este artigo é derivado do Trabalho de Conclusão de Curso da autora em Agronomia, desenvolvido na Universidade Federal de Viçosa – Campus Florestal, sob orientação da professora Lílian Estrela Borges Baldotto. A pesquisa teve origem em demanda institucional da Secretaria Municipal de Meio Ambiente e Agricultura de Florestal/MG, no contexto do estágio da autora, sendo a autora e coautora integralmente responsáveis pela concepção metodológica, coleta, sistematização, análise dos dados e redação do manuscrito. Os dados utilizados neste estudo estão disponíveis em repositório público (Zenodo), sob DOI: 10.5281/zenodo.17939557."
+    },
+    {
+      "type": "paragraph",
       "page": 2,
       "text": "Abstract"
     },

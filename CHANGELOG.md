@@ -5,6 +5,7 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 ## [Unreleased]
 
 ### Fixed
+- A repeated footer that carries real content (a footnote with a data statement and a DOI, repeated on every page of a Zenodo article) is no longer dropped entirely: its first occurrence stays in the output and only the repetitions are removed. Running titles, journal lines, copyright lines and page numbers are still removed.
 - Tables whose caption or notes are a cell spanning every column (tagged PDFs such as U.S. Census reports) no longer repeat that text in every cell: the caption comes out as a paragraph before the table, the notes as a paragraph after it, and a section label spanning the row stays in its first column. On the Census income report this cuts the Markdown by 44%. In `--json`, the notes are in the new `notes` field of a table.
 
 ## [1.0.0] - 2026-12-03

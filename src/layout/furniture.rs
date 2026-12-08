@@ -82,6 +82,13 @@ pub const STACK_STEP: f32 = 1.6;
 /// Most rows of a header or footer stack.
 pub const MAX_STACK: usize = 3;
 
+/// A repeated furniture stack with at least this many words carries content, not a
+/// running label (achado 054). Measured on every removed stack of the corpus (45 PDFs):
+/// page numbers 1 word, Chrome date/title/file URL 2-8, LaTeX running titles 1-6,
+/// journal / volume / copyright lines 3-8, arXiv conference and author lines 9-12
+/// (repeated labels), the Zenodo footnote with the DOI 68.
+pub const CONTENT_MIN_WORDS: usize = 15;
+
 /// Why a word was taken out of the reading order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Reason {
@@ -315,7 +322,95 @@ pub fn detect(pages: &[PageWords]) -> Vec<Vec<Option<Reason>>> {
             }
         }
     }
+    keep_first_content(pages, &mut out);
     out
+}
+
+/// A repeated footer that carries real content (a footnote with a DOI, a data
+/// statement) is removed from every page but the first one where it appears: losing
+/// content is worse than repeating it (achado 054). A stack of furniture rows counts
+/// as content when it has at least [`CONTENT_MIN_WORDS`] words and ends a sentence
+/// (`.`, `!`, `?`); running titles, journal lines, copyright lines and page numbers
+/// are short and do not end that way. Its first occurrence (lowest page, same masked
+/// text) goes back to the body; later ones stay furniture.
+fn keep_first_content(pages: &[PageWords], out: &mut [Vec<Option<Reason>>]) {
+    let mut seen: Vec<String> = Vec::new();
+    for (pi, p) in pages.iter().enumerate() {
+        let mut idx: Vec<usize> = (0..p.words.len())
+            .filter(|&i| {
+                let w = &p.words[i];
+                w.baseline.is_finite()
+                    && w.bbox.left.is_finite()
+                    && w.size > 0.0
+                    && matches!(
+                        out[pi][i],
+                        Some(Reason::Artifact | Reason::Repeated | Reason::SharedRow)
+                    )
+            })
+            .collect();
+        idx.sort_by(|&a, &b| {
+            let (x, y) = (&p.words[a], &p.words[b]);
+            x.baseline
+                .total_cmp(&y.baseline)
+                .then(x.bbox.left.total_cmp(&y.bbox.left))
+                .then(a.cmp(&b))
+        });
+        // Rows by baseline, then stacks of rows chained by `STACK_STEP`.
+        let mut rows: Vec<Vec<usize>> = Vec::new();
+        for i in idx {
+            let w = &p.words[i];
+            match rows.last_mut() {
+                Some(r)
+                    if (w.baseline - p.words[r[0]].baseline).abs()
+                        <= super::group::BASELINE_TOL * w.size =>
+                {
+                    r.push(i)
+                }
+                _ => rows.push(vec![i]),
+            }
+        }
+        // Stacks of rows chained by `STACK_STEP`, cut again after every row that ends
+        // a sentence, so a footnote is judged without the page number below it.
+        let mut stacks: Vec<Vec<usize>> = Vec::new();
+        let mut prev: Option<f32> = None;
+        let mut closed = true;
+        for mut r in rows {
+            let base = p.words[r[0]].baseline;
+            let size = r.iter().map(|&i| p.words[i].size).fold(0.0f32, f32::max);
+            let linked = prev.is_some_and(|b| (base - b).abs() <= STACK_STEP * size);
+            prev = Some(base);
+            r.sort_by(|&a, &b| p.words[a].bbox.left.total_cmp(&p.words[b].bbox.left));
+            let ends = r
+                .last()
+                .is_some_and(|&i| p.words[i].text.ends_with(['.', '!', '?']));
+            match stacks.last_mut() {
+                Some(st) if linked && !closed => st.extend(r),
+                _ => stacks.push(r),
+            }
+            closed = ends;
+        }
+        for st in stacks {
+            if st.len() < CONTENT_MIN_WORDS {
+                continue;
+            }
+            let text = st
+                .iter()
+                .map(|&i| p.words[i].text.as_str())
+                .collect::<Vec<_>>()
+                .join(" ");
+            if !text.ends_with(['.', '!', '?']) {
+                continue;
+            }
+            let key = mask(&text);
+            if seen.contains(&key) {
+                continue;
+            }
+            seen.push(key);
+            for &i in &st {
+                out[pi][i] = None;
+            }
+        }
+    }
 }
 
 fn page_number(pages: &[PageWords], i: usize) -> i64 {
@@ -801,6 +896,35 @@ mod tests {
         assert_eq!(mask("29/11/2026, 08:54"), "#/#/#, #:#");
         assert_eq!(mask("vii"), "#");
         assert_eq!(mask("Página 3 de 10"), "Página # de #");
+    }
+
+    #[test]
+    fn repeated_footnote_with_content_stays_on_its_first_page_only() {
+        // achado 054: a data statement with a DOI repeated on every page.
+        let note = "Os dados deste estudo estao disponiveis em repositorio publico sob DOI 10.5281/zenodo.17939557 e podem ser reutilizados livremente.";
+        let pages: Vec<Vec<Word>> = (1..=4)
+            .map(|p| {
+                let mut ws = body(100.0, 6, &format!("p{p}"));
+                ws.extend(line(note, 72.0, 768.0, 9.0));
+                ws.extend(line("Journal of Things", 72.0, 780.0, 9.0));
+                ws.extend(line(&format!("{p}"), 300.0, 792.0, 9.0));
+                ws
+            })
+            .collect();
+        let r = run(&pages);
+        let kept = |pi: usize, t: &str| {
+            pages[pi]
+                .iter()
+                .zip(&r[pi])
+                .any(|(w, r)| w.text == t && r.is_none())
+        };
+        assert!(kept(0, "DOI"), "first page keeps the note");
+        for pi in 1..4 {
+            assert!(!kept(pi, "DOI"), "page {pi} drops the repetition");
+        }
+        for pi in 0..4 {
+            assert!(!kept(pi, "Journal"), "running title is always furniture");
+        }
     }
 
     #[test]
