@@ -252,6 +252,17 @@ fn existing_snapshots(dir: &Path, prefix: &str, out: &mut Vec<String>) {
     }
 }
 
+/// PDFs whose fonts are not embedded (Arial, Times, Helvetica, Courier by name only):
+/// PDFium draws them with a system font, whose glyph metrics differ between Windows
+/// and Linux, so the layout differs slightly (a reference split in two on NASA TN
+/// D-4349 p. 27, KLM status-bit rows in another order). Snapshots are made on Windows;
+/// elsewhere these are only converted, not compared (CI of 1.1.0, Ubuntu 22.04).
+const SYSTEM_FONTS: &[&str] = &[
+    "third-party/nasa/tn-d-4349",
+    "third-party/noaa/klm-users-guide-sec3",
+    "third-party/noaa/noaa-n-booklet",
+];
+
 #[test]
 fn corpus_output_matches_snapshots() {
     let bless =
@@ -282,6 +293,10 @@ fn corpus_output_matches_snapshots() {
             let rel = format!("{}.{ext}", job.key);
             let path = base.join(&rel);
             expected_keys.push(rel.clone());
+            if !cfg!(windows) && SYSTEM_FONTS.contains(&job.key.as_str()) {
+                assert!(!actual.trim().is_empty(), "{rel}: empty output");
+                continue;
+            }
             let expected = std::fs::read_to_string(&path)
                 .ok()
                 .map(|s| s.replace("\r\n", "\n"));
