@@ -1,13 +1,14 @@
 # pdfsift
 
-> CLI that converts a PDF into structured Markdown for LLM agents: headings, paragraphs, lists and tables in reading order, without running headers/footers or line-end hyphens. Heuristics only (no AI model, no OCR, no network). Stable (1.0.0, output format frozen): tables become GFM tables (merged cells flattened, value repeated; multi-level headers joined with ` / `; caption right before the table), uncertain ones a laid-out code block; images are exported as files referenced by absolute path (`![caption](/tmp/pdfsift/…/p001-01.png)`), vector figures rendered as one PNG, scanned pages saved as images with a warning.
+> CLI that converts a PDF into structured Markdown for LLM agents: headings, paragraphs, lists and tables in reading order, without running headers/footers or line-end hyphens. Heuristics only (no AI model, no OCR, no network). Stable (1.1.0, output format frozen since 1.0): tables become GFM tables (merged cells flattened, value repeated; multi-level headers joined with ` / `; caption right before the table), uncertain ones a laid-out code block; images are exported as files referenced by absolute path (`![caption](/tmp/pdfsift/…/p001-01.png)`), vector figures rendered as one PNG, scanned pages saved as images with a warning.
 
 ## Use
 
 - `pdfsift file.pdf` prints Markdown on stdout; `-o out.md` writes a file; `--pages 2-4` (or `3`, `1,5-7`) converts a slice; `--no-page-markers` drops the `<!-- page: N -->` comments; `-q` silences warnings (stderr); `--assets DIR` chooses the image directory; `--no-images` writes no files.
+- Looking for a fact (a value, a name, which page): `pdfsift find file.pdf term [term…]` prints each hit with its page, section and smallest useful unit (sentence, list item, table row with its header); often the whole answer. `--line-breaks sentence` puts one sentence per line, for grep.
 - Workflow for long PDFs: `pdfsift info file.pdf` (pages, scanned pages, size in tokens), `pdfsift toc file.pdf` (sections with page ranges), then `pdfsift file.pdf --pages 4-7`. Pages are the PDF's order from 1, not printed numbers. `--json` gives the same content as items with their page.
 - Exit codes: 0 success (maybe with warnings), 1 error (missing, not a PDF, damaged), 2 invalid usage, 3 encrypted (`--password`), 4 no text in the selected pages (scans; Markdown and page images still written, run OCR). Output is deterministic.
-- MCP server: `pdfsift mcp` (tools `pdf_info`, `pdf_toc`, `pdf_to_markdown`), e.g. `claude mcp add pdfsift -- npx -y @vitorsilverio/pdfsift mcp`.
+- MCP server: `pdfsift mcp` (tools `pdf_info`, `pdf_toc`, `pdf_search`, `pdf_to_markdown`), e.g. `claude mcp add pdfsift -- npx -y @vitorsilverio/pdfsift mcp`.
 - Without installing: `npx @vitorsilverio/pdfsift file.pdf` or `uvx pdfsift file.pdf`.
 - Install: `uv tool install pdfsift`, `pipx install pdfsift`, `npm install -g @vitorsilverio/pdfsift`, `brew install vitorsilverio/tap/pdfsift`, or the archives on GitHub Releases (PDFium included). `cargo install pdfsift` needs PDFium separately (see README).
 - Prebuilt for Linux (x86_64, aarch64; glibc), macOS (x86_64, arm64), Windows (x86_64, arm64).

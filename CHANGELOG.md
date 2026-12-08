@@ -4,6 +4,8 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
 ### Added
 - `pdfsift find <file.pdf> <term>... [--pages SPEC] [--max N] [--json]` and the MCP tool `pdf_search`: where a term appears, with its page, section path and the smallest useful unit (the sentence, the list item, or for a table the caption, header row and matched row). Case- and accent-insensitive, several terms OR-ed and ranked by how many they contain, searching the same text as the conversion. `find --json` is described by `#/$defs/find` in the schema.
 - `--line-breaks sentence` (MCP: `line_breaks`): opt-in that puts one sentence per line inside paragraphs, list items, quotes and footnotes, so `grep` returns about half the characters. The rendered Markdown is identical and the default (`joined`) output is unchanged byte for byte; JSON is unaffected.
@@ -172,7 +174,8 @@ First alpha.
 - Debug commands `dump` (objects, marks, ActualText, structure tree, characters) and `blocks` (layout regions and blocks).
 - Prebuilt binaries for Linux, macOS and Windows (x86_64 and arm64) with PDFium bundled, on GitHub Releases, PyPI, npm and Homebrew; source on crates.io.
 
-[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/vitorsilverio/pdfsift/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.7.0...v1.0.0
 [0.7.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/vitorsilverio/pdfsift/compare/v0.5.0...v0.6.0
