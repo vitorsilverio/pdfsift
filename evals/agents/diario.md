@@ -202,3 +202,28 @@ S5 saiu mais barato que C em 12 das 20 perguntas, e mais barato que S3 em 9.
 | 1040-ES, pessoa casada | 38.794 (3) | 53.540 (10) | 37.452 (2) |
 
 As duas voltaram à faixa da rodada 3, com a resposta certa. No Gini, o agente ainda conferiu a página. No 1040-ES, o hit trouxe "A married individual … and are:" acima da tabela, e o agente nem estranhou a premissa da pergunta. Com a S5b no lugar das duas, a média da rodada 5 ficaria em cerca de 36.900 tokens, a mesma da rodada 3. Caso de uma execução só; a variação entre execuções do mesmo agente é da ordem de 1 a 2k.
+
+## Rodada 5c — 2026-12-09: armadilhas com o modelo gratuito, com a 1.1.2 (Nemotron, OpenCode)
+
+A repetição prometida na 4b. A caixa de areia é a mesma, e o binário é o da 1.1.2. A ordem das tarefas foi escolhida para que as armadilhas mais fortes rodassem antes de a cota acabar. Cada tarefa rodou nas duas condições em seguida, para não sobrar tarefa só com um lado. A cota diária (50 requisições) deu para 5 das 12 tarefas. As outras 7 devolveram 429 nas duas condições e ficam para depois da renovação (00:00 UTC).
+
+| Tarefa | C, padrão | S, pdfsift | Tokens S/C |
+|---|---|---|---:|
+| DCASE Tabela II, Device/C | **errado: 51.89** (certo: 59.09); 77.085, 8 chamadas | certo; 19.319, 2 | −75% |
+| KLM HIRS/3 canal 13 | **errado: 4.45 µm** (certo: 4.57); 45.425, 5 | certo; 19.483, 2 | −57% |
+| FEDS Tabela 8, β | **errado: 0.048** (certo: 0.991); 58.038, 3 | certo; 20.432, 2 | −65% |
+| ACS Tabela 2, SF, MOE | certo (2.6); 43.932, 4 | certo; 22.177, 2 | −50% |
+| MeanFlow Tabela 2, MP-SENet RTF | certo (0.019); 35.484, 4 | certo; 21.391, 2 | −40% |
+| **Total** | **2/5**; média 51.993 | **5/5**; média 20.560 | **−60%** |
+
+**O objetivo aparece pela primeira vez nos dois eixos, na mesma rodada.** Com o modelo mais fraco, o caminho padrão errou 3 das 5 armadilhas, sem desconfiar de nenhuma. Os três erros são valores da linha ou da coluna vizinha, que o `pdftotext` sem `-layout` embaralha. Com o pdfsift, o modelo acertou as 5. Em todas fez o mesmo par de chamadas: `find` e depois `--pages` da página do hit. Gastou menos tokens em todas as tarefas.
+
+Detalhes:
+- **DCASE C:** o erro repete o da 4b, agora com outro valor errado (51.89 em vez de 48.52). Desta vez o modelo procurou mais (8 chamadas), mas sem ler a página com `-layout`, e não saiu do embaralhamento.
+- **KLM C:** 4.45 µm não é o valor do canal 13. Na rodada 4, a 1.0 levava o agente S a citar a página errada; com a 1.1.2, ele leu as páginas 12–13 e respondeu certo.
+- **FEDS C:** 0.048 é de outra célula da tabela, não o β da coluna (1). O modelo despejou o documento inteiro, e daí vem a maior parte dos 58k tokens.
+
+**Limites:**
+- São 5 tarefas, com uma execução cada, todas escolhidas por terem armadilha. Não representam o uso comum; as rodadas 3 e 5 (tarefas comuns) continuam sendo a referência para o custo médio.
+- Os tokens são os que o OpenCode reporta, incluindo a leitura de cache, e não se comparam diretamente com os do Haiku.
+- As 7 tarefas restantes podem mudar a proporção. Numa delas (DCASE Tabela I, Tram), a 4b já mostrou empate no acerto.
