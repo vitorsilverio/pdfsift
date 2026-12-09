@@ -120,6 +120,19 @@ def text_of(events):
     )
 
 
+QUOTA = re.compile(r"Free usage limit reached|Rate limit exceeded: free-models-per-day")
+KEEP = {"pdfs", "bin", "opencode.json", "AGENTS.md"}
+
+
+def clean(d):
+    for p in d.iterdir():
+        if p.name not in KEEP:
+            shutil.rmtree(p) if p.is_dir() else p.unlink()
+    for p in (d / "pdfs").iterdir():
+        if p.suffix.lower() != ".pdf":
+            shutil.rmtree(p) if p.is_dir() else p.unlink()
+
+
 def run(a):
     out = Path(a.out)
     tasks = {t["id"]: t for t in load_tasks()}
@@ -127,9 +140,17 @@ def run(a):
     exe = shutil.which("opencode.cmd") or shutil.which("opencode")
     if not exe:
         sys.exit("opencode not found on PATH")
+    done = set()
+    if (out / "results.jsonl").exists():
+        for line in (out / "results.jsonl").read_text("utf8").splitlines():
+            r = json.loads(line)
+            if "error" not in r:
+                done.add((r["task"], r["cond"]))
     for tid in a.tasks:
         t = tasks[tid]
         for cond in a.conds.split(","):
+            if (tid, cond) in done:
+                continue
             d = out / cond
             pdf = "pdfs/" + Path(t["pdf"]).name
             prompt = PROMPT.format(pdf=pdf, question=t["question"], extra="")
@@ -140,21 +161,36 @@ def run(a):
             # from the process's working directory: without --dir and PWD it ran in the
             # repository, with no opencode.json and so no restrictions.
             env = dict(os.environ, PWD=str(d.resolve()))
-            p = subprocess.run(
+            p = subprocess.Popen(
                 [exe, "run", "--pure", "--dir", str(d.resolve()), "--format", "json",
                  "-m", a.model, prompt],
-                cwd=d, env=env, capture_output=True, text=True, encoding="utf-8",
-                timeout=a.timeout,
+                cwd=d, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, encoding="utf-8",
             )
+            try:
+                stdout, stderr = p.communicate(timeout=a.timeout)
+            except subprocess.TimeoutExpired:
+                # On a quota error OpenCode retries forever. Killing opencode.cmd leaves
+                # opencode.exe holding the pipes (communicate never returns): kill the tree.
+                if os.name == "nt":
+                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)],
+                                   capture_output=True)
+                else:
+                    p.kill()
+                stdout, stderr = p.communicate()
+                stderr = (stderr or "") + f" timeout after {a.timeout}s"
             events = []
-            for line in p.stdout.splitlines():
+            for line in stdout.splitlines():
                 try:
                     events.append(json.loads(line))
                 except json.JSONDecodeError:
                     pass
+            # `pdftotext FILE out.txt` is allowed and writes into the sandbox: remove
+            # whatever the run left, so the next task does not find another run's text.
+            clean(d)
             raw = out / "raw"
             raw.mkdir(exist_ok=True)
-            (raw / f"{tid}_{cond}.jsonl").write_text(p.stdout, "utf8")
+            (raw / f"{tid}_{cond}.jsonl").write_text(stdout, "utf8")
             tok, tools = tokens_of(events)
             reply = text_of(events)
             m = re.findall(r"^\s*\**ANSWER:?\**\s*(.+?)\s*$", reply, re.M)
@@ -170,12 +206,16 @@ def run(a):
                 "seconds": round(time.time() - start),
                 "exit": p.returncode,
             }
-            if p.returncode != 0 or not events:
-                rec["error"] = (p.stderr or "")[-500:]
+            quota = QUOTA.search(stdout + (stderr or ""))
+            if p.returncode != 0 or not events or quota:
+                rec["error"] = ("quota: " if quota else "") + (stderr or "")[-500:]
             with open(out / "results.jsonl", "a", encoding="utf8") as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             print(f"{tid} {cond}: {rec['answer'][:60]!r} tokens={rec['tokens']} tools={len(tools)}"
                   + (" ERROR" if "error" in rec else ""))
+            if quota:
+                sys.exit(f"free quota reached ({quota.group(0)}): stopping; rerun later, "
+                         "finished tasks are skipped")
 
 
 if __name__ == "__main__":

@@ -227,3 +227,41 @@ Detalhes:
 - São 5 tarefas, com uma execução cada, todas escolhidas por terem armadilha. Não representam o uso comum; as rodadas 3 e 5 (tarefas comuns) continuam sendo a referência para o custo médio.
 - Os tokens são os que o OpenCode reporta, incluindo a leitura de cache, e não se comparam diretamente com os do Haiku.
 - As 7 tarefas restantes podem mudar a proporção. Numa delas (DCASE Tabela I, Tram), a 4b já mostrou empate no acerto.
+
+## Rodada 6 — 2026-12-09: modelos gratuitos do OpenCode Zen, armadilhas e perguntas comuns (parcial)
+
+**Por quê:** a rodada 5c só tinha armadilhas, e o uso real não é assim. O pdfsift precisa acertar mais onde há armadilha e não perder nas perguntas comuns, no acerto nem no custo. Por isso a rodada 6 juntou as 12 armadilhas da rodada 4 e as 20 perguntas comuns das rodadas 3 e 5.
+
+**Modelos:** três modelos gratuitos do próprio OpenCode (Zen), de famílias diferentes: `deepseek-v4.1-flash-free`, `mimo-v2.6-flash-free` e `nemotron-3.5-super-vl-free`. Não precisam de credencial e não gastam a cota do OpenRouter. A caixa de areia é a mesma, e o binário é o da 1.1.2. Os seis lotes (3 modelos × 2 conjuntos) rodaram em paralelo.
+
+**O Zen também tem limite gratuito:** "Free usage limit reached" às 20:06 UTC, depois de 31 execuções completas. Nenhuma execução registrada foi afetada; as que estavam no ar quando o limite veio ficaram presas em retentativas e foram descartadas.
+
+### Armadilhas
+
+| Modelo | Tarefas | C acertos | S acertos | Tokens médios C → S |
+|---|---:|---:|---:|---|
+| DeepSeek V4.1 Flash | 6 | 5 | **6** | 80.205 → 14.575 (−82%) |
+| Nemotron 3.5 Super | 2 | 1 | 1 | 71.358 → 95.866 (+34%) |
+
+- **DeepSeek:** o padrão errou de novo a DCASE Tabela II (54.23). Na FEDS Tabela 8 acertou, mas gastou 289k tokens em 25 chamadas. Com o pdfsift, cada tarefa precisou de 1 ou 2 chamadas e de 12k a 20k tokens.
+- **Nemotron 3.5, DCASE:** o padrão errou (54.23) e o S acertou, mas o S gastou mais (34,9k contra 26,9k). Antes do `find`, o modelo chamou `info` e depois leu a página inteira; o padrão parou cedo, no `grep`, e errou barato.
+- **Nemotron 3.5, KLM canal 13: o S errou (4.45 µm) e gastou 157k tokens, sem chamar o pdfsift nenhuma vez.** Ignorou o AGENTS.md: procurou `pdftotext`, `python3`, `uvx` e `npx`, foi de `pdftotext -layout` e caiu na mesma armadilha do padrão. É o primeiro caso de modelo que recebeu a instrução e não usou a ferramenta. **Isso faz parte do resultado:** a adoção depende do modelo seguir o AGENTS.md.
+
+### Perguntas comuns
+
+| Modelo | Pares | C acertos | S acertos | Tokens somados C → S |
+|---|---:|---:|---:|---|
+| DeepSeek V4.1 Flash | 3 | 3 | 3 | 117.636 → 51.167 (−57%) |
+| MiMo V2.6 Flash | 2 | 2 | 2 | 124.579 → 23.412 (−81%) |
+| Nemotron 3.5 Super | 2 | 2 | 2 | 141.709 → 115.416 (−19%) |
+
+As perguntas foram títulos de seção (página do título 3.3 da apostila de manutenção, "Slewing Rate" da NASA) e uma nota de rodapé da FEDS. Empate no acerto, e o S foi mais barato nos 7 pares. A sobra do Nemotron é menor porque ele explora antes de responder (`ls`, `pwd`, `glob`) mesmo com o pdfsift.
+
+### Problemas de método achados nesta rodada
+
+- **Arquivos de uma execução ficavam para a seguinte.** O `pdftotext ARQ out.txt` está liberado e grava na caixa de areia. Achei `out.txt`, `p11.txt` e `p12.txt` deixados por execuções anteriores. Nenhuma resposta registrada parece ter usado esses arquivos (cada tarefa usa outro PDF e regrava o `out.txt`), mas a contaminação era possível, inclusive nas rodadas 3b, 4b e 5c. **Corrigido:** o executor agora limpa a caixa de areia depois de cada execução.
+- **O tempo limite não funcionava no Windows.** Matar o `opencode.cmd` deixava o `opencode.exe` segurando a saída, e com a cota esgotada o OpenCode tenta de novo para sempre. **Corrigido:** agora mata a árvore de processos, para o lote quando aparece a mensagem de cota esgotada e, na próxima chamada, pula as tarefas já feitas. Uma execução sem resposta conta como erro do modelo e não é repetida: repetir até sair resposta seria escolher o resultado.
+
+### Leitura parcial
+
+Somando a 5c (Nemotron 3 Ultra) e esta rodada: nas **armadilhas**, o padrão acertou 8 de 13 e o pdfsift, 12 de 13. O único erro do S veio do modelo que não chamou o pdfsift. Nas **perguntas comuns**, o acerto empatou (7/7 contra 7/7) e o pdfsift foi mais barato em todos os pares. A exceção de custo é o Nemotron 3.5 na DCASE. Ainda é pouco: faltam 6 armadilhas do DeepSeek, 12 do MiMo, 10 do Nemotron 3.5 e 53 pares de perguntas comuns, que rodam quando a cota renovar.
