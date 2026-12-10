@@ -174,7 +174,13 @@
       "type": "table_layout",
       "page": 1,
       "caption": "Tabela 3: Resultado financeiro por semestre (R$ milhões). Na linha da margem, a primeira linha é a margem bruta e a segunda, a margem líquida.",
-      "text": "Indicador                                         1º semestre                          2º semestre\n                                      2023               2024              2023               2024\nReceita líquida                    1.240,5            1.318,2            1.402,9            1.511,0\nDespesa total                        980,1            1.002,7            1.115,3            1.090,4\nInvestimento                                sem investimento                87,6              120,0\nMargem                                21,0               23,9               20,5               27,8\n                                      18,4               19,2               17,9               22,1"
+      "text": "Indicador                                         1º semestre                          2º semestre\n                                      2023               2024              2023               2024\nReceita líquida                    1.240,5            1.318,2            1.402,9            1.511,0\nDespesa total                        980,1            1.002,7            1.115,3            1.090,4\nInvestimento                                sem investimento                87,6              120,0\nMargem                                21,0               23,9               20,5               27,8"
+    },
+    {
+      "type": "table_layout",
+      "page": 2,
+      "continued": true,
+      "text": "                                      18,4               19,2               17,9               22,1"
     },
     {
       "type": "heading",

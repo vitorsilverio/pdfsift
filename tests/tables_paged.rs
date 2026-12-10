@@ -135,3 +135,44 @@ fn tables_cut_by_page_breaks_match_their_source() {
     // An empty column leans left, not right (nothing in it is a number).
     assert!(lines.contains(&"|---|---|---|".to_string()), "{md}");
 }
+
+/// A layout block cut by a page break (LaTeX hard-tables: the `Margem` table, whose
+/// second line of numbers is the first line of page 2) follows the rule of grids: each
+/// piece sits after the marker of its own page, and the pieces keep the columns of the
+/// whole block (achado 056).
+#[test]
+fn a_layout_block_cut_by_a_page_break_follows_its_pages() {
+    let pdf = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/corpus/generated/hard-tables/out/pandoc-lualatex.pdf");
+    let out = Command::new(env!("CARGO_BIN_EXE_pdfsift"))
+        .args(["-q", "--no-images"])
+        .arg(&pdf)
+        .output()
+        .expect("failed to run pdfsift");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    if !out.status.success() && stderr.contains("PDFium library not found") {
+        eprintln!("SKIPPED: PDFium not found (set PDFSIFT_PDFIUM to run this test)");
+        return;
+    }
+    assert!(out.status.success(), "{stderr}");
+    let md = String::from_utf8(out.stdout).expect("UTF-8");
+    let (page1, rest) = md.split_once("<!-- page: 2 -->").expect("page 2 marker");
+    let (_, page1) = page1.split_once("<!-- page: 1 -->").expect("page 1 marker");
+    let margem = |s: &str| s.lines().position(|l| l.starts_with("Margem "));
+    assert!(margem(page1).is_some(), "{md}");
+    let orphan = "18,4";
+    assert!(!page1.contains(orphan), "row of page 2 on page 1:\n{md}");
+    // The piece opens page 2, in the column of the numbers above it.
+    let piece = rest.trim_start().strip_prefix("```\n").expect("fence");
+    let first = piece.lines().next().expect("line");
+    assert!(first.trim_start().starts_with(orphan), "{md}");
+    let above = page1
+        .lines()
+        .find(|l| l.starts_with("Margem "))
+        .expect("Margem");
+    assert_eq!(
+        first.find(orphan),
+        above.find("21,0"),
+        "columns of the whole block:\n{md}"
+    );
+}

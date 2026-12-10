@@ -68,11 +68,12 @@ fn captions(pdf: &Path) -> Option<Vec<Option<String>>> {
         }
         let page = i["page"].as_u64().unwrap_or(0);
         let caption = i["caption"].as_str().map(str::to_string);
-        let continuation = caption.is_none()
-            && i["type"] == "table"
-            && prev
-                .as_ref()
-                .is_some_and(|(p, h)| page == p + 1 && *h == i["header"]);
+        let continuation = i["continued"] == true
+            || caption.is_none()
+                && i["type"] == "table"
+                && prev
+                    .as_ref()
+                    .is_some_and(|(p, h)| page == p + 1 && *h == i["header"]);
         prev = Some((page, i["header"].clone()));
         if !continuation {
             out.push(caption);

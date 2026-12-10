@@ -215,6 +215,10 @@
       "properties": {
         "type": { "const": "table_layout" },
         "page": { "$ref": "#/$defs/page_number" },
+        "continued": {
+          "description": "Present (true) when this piece continues a layout block from the previous page: since 1.3 a layout block across pages is one item per page.",
+          "type": "boolean"
+        },
         "caption": { "type": "string" },
         "text": { "type": "string" }
       }

@@ -743,6 +743,7 @@ pub fn search(
                 page,
                 caption,
                 text,
+                ..
             } => {
                 if !in_range(*page) {
                     continue;
