@@ -4,6 +4,8 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-10
+
 ### Changed
 - A layout block (a table shown as fenced text) that continues across a page break is now printed in one piece per page, each after its own `<!-- page: N -->` marker, with the columns of the whole block; before, it came out whole on its first page, so a citation of the later rows named the wrong page. Same rule as grids since 1.1. JSON: one `table_layout` node per piece, the later ones `continued: true`, as for `table` (additive).
 - Same output on every operating system for PDFs whose fonts are referenced by name and not embedded (Arial, Times, Helvetica, Courier): PDFium now draws them with the fonts built into it on every platform, as it already did on Linux, instead of asking the operating system for a substitute whose metrics differ per machine. Output on Linux does not change; on Windows (and macOS) it changes for such PDFs, to what Linux gave. `PDFSIFT_SYSTEM_FONTS=1` restores the old lookup, for diagnosis.
@@ -200,7 +202,9 @@ First alpha.
 - Debug commands `dump` (objects, marks, ActualText, structure tree, characters) and `blocks` (layout regions and blocks).
 - Prebuilt binaries for Linux, macOS and Windows (x86_64 and arm64) with PDFium bundled, on GitHub Releases, PyPI, npm and Homebrew; source on crates.io.
 
-[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/vitorsilverio/pdfsift/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/vitorsilverio/pdfsift/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/vitorsilverio/pdfsift/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/vitorsilverio/pdfsift/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/vitorsilverio/pdfsift/compare/v1.0.0...v1.1.0
