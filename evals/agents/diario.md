@@ -303,3 +303,11 @@ O DeepSeek é a série mais completa: as 12 armadilhas e 13 das 20 comuns, sem n
 - **Cota invisível:** o aviso de cota esgotada do Zen vai para o log do OpenCode, não para a saída JSON, e a execução só acabava pelo tempo limite (10 min cada). Agora o executor lê o log, só as linhas do próprio modelo (os lotes rodam em paralelo), e para em segundos.
 
 **Falta:** 7 comuns do DeepSeek, 11 armadilhas e 18 comuns do MiMo, 7 e 18 do Nemotron 3.5, e 6 e 17 do Nemotron 3 Ultra. O executor retoma de onde parou.
+
+### Correção depois da rodada 6: número impresso no `find` (1.2.0)
+
+A perda do DeepSeek na pergunta do folio impresso (+18k tokens) virou funcionalidade. Agora o hit diz `p.25 (printed 23) · …`, e o JSON traz `printed_page`. O número vem dos `/PageLabels` do documento ou, se não houver, de um numeral sozinho no cabeçalho ou no rodapé da página. Um numeral que se repete em mais de duas páginas é descartado, porque é ano ou edição, não folio.
+
+No corpus, 7 PDFs ganham o número impresso: FEDS, Census P60-279 (i–iv e depois 1…), NASA, econi (i, ii e depois 1…), o artigo nigeriano (990–1002, páginas da revista), USGS e NPS. Nos que têm as duas fontes, rótulo e rodapé, elas nunca discordaram. O snippet do AGENTS.md ganhou uma frase sobre isso.
+
+As rodadas 6 continuam com o binário 1.1.2, para não misturar versões dentro da rodada. A 1.2.0 se mede à parte, na tarefa do folio e nas armadilhas de página (`feds-table5-pdfpage`), porque a frase nova no snippet pode mudar o comportamento.
