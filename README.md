@@ -113,17 +113,18 @@ Beyond the counts:
 
 On 14 structure-dependent questions over 18 PDFs (44 question × PDF pairs; [evals/](evals/)), the expected answer appears intact and in order in **100%** of pdfsift outputs (44/44), against 22% for `pdftotext` and 43% for `pdftotext -layout`, at about the same size as plain `pdftotext` (+4%) and 23% smaller than `-layout`. The questions were written by the authors on a corpus the heuristics were tuned on, so read this as an upper bound.
 
-**On real third-party PDFs** (8 documents, 165 pages, none used to tune the heuristics before they were added: IRS forms and instructions, a 62-page Census report, Word articles in Portuguese, a Google Docs article, Google Slides and PowerPoint decks; [evals/third_party.py](evals/third_party.py)):
+**On real third-party PDFs** (14 documents, 382 pages, none used to tune the heuristics before they were added: IRS forms and instructions, Census reports, a Federal Reserve working paper, a public law, the Economic Indicators, a NOAA satellite guide, journal and Zenodo articles and course material in English, Portuguese and Spanish, a slide deck; [evals/third_party.py](evals/third_party.py)):
 
 | | pdfsift | `pdftotext` | `pdftotext -layout` |
 |---|---:|---:|---:|
-| Whole paragraphs | **33/36** | 21/36 | 19/36 |
-| Headings found | **52/55** (4 false) | 42/55 | 35/55 |
-| Table rows with every cell in the right row | **18/22** | 8/22 | 15/22 |
-| Running headers/footers left | **74** | 139 | 139 |
-| Size (characters) | 845k | **516k** | 762k |
+| Whole paragraphs | **35/37** | 22/37 | 19/37 |
+| Headings found | **67/70** (5 false) | 56/70 | 48/70 |
+| Table rows with every cell in the right row | **30/34** | 8/34 | 25/34 |
+| Running headers/footers left | **50** | 150 | 150 |
+| Dot leaders left | **5** | 1017 | 1017 |
+| Size (characters) | 1.38M | **1.16M** | 1.89M |
 
-pdfsift is larger overall because of one document: the Census report's dot leaders and wide tables make it 2.2× `pdftotext`. Without it, pdfsift's output is 2% smaller than `pdftotext`'s. Known failures are listed in [finding 041](docs/achados/041-corpus-terceiros.md).
+pdfsift is 20% larger overall because of three table-heavy documents (Economic Indicators, two Census reports), where its tables take more characters than flattened text; without them its output is the same size as `pdftotext`'s. Known failures are listed in [finding 041](docs/achados/041-corpus-terceiros.md).
 
 **Speed:** about 30 ms per page (release build, the whole corpus), about 3× `pdftotext`, which does no layout analysis ([finding 045](docs/achados/045-velocidade.md), [evals/bench.py](evals/bench.py)). The same PDF gives byte-identical output on Linux, macOS and Windows, checked in CI.
 
