@@ -5,16 +5,25 @@ Estado atual para retomar uma sessão interrompida. Atualize ao fim de cada roda
 ## Prioridade (definida pelo usuário em 2026-11-29)
 Não precisamos ser perfeitos: **bom o bastante para ser a melhor opção**. Primeiro, ser claramente melhor que `pdftotext` e publicar rápido (alfa 0.1.0); depois, subir versões com melhorias.
 
-## Rodada atual (2026-12-08): 1.1.2 publicada; experimento com agentes continua
-A 1.1.2 está em todos os canais (1.1.0, 1.1.1 e 1.1.2 no mesmo dia). Rodada 5 com o Haiku feita (20/20, custo igual ao da rodada 3 depois das correções da 1.1.2). Publicação: disparar PyPI e crates.io com `--ref main` (o ambiente de deploy recusa a tag); o runner macOS arm64 costuma ficar sem máquina, e aí é só repetir. Critério do usuário: agentes com pdfsift devem ser **mais certeiros e mais baratos** que o fluxo padrão. O registro completo está em `evals/agents/diario.md`. Até aqui:
-- **Mais barato:** confirmado nas tarefas difíceis e nas armadilhas (rodada 4: −8% de tokens na média, −54% de chamadas).
-- **Mais certeiro:** o Haiku desconfia das armadilhas do pdftotext e se recupera pagando tokens. Só o Nemotron (gratuito) errou pelo caminho padrão (1 caso, rodada 4b).
+## Rodada atual (2026-12-10): 1.2.0 publicada; rodada 6 com modelos gratuitos em andamento
+A 1.2.0 está em todos os canais: o `find` diz o número impresso da página (`p.25 (printed 23)`, JSON `printed_page`). Publicação: disparar PyPI e crates.io com `--ref main` (o ambiente de deploy recusa a tag); o runner macOS arm64 costuma ficar sem máquina, e aí é só repetir. Critério do usuário: agentes com pdfsift devem ser **mais certeiros e mais baratos** que o fluxo padrão, **nas perguntas comuns e nas armadilhas**. O registro completo está em `evals/agents/diario.md` (rodadas 5c e 6).
+
+Até aqui (rodada 6, binário 1.1.2, 4 modelos gratuitos, só pares completos):
+- **Perguntas comuns:** 20 pares, acerto igual (20 contra 20), −67% de tokens, pdfsift mais barato nos 20.
+- **Armadilhas:** 24 pares, 23 acertos contra 19, −56% de tokens, pdfsift mais barato em 20 de 24.
+
+Como rodar:
+- `python -I evals/agents/opencode_sandbox.py run --out DIR --model M TAREFAS…`, com DIR no scratchpad: `zen-<modelo>` para as armadilhas, `zc-<modelo>` para as comuns, e `oc5`/`oc5c` para o Nemotron 3 Ultra.
+- O executor retoma de onde parou, para quando a cota acaba (lê o log do OpenCode) e limpa a caixa de areia a cada execução.
+- Modelos do OpenCode Zen, gratuitos e sem credencial: `opencode/deepseek-v4.1-flash-free`, `opencode/mimo-v2.6-flash-free`, `opencode/nemotron-3.5-super-vl-free`. A cota é por modelo e não renova às 00:00 UTC. A do OpenRouter renova.
 
 Próximos passos:
-1. Rodada 5 com o Nemotron nas 12 tarefas de `tasks-round4.json` (`opencode_sandbox.py`). A cota do OpenRouter (50 requisições/dia) renova às 00:00 UTC; cabem cerca de 5 tarefas por dia, nas duas condições.
-2. Blocos de layout entre páginas: ainda saem inteiros na primeira página.
-3. Custo do cabeçalho repetido nas tabelas do Census (a cada página onde o PDF o repete).
-4. Fontes não embutidas: a saída difere entre plataformas (`docs/questoes-abertas.md`).
+1. Completar a rodada 6: 7 comuns do DeepSeek; quase tudo do MiMo e do Nemotron 3.5; 6 armadilhas e 17 comuns do Nemotron 3 Ultra.
+2. Medir a 1.2.0 à parte nas tarefas de página (`feds-table8-folio`, `feds-table5-pdfpage`).
+3. Caixa de areia: o Nemotron 3.5 passa um `workdir` inventado e tem a chamada negada, inclusive a do pdfsift. Decidir se a próxima rodada libera isso.
+4. Blocos de layout entre páginas: ainda saem inteiros na primeira página.
+5. Custo do cabeçalho repetido nas tabelas do Census.
+6. Fontes não embutidas: a saída difere entre plataformas (`docs/questoes-abertas.md`).
 
 ## Rodada anterior (2026-12-03): 1.0.0
 A 0.7.0 foi publicada em 2026-12-03. A 0.7.1 foi preparada e não publicada: virou a 1.0.0, com o formato congelado (decisão do usuário, sem nova rodada dos colegas). Depois da 1.0: rodada do experimento com agentes (kit no achado 048), registro MCP e listas (`docs/divulgacao/listas-e-registros.md`), posts de divulgação. Três agentes:
