@@ -245,7 +245,7 @@ Detalhes:
 
 - **DeepSeek:** o padrão errou de novo a DCASE Tabela II (54.23). Na FEDS Tabela 8 acertou, mas gastou 289k tokens em 25 chamadas. Com o pdfsift, cada tarefa precisou de 1 ou 2 chamadas e de 12k a 20k tokens.
 - **Nemotron 3.5, DCASE:** o padrão errou (54.23) e o S acertou, mas o S gastou mais (34,9k contra 26,9k). Antes do `find`, o modelo chamou `info` e depois leu a página inteira; o padrão parou cedo, no `grep`, e errou barato.
-- **Nemotron 3.5, KLM canal 13: o S errou (4.45 µm) e gastou 157k tokens, sem chamar o pdfsift nenhuma vez.** Ignorou o AGENTS.md: procurou `pdftotext`, `python3`, `uvx` e `npx`, foi de `pdftotext -layout` e caiu na mesma armadilha do padrão. É o primeiro caso de modelo que recebeu a instrução e não usou a ferramenta. **Isso faz parte do resultado:** a adoção depende do modelo seguir o AGENTS.md.
+- **Nemotron 3.5, KLM canal 13: o S errou (4.45 µm) e gastou 157k tokens, sem chamar o pdfsift nenhuma vez.** Foi de `pdftotext -layout` e caiu na mesma armadilha do padrão. *Correção, 2026-12-10:* a primeira leitura foi "ignorou o AGENTS.md", e está errada. O modelo leu o snippet (procurou `uvx` e `npx`, que só aparecem ali), mas sua primeira chamada, que listaria `bin/`, foi **negada pela caixa de areia**. O Nemotron 3.5 costuma passar um `workdir` inventado (`/scratchpad/...`, `/workspace`), e o OpenCode trata esse caminho como diretório externo e nega a chamada. Ver "Negações da caixa de areia", na continuação abaixo.
 
 ### Perguntas comuns
 
@@ -264,4 +264,42 @@ As perguntas foram títulos de seção (página do título 3.3 da apostila de ma
 
 ### Leitura parcial
 
-Somando a 5c (Nemotron 3 Ultra) e esta rodada: nas **armadilhas**, o padrão acertou 8 de 13 e o pdfsift, 12 de 13. O único erro do S veio do modelo que não chamou o pdfsift. Nas **perguntas comuns**, o acerto empatou (7/7 contra 7/7) e o pdfsift foi mais barato em todos os pares. A exceção de custo é o Nemotron 3.5 na DCASE. Ainda é pouco: faltam 6 armadilhas do DeepSeek, 12 do MiMo, 10 do Nemotron 3.5 e 53 pares de perguntas comuns, que rodam quando a cota renovar.
+Somando a 5c (Nemotron 3 Ultra) e esta rodada: nas **armadilhas**, o padrão acertou 8 de 13 e o pdfsift, 12 de 13. O único erro do S veio de uma execução em que a caixa de areia bloqueou o pdfsift. Nas **perguntas comuns**, o acerto empatou (7/7 contra 7/7) e o pdfsift foi mais barato em todos os pares. A exceção de custo é o Nemotron 3.5 na DCASE. Ainda é pouco: faltam 6 armadilhas do DeepSeek, 12 do MiMo, 10 do Nemotron 3.5 e 53 pares de perguntas comuns, que rodam quando a cota renovar.
+
+### Continuação (2026-12-10): mais pares, e dois defeitos do executor
+
+**Cotas.** Às 00:00 UTC a do OpenRouter renovou, mas a do Zen não. As cotas do Zen são por modelo e parecem renovar em janela própria: o DeepSeek rendeu muito mais que o MiMo e o Nemotron 3.5. Só entram na conta os pares completos (C e S da mesma tarefa sem erro).
+
+| Modelo | Conjunto | Pares | C certas | S certas | Tokens médios C | Tokens médios S | Δ | S mais barato | S usou pdfsift |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nemotron 3 Ultra (OpenRouter) | armadilhas | 6 | 3 | **6** | 50.323 | 19.199 | −62% | 6/6 | 6/6 |
+| Nemotron 3 Ultra (OpenRouter) | comuns | 3 | 3 | 3 | 83.215 | 14.568 | −82% | 3/3 | 3/3 |
+| DeepSeek V4.1 Flash | armadilhas | 12 | 11 | **12** | 63.315 | 19.073 | −70% | 11/12 | 12/12 |
+| DeepSeek V4.1 Flash | comuns | 13 | 13 | 13 | 46.294 | 14.701 | −68% | 13/13 | 13/13 |
+| MiMo V2.6 Flash | armadilhas | 1 | 1 | 1 | 155.018 | 18.669 | −88% | 1/1 | 1/1 |
+| MiMo V2.6 Flash | comuns | 2 | 2 | 2 | 62.289 | 11.706 | −81% | 2/2 | 2/2 |
+| Nemotron 3.5 Super | armadilhas | 5 | 4 | 4 | 96.986 | 78.048 | −20% | 2/5 | 4/5 |
+| Nemotron 3.5 Super | comuns | 2 | 2 | 2 | 70.854 | 57.708 | −19% | 2/2 | 2/2 |
+| **Total** | **armadilhas** | **24** | **19** | **23** | | | **−56%** | **20/24** | |
+| **Total** | **comuns** | **20** | **20** | **20** | | | **−67%** | **20/20** | |
+
+(Os Δ do total somam os tokens de todos os pares, sem tirar média das médias.)
+
+**Leitura.** Nos dois conjuntos o objetivo se cumpre com quatro modelos gratuitos de três famílias:
+- **Perguntas comuns:** empate no acerto (20/20 contra 20/20), e o pdfsift foi mais barato em todos os 20 pares.
+- **Armadilhas:** o pdfsift acertou mais (23 contra 19) e foi mais barato em 20 dos 24 pares.
+
+O DeepSeek é a série mais completa: as 12 armadilhas e 13 das 20 comuns, sem nenhum erro com o pdfsift.
+
+**Os quatro pares em que o S custou mais:**
+- **DeepSeek, folio impresso da FEDS Tabela 8** (54k contra 36k, os dois certos): o pdfsift remove o rodapé, e o agente teve de ler as páginas 1–3 e depois o `pdftotext` da página para achar o número impresso. Já tinha custado +3,6k na rodada 4. **Pendência:** dar ao agente o número impresso da página sem trazer o rodapé de volta.
+- **Nemotron 3.5, ACS e DCASE:** a caixa de areia negou chamadas (ver abaixo), e o modelo explora muito (`info`, página inteira) antes de usar o `find`.
+- **Nemotron 3.5, KLM:** o pdfsift foi bloqueado, e o modelo caiu no `pdftotext`.
+
+**Negações da caixa de areia.** A caixa de areia só libera alguns programas. `ls`, `which`, `echo` e laços `for` são negados nas duas condições, e cada negação custa uma volta do modelo, em C mais que em S. Contra o S pesa um caso específico: o Nemotron 3.5 passa um `workdir` inventado (`/scratchpad/…`, `/workspace`), e o OpenCode nega a chamada como diretório externo. Isso bloqueou o `bin/pdfsift` na ACS, na FEDS β e no KLM. Os números do Nemotron 3.5 sub-representam o pdfsift. Não mudei a regra no meio da rodada, para não misturar protocolos.
+
+**Defeitos do executor, corrigidos:**
+- **Resposta emendada:** os trechos de texto do OpenCode vinham juntados sem quebra de linha, e um "ANSWER:" no começo de um trecho passava despercebido. Uma resposta certa do S (DeepSeek, nota 7 da FEDS) estava contada como vazia. As respostas de todas as execuções foram relidas dos eventos brutos; só essa mudou.
+- **Cota invisível:** o aviso de cota esgotada do Zen vai para o log do OpenCode, não para a saída JSON, e a execução só acabava pelo tempo limite (10 min cada). Agora o executor lê o log, só as linhas do próprio modelo (os lotes rodam em paralelo), e para em segundos.
+
+**Falta:** 7 comuns do DeepSeek, 11 armadilhas e 18 comuns do MiMo, 7 e 18 do Nemotron 3.5, e 6 e 17 do Nemotron 3 Ultra. O executor retoma de onde parou.

@@ -113,7 +113,8 @@ def tokens_of(events):
 
 
 def text_of(events):
-    return "".join(
+    # Text parts are separate events; "ANSWER:" may start a part with no newline before.
+    return "\n".join(
         (e.get("part") or {}).get("text", "")
         for e in events
         if (e.get("part") or {}).get("type") == "text"
@@ -121,6 +122,24 @@ def text_of(events):
 
 
 QUOTA = re.compile(r"Free usage limit reached|Rate limit exceeded: free-models-per-day")
+LOG = Path.home() / ".local" / "share" / "opencode" / "log" / "opencode.log"
+
+
+def log_size():
+    return LOG.stat().st_size if LOG.exists() else 0
+
+
+def log_since(pos, model):
+    """Log lines written since `pos` about `model` (runs of other models share the log)."""
+    if not LOG.exists():
+        return ""
+    with open(LOG, "rb") as f:
+        f.seek(pos)
+        text = f.read().decode("utf8", "replace")
+    lines = [l for l in text.splitlines() if f"modelID={model} " in l]
+    return " ".join(lines)
+
+
 KEEP = {"pdfs", "bin", "opencode.json", "AGENTS.md"}
 
 
@@ -157,6 +176,7 @@ def run(a):
             # opencode.cmd (Windows) passes only the first line of an argument: one line.
             prompt = " ".join(prompt.split())
             start = time.time()
+            log_at = log_size()
             # OpenCode takes its project from PWD (inherited from the calling shell), not
             # from the process's working directory: without --dir and PWD it ran in the
             # repository, with no opencode.json and so no restrictions.
@@ -167,18 +187,30 @@ def run(a):
                 cwd=d, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 text=True, encoding="utf-8",
             )
-            try:
-                stdout, stderr = p.communicate(timeout=a.timeout)
-            except subprocess.TimeoutExpired:
-                # On a quota error OpenCode retries forever. Killing opencode.cmd leaves
-                # opencode.exe holding the pipes (communicate never returns): kill the tree.
-                if os.name == "nt":
-                    subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)],
-                                   capture_output=True)
-                else:
-                    p.kill()
-                stdout, stderr = p.communicate()
-                stderr = (stderr or "") + f" timeout after {a.timeout}s"
+            stop = None
+            while True:
+                try:
+                    stdout, stderr = p.communicate(timeout=15)
+                    break
+                except subprocess.TimeoutExpired:
+                    # On a quota error OpenCode retries for a long time: stop as soon as
+                    # the log shows it, or at the time limit.
+                    if QUOTA.search(log_since(log_at, a.model.split("/", 1)[-1])):
+                        stop = "quota in the log"
+                    elif time.time() - start > a.timeout:
+                        stop = f"timeout after {a.timeout}s"
+                    if not stop:
+                        continue
+                    # Killing opencode.cmd leaves opencode.exe holding the pipes
+                    # (communicate never returns): kill the tree.
+                    if os.name == "nt":
+                        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)],
+                                       capture_output=True)
+                    else:
+                        p.kill()
+                    stdout, stderr = p.communicate()
+                    stderr = (stderr or "") + " " + stop
+                    break
             events = []
             for line in stdout.splitlines():
                 try:
@@ -206,7 +238,9 @@ def run(a):
                 "seconds": round(time.time() - start),
                 "exit": p.returncode,
             }
-            quota = QUOTA.search(stdout + (stderr or ""))
+            # The quota error goes to OpenCode's log, not to the JSON events: a run that
+            # hit it only times out. Look at the log lines this run wrote.
+            quota = QUOTA.search(stdout + (stderr or "") + log_since(log_at, a.model.split("/", 1)[-1]))
             if p.returncode != 0 or not events or quota:
                 rec["error"] = ("quota: " if quota else "") + (stderr or "")[-500:]
             with open(out / "results.jsonl", "a", encoding="utf8") as f:
