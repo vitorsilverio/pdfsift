@@ -88,6 +88,7 @@ pub fn load() -> Result<&'static Pdfium> {
         return Ok(p);
     }
     let pdfium = bind()?;
+    crate::tags::use_builtin_fonts(pdfium.bindings());
     Ok(PDFIUM.get_or_init(|| pdfium))
 }
 

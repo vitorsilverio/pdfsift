@@ -1228,6 +1228,78 @@ fn utf16_out(f: impl Fn(*mut u16, c_ulong, *mut c_ulong) -> FPDF_BOOL) -> Option
     Some(String::from_utf16_lossy(&buf))
 }
 
+/// Environment variable that keeps PDFium's system font lookup (the old behaviour).
+pub const SYSTEM_FONTS_ENV: &str = "PDFSIFT_SYSTEM_FONTS";
+
+unsafe extern "C" fn fi_release(_: *mut FPDF_SYSFONTINFO) {}
+unsafe extern "C" fn fi_enum(_: *mut FPDF_SYSFONTINFO, _: *mut c_void) {}
+unsafe extern "C" fn fi_map(
+    _: *mut FPDF_SYSFONTINFO,
+    _: c_int,
+    _: FPDF_BOOL,
+    _: c_int,
+    _: c_int,
+    _: *const std::os::raw::c_char,
+    _: *mut FPDF_BOOL,
+) -> *mut c_void {
+    std::ptr::null_mut()
+}
+unsafe extern "C" fn fi_get(
+    _: *mut FPDF_SYSFONTINFO,
+    _: *const std::os::raw::c_char,
+) -> *mut c_void {
+    std::ptr::null_mut()
+}
+unsafe extern "C" fn fi_data(
+    _: *mut FPDF_SYSFONTINFO,
+    _: *mut c_void,
+    _: std::os::raw::c_uint,
+    _: *mut std::os::raw::c_uchar,
+    _: c_ulong,
+) -> c_ulong {
+    0
+}
+unsafe extern "C" fn fi_name(
+    _: *mut FPDF_SYSFONTINFO,
+    _: *mut c_void,
+    _: *mut std::os::raw::c_char,
+    _: c_ulong,
+) -> c_ulong {
+    0
+}
+unsafe extern "C" fn fi_charset(_: *mut FPDF_SYSFONTINFO, _: *mut c_void) -> c_int {
+    0
+}
+unsafe extern "C" fn fi_delete(_: *mut FPDF_SYSFONTINFO, _: *mut c_void) {}
+
+/// Tells PDFium the machine has **no fonts**, so every font a PDF references without
+/// embedding it (Arial, Times New Roman, Courier New, Helvetica...) is drawn with the
+/// Foxit fonts built into PDFium itself (metric-compatible with the 14 standard fonts).
+/// Without this PDFium asks the OS: GDI on Windows, `/usr/share/fonts` on Linux,
+/// CoreText on macOS, and the substitute's ascent/descent (loose boxes), and its
+/// widths when the PDF has no `/Widths`, differ per machine (finding 058). Must run
+/// right after binding, before any document loads. Embedded fonts are not affected.
+pub fn use_builtin_fonts(b: &dyn PdfiumLibraryBindings) {
+    if std::env::var_os(SYSTEM_FONTS_ENV).is_some_and(|v| v != "0" && !v.is_empty()) {
+        return;
+    }
+    // PDFium keeps the pointer for the life of the process (we never unset it), so the
+    // table is leaked on purpose; this runs once, from `engine::load`.
+    let info = Box::new(FPDF_SYSFONTINFO {
+        version: 1,
+        Release: Some(fi_release),
+        EnumFonts: Some(fi_enum),
+        MapFont: Some(fi_map),
+        GetFont: Some(fi_get),
+        GetFontData: Some(fi_data),
+        GetFaceName: Some(fi_name),
+        GetFontCharset: Some(fi_charset),
+        DeleteFont: Some(fi_delete),
+    });
+    // SAFETY: the table is valid and never freed; every callback ignores its arguments.
+    unsafe { b.FPDF_SetSystemFontInfo(Box::into_raw(info)) };
+}
+
 /// The low 32 bits of a C `unsigned long`, which is 32 bits on Windows and 64 on Unix
 /// (`FPDF_GetDocPermissions`): `/P` is a 32-bit field. Generic over `Into<u64>` so it
 /// compiles, without a lint, for both sizes.

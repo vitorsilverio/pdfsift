@@ -582,13 +582,8 @@
       "type": "image",
       "page": 9,
       "path": "noaa-n-booklet_assets/p009-01.png",
-      "alt": "",
+      "alt": "MHS",
       "kind": "image"
-    },
-    {
-      "type": "paragraph",
-      "page": 9,
-      "text": "MHS"
     },
     {
       "type": "paragraph",
