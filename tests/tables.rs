@@ -300,14 +300,23 @@ fn tables_cut_by_a_page_break_are_joined() {
             // The merged-cell table is a grid there (merged_cells_become_a_layout_block).
             continue;
         }
-        let block = fenced(&md)
-            .into_iter()
-            .find(|b| b.contains("Indicador"))
+        // Since 1.3 a layout block cut by a page break is one piece per page: when the
+        // break falls between `Margem 21,0` and `18,4`, the next piece opens with `18,4`.
+        let blocks = fenced(&md);
+        let at = blocks.iter().position(|b| b.contains("Indicador"));
+        let block = at.map(|i| blocks[i].clone()).unwrap_or_default();
+        let next = at
+            .and_then(|i| blocks.get(i + 1))
+            .cloned()
             .unwrap_or_default();
         let lines: Vec<&str> = block.lines().collect();
         let margem = lines.iter().position(|l| l.starts_with("Margem"));
+        let follows = margem.is_some_and(|i| match lines.get(i + 1) {
+            Some(l) => l.contains("18,4"),
+            None => next.lines().next().is_some_and(|l| l.contains("18,4")),
+        });
         assert!(
-            margem.is_some_and(|i| lines.get(i + 1).is_some_and(|l| l.contains("18,4"))),
+            follows,
             "{}: `18,4` does not follow `Margem 21,0`:
 {block}",
             pdf.display()
@@ -344,7 +353,11 @@ fn tables_cut_by_a_page_break_are_joined() {
     let Some(only2) = convert_with(&latex, &["--pages", "2"]) else {
         return;
     };
-    assert!(only2.contains("Indicador") && only2.contains("18,4"));
+    // Only page 2's piece: the `18,4` row (the header and `Margem 21,0` are on page 1).
+    assert!(
+        only2.contains("18,4") && !only2.contains("Indicador"),
+        "{only2}"
+    );
     assert!(!only2.contains("21,0"));
     // JSON: one table item per page, each row on its own page.
     let Some(json) = convert_with(&chrome, &["--json"]) else {
