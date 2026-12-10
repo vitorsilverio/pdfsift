@@ -578,19 +578,16 @@ Table 3.2.1.4-3. HIRS/3 Digital “A” Radiometric and Housekeeping Functions.
 | 222-234 | Radiometric Channel No. 5 (716 cm⁻¹) | No offset. |
 | 235-247 | Radiometric Channel No. 15 (2,235 cm⁻¹) | Offset. |
 | 248-260 | Radiometric Channel No. 12 (1,533 cm⁻¹) | No offset. |
+| 261-273 | Radiometric Channel No. 16 (2,245 cm⁻¹) | Offset. |
+| 274-286 | Radiometric Channel No. 9 (1,030 cm⁻¹) | Offset. |
+| | Positive Electronics Calibration | Calibration level advances one of the 32 equal level steps on successive scans. The offset and gain of each channel will |
 
-| | 261-273 | Radiometric Channel No. 16 (2,245 cm⁻¹) |
+| 56 | 27-286 | applied to 20 radiometric channels. |
 |---:|---:|---|
-| | 274-286 | Radiometric Channel No. 9 (1,030 cm⁻¹) |
-| 56 | 27-286 | Positive Electronics Calibration applied to 20 radiometric channels. |
 | 57 | 27-286 | Negative Electronics Calibration applied to 20 radiometric channels. |
 | 58 | 27-91 | Internal Warm Target Temperature Sensor #1 |
 
-Offset.
-
-Offset.
-
-Calibration level advances one of the 32 equal level steps on successive scans. The offset and gain of each channel will influence the amplitude of the signal. The calibration level applied to the (continued) electronic channels is indicated by bits 9 through 13 of the Element.
+influence the amplitude of the signal. The calibration level applied to the (continued) electronic channels is indicated by bits 9 through 13 of the Element.
 
 Calibration level advances one of the 32 equal level steps on successive scans. The offset and gain of each channel will influence the amplitude of the signal. The calibration level applied to the (continued) electronic channels is indicated by bits 9 through 13 of the Element.
 

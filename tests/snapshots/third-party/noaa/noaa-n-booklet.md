@@ -187,9 +187,7 @@ The MHS is a new instrument for the NOAA series of satellites. It is a five-chan
 
 Because of the high variability of atmospheric water, the MHS has a higher resolution than the AMSU-A, with an approximate 16-km (10-mi)-diameter circular field of view at nadir. Ninety such fields of view are measured in each cross-track scan. The instrument has approximately the same swath width as AMSU-A but scans acrosstrack in one-third the time so as to keep the two instruments synchronized. By this means, arrays of 3 x 3 MHS samples will overlay each AMSU-A sample, facilitating synergistic use of these instruments.
 
-![](noaa-n-booklet_assets/p009-01.png)
-
-MHS
+![MHS](noaa-n-booklet_assets/p009-01.png)
 
 MHS has four humidity sounding channels in the 157–190-GHz range. As with AMSU-A, it also has a surface-viewing window channel at 89 GHz, partly to ensure cross-registration of the two sounding instruments.
 
