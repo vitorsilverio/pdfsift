@@ -47,10 +47,13 @@ Receita líquida                    1.240,5            1.318,2            1.402,
 Despesa total                        980,1            1.002,7            1.115,3            1.090,4
 Investimento                                sem investimento                87,6              120,0
 Margem                                21,0               23,9               20,5               27,8
-                                      18,4               19,2               17,9               22,1
 ```
 
 <!-- page: 2 -->
+```
+                                      18,4               19,2               17,9               22,1
+```
+
 # Tabela larga
 
 Com muitas colunas estreitas, o espaço entre as colunas fica próximo do espaço entre as palavras, e os números de colunas vizinhas quase se encostam.

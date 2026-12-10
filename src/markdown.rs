@@ -1605,14 +1605,8 @@ pub(crate) fn build<'a>(
             if let Some(ti) = in_table[bi] {
                 if !emitted[ti] {
                     emitted[ti] = true;
-                    if let Some(t) = table_item(
-                        pages,
-                        &page_tables,
-                        &page_caps,
-                        &chains,
-                        (pi, ti),
-                        &selected,
-                    ) {
+                    if let Some(t) = table_item(pages, &page_tables, &page_caps, &chains, (pi, ti))
+                    {
                         items.push(Item::Table(t));
                     }
                 }
@@ -2200,7 +2194,6 @@ fn table_item<'a>(
     caps: &[Vec<Option<captions::TableCaption>>],
     chains: &[Chain],
     at: (usize, usize),
-    selected: &dyn Fn(usize) -> bool,
 ) -> Option<TableItem<'a>> {
     // The caption of the first part shown: one caption for a joined table.
     let caption: Vec<Seg<'a>> = {
@@ -2244,43 +2237,18 @@ fn table_item<'a>(
         above: Vec::new(),
         below: Vec::new(),
         part: 0,
+        layout_rows: None,
     }
     .lifted();
     let last = chain.parts.len() - 1;
     let Some(mut piece) = whole.split_part(j) else {
-        // A layout block's later parts are in the first one.
-        if matches!(whole.body, Body::Layout { .. }) {
-            // A layout block cut by page breaks stays whole on the first selected page
-            // of its parts: the later parts give nothing when an earlier one is
-            // selected, and when only later pages are selected the first of them takes
-            // the parts that follow it.
-            if chain.parts[..j]
-                .iter()
-                .any(|&(p, _)| selected(pages[p].number))
-            {
-                return None;
-            }
-            let rest = &chain.parts[j..];
-            let joined = (rest.len() >= 2)
-                .then(|| table::join(&part_refs(pages, tables, rest)))
-                .flatten();
-            return match joined {
-                Some(jn) => Some(
-                    TableItem {
-                        pages: rest.iter().map(|&(p, _)| &pages[p]).collect(),
-                        shifts: jn.shifts,
-                        body: jn.body,
-                        caption: caption.clone(),
-                        above: Vec::new(),
-                        below: Vec::new(),
-                        part: 0,
-                    }
-                    .lifted(),
-                ),
-                None => single(),
-            };
-        }
-        return single();
+        // A layout block whose rows are all on the other pages (a repeated header);
+        // a grid part without body rows is shown as it is.
+        return if matches!(whole.body, Body::Layout { .. }) {
+            None
+        } else {
+            single()
+        };
     };
     if j > 0 {
         piece.caption.clear();
@@ -2309,6 +2277,10 @@ pub(crate) struct TableItem<'a> {
     /// Which of [`Self::pages`] this piece of a joined table is emitted on (0 when the
     /// table is on one page).
     pub(crate) part: usize,
+    /// For a piece of a layout block cut by a page break: the rows of the whole block
+    /// that this piece shows. The columns are laid out on the whole block, so the pieces
+    /// line up with each other (achado 056).
+    pub(crate) layout_rows: Option<std::ops::Range<usize>>,
 }
 
 impl<'a> TableItem<'a> {
@@ -2321,6 +2293,7 @@ impl<'a> TableItem<'a> {
             above: Vec::new(),
             below: Vec::new(),
             part: 0,
+            layout_rows: None,
         }
     }
 
@@ -2372,10 +2345,25 @@ impl<'a> TableItem<'a> {
                     piece
                 })
             }
-            // Rows of a layout block have no header to repeat, and a row alone under
+            // Rows of a layout block have no header to repeat. A row alone under
             // another page's marker would lose its columns (LaTeX hard-tables: the
-            // `18,4` row of `Margem`): the block stays whole, on its first page.
-            Body::Layout { .. } => (k == 0).then_some(piece),
+            // `18,4` row of `Margem`), so the columns are laid out on the whole block
+            // and the piece is a range of its lines (achado 056).
+            Body::Layout { rows } => {
+                let mut part = 0;
+                let mut mine: Option<std::ops::Range<usize>> = None;
+                for (i, row) in rows.iter().enumerate() {
+                    // A row without words follows the row above it.
+                    if let Some(w) = row.first() {
+                        part = table::locate(&self.shifts, w).0;
+                    }
+                    if part == k {
+                        mine = Some(mine.map_or(i..i + 1, |m| m.start..i + 1));
+                    }
+                }
+                piece.layout_rows = mine;
+                piece.layout_rows.is_some().then_some(piece)
+            }
         }
     }
 
@@ -2507,7 +2495,7 @@ fn table_text(t: &TableItem, ev: &DocEvidence, links: &[Link]) -> String {
             out
         }
         Body::Layout { rows } => {
-            let t = layout_text(rows);
+            let t = layout_piece_text(rows, t.layout_rows.as_ref());
             let fence = if t.contains("```") { "````" } else { "```" };
             format!("{fence}\n{t}\n{fence}\n")
         }
@@ -2639,6 +2627,25 @@ pub(crate) fn layout_text(rows: &[Vec<Word>]) -> String {
         lines.push(s.trim_end().to_string());
     }
     lines.join("\n")
+}
+
+/// [`layout_text`] of a layout block, or of the lines in `range` (a piece of a block cut
+/// by a page break) with the columns of the whole block.
+pub(crate) fn layout_piece_text(
+    rows: &[Vec<Word>],
+    range: Option<&std::ops::Range<usize>>,
+) -> String {
+    let whole = layout_text(rows);
+    let Some(r) = range else {
+        return whole;
+    };
+    // `layout_text` gives one line per row.
+    whole
+        .split('\n')
+        .skip(r.start)
+        .take(r.len())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// A bullet glyph (as opposed to an enumerator like `a)`).
@@ -3471,6 +3478,7 @@ mod tests {
             above: Vec::new(),
             below: Vec::new(),
             part: 0,
+            layout_rows: None,
         };
         let first = whole.split_part(0).expect("part 0");
         let second = whole.split_part(1).expect("part 1");
@@ -3502,6 +3510,53 @@ mod tests {
         );
         assert_eq!(second.page().number, pages[1].number);
         assert_eq!(first.page().number, pages[0].number);
+    }
+
+    /// A layout block joined across a page break is emitted one piece per page, with the
+    /// columns of the whole block (the lone row of page 2 keeps its indentation).
+    #[test]
+    fn a_joined_layout_block_is_split_into_pieces_that_line_up() {
+        let pages = doc(&[&[("a", 10.0, R, 0.0)], &[("b", 10.0, R, 0.0)]]);
+        let ev = DocEvidence::from_pages(&[], true);
+        let whole = TableItem {
+            pages: pages.iter().collect(),
+            shifts: vec![table::Shift {
+                from: 400.0,
+                offset: 500.0,
+                repeats_header: false,
+            }],
+            body: Body::Layout {
+                rows: vec![
+                    vec![word("Ano", 50.0, 100.0), word("Total", 150.0, 100.0)],
+                    vec![word("2023", 50.0, 112.0), word("12", 160.0, 112.0)],
+                    vec![word("9", 160.0, 600.0)],
+                ],
+            },
+            caption: Vec::new(),
+            above: Vec::new(),
+            below: Vec::new(),
+            part: 0,
+            layout_rows: None,
+        };
+        let first = whole.split_part(0).expect("part 0");
+        let second = whole.split_part(1).expect("part 1");
+        assert_eq!(
+            table_text(&first, &ev, &[]),
+            "```
+Ano                 Total
+2023                  12
+```
+"
+        );
+        assert_eq!(
+            table_text(&second, &ev, &[]),
+            "```
+                      9
+```
+"
+        );
+        assert_eq!(second.page().number, pages[1].number);
+        assert!(whole.split_part(2).is_none());
     }
 
     #[test]

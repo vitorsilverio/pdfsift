@@ -527,7 +527,7 @@ fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> No
         Body::Layout { rows } => Node::TableLayout {
             page: page.number,
             caption,
-            text: markdown::layout_text(rows),
+            text: markdown::layout_piece_text(rows, t.layout_rows.as_ref()),
         },
     }
 }

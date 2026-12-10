@@ -4,6 +4,9 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Changed
+- A layout block (a table shown as fenced text) that continues across a page break is now printed in one piece per page, each after its own `<!-- page: N -->` marker, with the columns of the whole block; before, it came out whole on its first page, so a citation of the later rows named the wrong page. Same rule as grids since 1.1. JSON: one `table_layout` node per piece (additive).
+
 ## [1.2.0] - 2026-12-10
 
 ### Added
