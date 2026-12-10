@@ -22,7 +22,7 @@ Próximos passos:
 2. Medir a 1.2.0 à parte nas tarefas de página (`feds-table8-folio`, `feds-table5-pdfpage`).
 3. Caixa de areia: o Nemotron 3.5 passa um `workdir` inventado e tem a chamada negada, inclusive a do pdfsift. Decidir se a próxima rodada libera isso.
 4. Blocos de layout entre páginas: ainda saem inteiros na primeira página.
-5. Custo do cabeçalho repetido nas tabelas do Census.
+5. ~~Custo do cabeçalho repetido nas tabelas do Census~~: medido, fica como está (achado 057: só a Tabela A-2 do P60-279 repete, 0,11% do corpus).
 6. Fontes não embutidas: a saída difere entre plataformas (`docs/questoes-abertas.md`).
 
 ## Rodada anterior (2026-12-03): 1.0.0
