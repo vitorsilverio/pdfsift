@@ -112,6 +112,25 @@ def tokens_of(events):
     return total, tools
 
 
+def denials(events):
+    """Tool calls OpenCode refused because they pointed outside the sandbox (a model that
+    passes an invented `workdir` such as /workspace): (count, how many were pdfsift)."""
+    n = pdfsift = 0
+    for e in events:
+        part = e.get("part") or {}
+        st = part.get("state") or {}
+        if part.get("type") == "tool" and st.get("status") == "error"                 and "external_directory" in str(st.get("error") or ""):
+            n += 1
+            pdfsift += "pdfsift" in str((st.get("input") or {}).get("command") or "")
+    return n, pdfsift
+
+
+# Same sentence in both conditions; off by default so a round started without it is not
+# mixed (round 6 ran without it).
+CWD_HINT = ("The working directory already is the folder that contains pdfs/: run commands "
+            "from it with relative paths, without a workdir argument or absolute paths. ")
+
+
 def text_of(events):
     # Text parts are separate events; "ANSWER:" may start a part with no newline before.
     return "\n".join(
@@ -172,7 +191,8 @@ def run(a):
                 continue
             d = out / cond
             pdf = "pdfs/" + Path(t["pdf"]).name
-            prompt = PROMPT.format(pdf=pdf, question=t["question"], extra="")
+            prompt = PROMPT.format(pdf=pdf, question=t["question"],
+                                   extra=CWD_HINT if a.cwd_hint else "")
             # opencode.cmd (Windows) passes only the first line of an argument: one line.
             prompt = " ".join(prompt.split())
             start = time.time()
@@ -238,6 +258,12 @@ def run(a):
                 "seconds": round(time.time() - start),
                 "exit": p.returncode,
             }
+            n_denied, pdfsift_denied = denials(events)
+            if n_denied:
+                rec["denied_external"] = n_denied
+                rec["denied_pdfsift"] = pdfsift_denied
+            if a.cwd_hint:
+                rec["cwd_hint"] = True
             # The quota error goes to OpenCode's log, not to the JSON events: a run that
             # hit it only times out. Look at the log lines this run wrote.
             quota = QUOTA.search(stdout + (stderr or "") + log_since(log_at, a.model.split("/", 1)[-1]))
@@ -250,6 +276,19 @@ def run(a):
             if quota:
                 sys.exit(f"free quota reached ({quota.group(0)}): stopping; rerun later, "
                          "finished tasks are skipped")
+
+
+def audit(a):
+    for f in sorted((Path(a.out) / "raw").glob("*.jsonl")):
+        events = []
+        for line in f.read_text("utf8").splitlines():
+            try:
+                events.append(json.loads(line))
+            except json.JSONDecodeError:
+                pass
+        n, ps = denials(events)
+        if n:
+            print(f"{f.stem}: {n} refused, {ps} of them pdfsift")
 
 
 if __name__ == "__main__":
@@ -265,6 +304,13 @@ if __name__ == "__main__":
     r.add_argument("--model", required=True)
     r.add_argument("--conds", default="C,S")
     r.add_argument("--timeout", type=int, default=600)
+    r.add_argument("--cwd-hint", action="store_true",
+                   help="tell the model the working directory (both conditions)")
     r.add_argument("tasks", nargs="+")
+    d = sub.add_parser("denials", help="runs in DIR/raw with calls refused outside the sandbox")
+    d.add_argument("--out", required=True)
     a = ap.parse_args()
-    setup(a) if a.cmd == "setup" else run(a)
+    if a.cmd == "denials":
+        audit(a)
+    else:
+        setup(a) if a.cmd == "setup" else run(a)
