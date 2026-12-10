@@ -109,6 +109,9 @@ pub enum Node {
     /// fenced block.
     TableLayout {
         page: usize,
+        /// Same as for `Table`: a later piece of a layout block cut by a page break.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        continued: bool,
         #[serde(skip_serializing_if = "Option::is_none")]
         caption: Option<String>,
         text: String,
@@ -526,6 +529,7 @@ fn table(t: &markdown::TableItem, ev: &crate::layout::hyphen::DocEvidence) -> No
         }
         Body::Layout { rows } => Node::TableLayout {
             page: page.number,
+            continued: t.part > 0,
             caption,
             text: markdown::layout_piece_text(rows, t.layout_rows.as_ref()),
         },

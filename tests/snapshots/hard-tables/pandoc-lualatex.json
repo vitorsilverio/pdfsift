@@ -179,6 +179,7 @@
     {
       "type": "table_layout",
       "page": 2,
+      "continued": true,
       "text": "                                      18,4               19,2               17,9               22,1"
     },
     {
