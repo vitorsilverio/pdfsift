@@ -4,6 +4,11 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-10
+
+### Added
+- `find`: a hit names the page number printed on its page when it differs from the position in the file: `p.25 (printed 23) · …`, JSON `printed_page` (additive). It comes from the document's `/PageLabels`, or else from a lone numeral among the page's running headers and footers (which the conversion leaves out). A question about "page 23" of a report usually means the printed number; before, an agent had to re-read the page with another tool to see it.
+
 ## [1.1.2] - 2026-12-08
 
 ### Changed

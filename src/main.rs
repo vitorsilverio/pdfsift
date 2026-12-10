@@ -21,6 +21,7 @@ mod dump;
 mod engine;
 mod figures;
 mod find;
+mod folio;
 mod footnotes;
 #[cfg(test)]
 mod fuzz;

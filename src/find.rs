@@ -92,6 +92,10 @@ pub struct Hit {
     /// Headings enclosing the hit, outermost first (a heading hit ends with itself).
     pub section: Vec<String>,
     pub kind: Kind,
+    /// The page number printed on the hit's page, when it differs from `page` (the
+    /// position in the file): a folio or a `/PageLabels` label.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub printed_page: Option<String>,
     /// The unit: sentence, list item, caption, or the matched table row joined by ` | `.
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -492,6 +496,7 @@ pub fn search(
                         page: $page,
                         section: $ctx.path(),
                         kind: $kind,
+                        printed_page: None,
                         text: $text,
                         caption: None,
                         header: None,
@@ -674,6 +679,7 @@ pub fn search(
                         page: *page,
                         section,
                         kind: Kind::Table,
+                        printed_page: None,
                         text: row
                             .iter()
                             .map(|c| collapse(c).iter().collect::<String>())
@@ -698,6 +704,7 @@ pub fn search(
                         page: *page,
                         section: ctx.path(),
                         kind: Kind::Table,
+                        printed_page: None,
                         text: header.join(" | "),
                         caption: caption.clone(),
                         header: Some(header.clone()),
@@ -718,6 +725,7 @@ pub fn search(
                             page: *page,
                             section: ctx.path(),
                             kind: Kind::Table,
+                            printed_page: None,
                             text: t,
                             caption: caption.clone(),
                             header: None,
@@ -788,6 +796,7 @@ pub fn search(
                         page: *page,
                         section: ctx.path(),
                         kind: Kind::Table,
+                        printed_page: None,
                         text: excerpt(
                             &chars,
                             0,
@@ -1211,7 +1220,17 @@ pub fn text(report: &Report, max: usize, file: &str, mcp: bool) -> String {
     let mut i = 0;
     while i < shown.len() {
         let h = &shown[i];
-        let _ = writeln!(out, "p.{} · {}{}", h.page, title(h, skip), h.kind.tag());
+        let printed = h
+            .printed_page
+            .as_ref()
+            .map_or(String::new(), |n| format!(" (printed {n})"));
+        let _ = writeln!(
+            out,
+            "p.{}{printed} · {}{}",
+            h.page,
+            title(h, skip),
+            h.kind.tag()
+        );
         if let (Some(t), Some(header)) = (h.table, &h.header) {
             // Consecutive rows of the same table share one header.
             let mut group = vec![h];
@@ -1384,7 +1403,15 @@ pub fn find(file: &Path, terms: &[String], opts: &Options) -> Result<Report> {
             .map(|i| i + 1)
             .collect()
     });
-    let (hits, unsearched) = search(&doc, terms, selected.as_ref());
+    let (mut hits, unsearched) = search(&doc, terms, selected.as_ref());
+    for h in &mut hits {
+        h.printed_page = converted
+            .printed
+            .get(h.page.wrapping_sub(1))
+            .cloned()
+            .flatten()
+            .filter(|n| *n != h.page.to_string());
+    }
     Ok(Report {
         source: doc.source.clone(),
         terms: terms.to_vec(),

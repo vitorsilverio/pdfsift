@@ -50,7 +50,7 @@ fn census_gini_row_comes_with_its_header_and_page() {
         return;
     };
     assert!(
-        out.starts_with("p.40 · Table A-4b. Selected Measures"),
+        out.starts_with("p.40 (printed 34) · Table A-4b. Selected Measures"),
         "{out}"
     );
     // Wide table: header cell of the Gini column next to the row label and the value.
@@ -69,6 +69,8 @@ fn census_gini_row_comes_with_its_header_and_page() {
 
     let h = hits(&pdf, &["0.455", "--pages", "40"]).expect("ran before");
     assert_eq!(h[0]["page"], 40);
+    // The folio printed on the page (front matter is numbered i-iv).
+    assert_eq!(h[0]["printed_page"], "34");
     assert_eq!(h[0]["kind"], "table");
     assert_eq!(h[0]["row"][0], "1996");
     assert_eq!(h[0]["header"][0], "Year");
@@ -81,7 +83,9 @@ fn list_item_hit_names_page_and_section() {
         return;
     };
     assert!(
-        out.starts_with("p.11 · 2.2 Barriers to the Policy\n> 6. Offtake problems\n"),
+        out.starts_with(
+            "p.11 (printed 1000) · 2.2 Barriers to the Policy\n> 6. Offtake problems\n"
+        ),
         "{out}"
     );
     assert!(

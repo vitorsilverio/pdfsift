@@ -290,14 +290,14 @@ Top-level fields: `schema`, `source` (file name only), `pages` (`selected`, `tot
 
 ```text
 $ pdfsift find census.pdf 1996 Gini --pages 40
-p.40 · Table A-4b. Selected Measures of Household Income Dispersion: 1967 to 2022—Con.
+p.40 (printed 34) · Table A-4b. Selected Measures of Household Income Dispersion: 1967 to 2022—Con.
 | Year | Mean household income of quintiles / Lowest quintile | ... | Gini index of income inequality | ... |
 | --- | --- | ... | --- | ... |
 | 1996 | 15,100 | ... | 0.455 | ... |
 1 hit (showing 1); if a hit is not enough, read its page: pdfsift census.pdf --pages 40
 
 $ pdfsift find policy.pdf offtake
-p.11 · 2.2 Barriers to the Policy
+p.11 (printed 1000) · 2.2 Barriers to the Policy
 > 6. Offtake problems
 1 hit (showing 1); if a hit is not enough, read its page: pdfsift policy.pdf --pages 11
 ```
@@ -306,7 +306,7 @@ p.11 · 2.2 Barriers to the Policy
 - **Size**: a unit is cut to about 300 characters around the match, with `…`. A table with more than 6 columns prints its row label column and the matched columns (`(columns shown: 2 of 19)`) with shortened header cells; when the match is in the row label, the whole row. Consecutive rows of one table share one header. A table that goes on from the previous page without a repeated header takes the earlier table's caption and header.
 - **`--max N`** (default 10, at most 1000): hits shown. The last line says how many there are. Pages without a text layer (scans) cannot match and are named in a `note:` line.
 - **No hits** is not an error: exit 0 and a line suggesting to check the spelling, `pdfsift info` and `pdfsift toc`. The exit codes of [decision 0007](decisoes/0007-codigos-de-saida.md) apply otherwise (2 for `--pages` beyond the last page, 3 encrypted, 4 when the whole document has no text; the output is still written).
-- **`--json`**: one line, [`#/$defs/find`](schema/pdfsift.schema.json#/$defs/find): `{"schema":1,"source":…,"terms":[…],"total_hits":n,"shown":m,"hits":[{"page","section":[…],"kind","text"}]}`. `kind` is `paragraph`, `list`, `table`, `footnote`, `caption`, `heading`, `code` or `figure`; table hits also carry `caption`, `header` and `row` (whole, not shortened). `unsearched_pages` appears when scans were skipped.
+- **`--json`**: one line, [`#/$defs/find`](schema/pdfsift.schema.json#/$defs/find): `{"schema":1,"source":…,"terms":[…],"total_hits":n,"shown":m,"hits":[{"page","section":[…],"kind","text"}]}`. `kind` is `paragraph`, `list`, `table`, `footnote`, `caption`, `heading`, `code` or `figure`; table hits also carry `caption`, `header` and `row` (whole, not shortened). `printed_page` is the page number printed on that page (its folio, or its `/PageLabels` label), present only when it differs from `page`; the text output shows it as `p.25 (printed 23)`. `unsearched_pages` appears when scans were skipped.
 
 ### `info --json` and `toc --json`
 

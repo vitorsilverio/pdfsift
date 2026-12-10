@@ -4,7 +4,7 @@
 
 **PDF → structured Markdown, built for LLM agents.** Headings, paragraphs, lists and tables in reading order, with running headers, footers and line-end hyphens removed. Plain heuristics over what the PDF already contains: no AI model, no OCR, no network.
 
-> **Status: stable (1.1.2).** The output format is frozen ([docs/usage.md](docs/usage.md)); it changes only in a major version. Text, headings, lists, tables, images, emphasis, links, footnotes and block quotes work well on the test corpus; `info`, `toc`, `--json` and an MCP server make it easy for agents to read only what they need (see [Limitations](#limitations) and the [changelog](CHANGELOG.md)).
+> **Status: stable (1.2.0).** The output format is frozen ([docs/usage.md](docs/usage.md)); it changes only in a major version. Text, headings, lists, tables, images, emphasis, links, footnotes and block quotes work well on the test corpus; `info`, `toc`, `--json` and an MCP server make it easy for agents to read only what they need (see [Limitations](#limitations) and the [changelog](CHANGELOG.md)).
 
 ```console
 $ pdfsift chrome.pdf          # two-column test document (in Portuguese)

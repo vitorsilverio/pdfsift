@@ -34,13 +34,24 @@ use crate::tags::RawDoc;
 /// kept apart in [`Page::furniture`]. `raw` is the same document on a raw PDFium handle
 /// ([`crate::tags`]); without it the chars carry no marked-content signals.
 pub fn analyze_document(doc: &PdfDocument, raw: Option<&RawDoc>) -> Vec<Page> {
+    analyze_with_labels(doc, raw).0
+}
+
+/// [`analyze_document`], plus each page's `/PageLabels` label (None when the document
+/// has none), read while the page is loaded anyway.
+pub fn analyze_with_labels(
+    doc: &PdfDocument,
+    raw: Option<&RawDoc>,
+) -> (Vec<Page>, Vec<Option<String>>) {
     crate::watchdog::tick(Some(1));
+    let mut labels = Vec::new();
     let pages = doc
         .pages()
         .iter()
         .enumerate()
         .map(|(i, page)| {
             crate::watchdog::tick(Some(i + 1));
+            labels.push(page.label().map(str::to_owned));
             let rp = PdfPageIndex::try_from(i)
                 .ok()
                 .and_then(|i| raw.and_then(|r| r.page(i)));
@@ -64,7 +75,7 @@ pub fn analyze_document(doc: &PdfDocument, raw: Option<&RawDoc>) -> Vec<Page> {
         })
         .collect();
     crate::watchdog::tick(None);
-    group::layout_document(pages)
+    (group::layout_document(pages), labels)
 }
 
 /// Axis-aligned rectangle, top-origin coordinates (`top <= bottom`, `left <= right`).

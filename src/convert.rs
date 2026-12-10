@@ -57,6 +57,8 @@ pub struct Converted {
     /// With [`Options::json`]: the document the text was serialized from, for callers
     /// that search it (`pdfsift find`).
     pub document: Option<json::Document>,
+    /// The page number printed on each page, when one is known ([`crate::folio`]).
+    pub printed: Vec<Option<String>>,
 }
 
 /// Outline guards: a malicious outline can be arbitrarily deep, long or cyclic.
@@ -198,7 +200,8 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
     let raw_doc = &opened.raw;
     let count = usize::try_from(doc.pages().len()).unwrap_or(0);
     check_selection(file, count, opts.pages.as_deref())?;
-    let pages = layout::analyze_document(doc, raw_doc.as_ref());
+    let (pages, labels) = layout::analyze_with_labels(doc, raw_doc.as_ref());
+    let printed = crate::folio::printed(&pages, &labels);
     crate::watchdog::tick(None);
     let selected: Option<BTreeSet<usize>> = opts.pages.as_ref().map(|p| {
         p.iter()
@@ -301,6 +304,7 @@ pub fn convert(file: &Path, opts: &Options) -> Result<Converted> {
         warnings,
         no_text,
         document,
+        printed,
     })
 }
 

@@ -374,6 +374,7 @@
               },
               "kind": { "enum": ["paragraph", "list", "table", "footnote", "caption", "heading", "code", "figure"] },
               "text": { "description": "The sentence, list item, caption, or the matched table row joined by ` | `.", "type": "string" },
+              "printed_page": { "description": "The page number printed on the hit's page (its folio, or its /PageLabels label), only when it differs from page.", "type": "string" },
               "caption": { "description": "Table hits: the table's caption; for a table without one, the sentence ending with a colon right before it, when there is one.", "type": "string" },
               "header": { "description": "Table hits: the header row.", "type": "array", "items": { "type": "string" } },
               "row": { "description": "Table hits: the matched row.", "type": "array", "items": { "type": "string" } }

@@ -33,7 +33,7 @@ Pick the route by what you need. The cheapest route that answers is the right on
    table row, the caption and header row:
 
    ```
-   p.40 · Table A-4b. Selected Measures of Household Income Dispersion: 1967 to 2022
+   p.40 (printed 34) · Table A-4b. Selected Measures of Household Income Dispersion: 1967 to 2022
    | Year | Summary measures / Gini index of income inequality |
    | --- | --- |
    | 1996 | 0.455 |
