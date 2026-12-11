@@ -5,23 +5,24 @@ Estado atual para retomar uma sessão interrompida. Atualize ao fim de cada roda
 ## Prioridade (definida pelo usuário em 2026-11-29)
 Não precisamos ser perfeitos: **bom o bastante para ser a melhor opção**. Primeiro, ser claramente melhor que `pdftotext` e publicar rápido (alfa 0.1.0); depois, subir versões com melhorias.
 
-## Rodada atual (2026-12-10): 1.3.0 publicada; rodada 6 com modelos gratuitos em andamento
+## Rodada atual (2026-12-11): 1.3.0 publicada; artigo fechado com o corte da rodada 6, filas seguem para o diário
 A 1.2.0 está em todos os canais: o `find` diz o número impresso da página (`p.25 (printed 23)`, JSON `printed_page`). Publicação: disparar PyPI e crates.io com `--ref main` (o ambiente de deploy recusa a tag); o runner macOS arm64 costuma ficar sem máquina, e aí é só repetir. Critério do usuário: agentes com pdfsift devem ser **mais certeiros e mais baratos** que o fluxo padrão, **nas perguntas comuns e nas armadilhas**. O registro completo está em `evals/agents/diario.md` (rodadas 5c e 6).
 
-Até aqui (rodada 6, binário 1.1.2, 4 modelos gratuitos, só pares completos):
-- **Perguntas comuns:** 20 pares, acerto igual (20 contra 20), −67% de tokens, pdfsift mais barato nos 20.
-- **Armadilhas:** 24 pares, 23 acertos contra 19, −56% de tokens, pdfsift mais barato em 20 de 24.
+Corte para o artigo (2026-12-11; rodada 6, binário 1.1.2, 4 modelos gratuitos, só pares completos):
+- **Perguntas comuns:** 27 pares, acerto igual (27 contra 27), −62% de tokens, pdfsift mais barato em 26 de 27.
+- **Armadilhas:** 34 pares, 33 acertos contra 28, −58% de tokens, pdfsift mais barato em 29 de 34.
+- **1.3.0, tarefas de página (DeepSeek):** folio 54,0k → 18,9k; página do PDF da Tabela 5 18,7k contra 53,9k do padrão; tudo certo.
 
 Como rodar:
 - `python -I evals/agents/opencode_sandbox.py run --out DIR --model M TAREFAS…`, com DIR no scratchpad: `zen-<modelo>` para as armadilhas, `zc-<modelo>` para as comuns, e `oc5`/`oc5c` para o Nemotron 3 Ultra.
 - O executor retoma de onde parou, para quando a cota acaba (lê o log do OpenCode) e limpa a caixa de areia a cada execução.
 - Modelos do OpenCode Zen, gratuitos e sem credencial: `opencode/deepseek-v4.1-flash-free`, `opencode/mimo-v2.6-flash-free`, `opencode/nemotron-3.5-super-vl-free`. A cota é por modelo e não renova às 00:00 UTC. A do OpenRouter renova.
 
-Próximos passos (atualizado em 2026-12-10, depois da 1.3.0):
-1. **Completar a rodada 6** (binário 1.1.2): 7 comuns do DeepSeek; quase tudo do MiMo e do Nemotron 3.5; 6 armadilhas e 17 comuns do Nemotron 3 Ultra. Roda com `scratchpad/round6-rest.sh <deepseek|mimo|nemotron|ultra>`, que tenta de novo a cada 30 min até completar (logs `run7-*.log`).
-2. **Medir o número impresso** à parte, com o binário 1.3.0 (`f13-deepseek`: `feds-table8-folio`, `feds-table5-pdfpage`).
-3. **Testar a dica de diretório** (`--cwd-hint`) com o Nemotron 3.5 (`hint-nemo`), em 5 tarefas em que ele teve chamadas negadas. O comando `denials --out DIR` lista as execuções com chamadas recusadas fora da caixa de areia, para marcá-las como inválidas por ambiente.
-4. Registrar tudo no diário e atualizar o artigo do blog (`vitorsilverio.dev`, `site/proximos-artigos/pdfsift-markdown-para-agentes-vibe-coding.md`). **O usuário só publica o artigo depois disso.**
+Próximos passos (atualizado em 2026-12-11):
+1. **O artigo do blog está fechado com o corte acima** (decisão do usuário, 2026-12-11). Os resultados que vierem depois **não** entram no artigo. O usuário pede ao agente do blog para regerar o post a partir do `.md`.
+2. **As filas continuam** (`scratchpad/round6-rest.sh <mimo|nemotron|ultra>`, tentativa a cada 30 min). Faltam: MiMo 10 armadilhas e 18 comuns, Nemotron 3.5 1 e 18, Nemotron 3 Ultra 3 e 17. A cota do Zen parece diária: só liberou perto das 00:00 UTC. Pontuar com `scratchpad/score6.py <scratchpad>` e registrar no diário **só se mostrar algo a melhorar**.
+3. **Testar a dica de diretório** (`--cwd-hint`) com o Nemotron 3.5 (`hint-nemo`), que roda depois do lote dele, em 5 tarefas em que ele teve chamadas negadas. O comando `denials --out DIR` lista as execuções com chamadas recusadas fora da caixa de areia.
+4. ~~Medir o número impresso com a 1.3.0~~: feito (diário, 2026-12-11).
 5. ~~Blocos de layout entre páginas~~: 1.3.0 (achado 056). ~~Cabeçalho repetido do Census~~: fica como está (achado 057). ~~Fontes não embutidas~~: 1.3.0, fontes do PDFium em todos os sistemas (achado 058).
 
 ## Rodada anterior (2026-12-03): 1.0.0
