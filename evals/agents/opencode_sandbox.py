@@ -292,6 +292,8 @@ def audit(a):
 
 
 if __name__ == "__main__":
+    # Answers carry any character (`⁻`): a log redirected on Windows is cp1252 otherwise.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("setup")
