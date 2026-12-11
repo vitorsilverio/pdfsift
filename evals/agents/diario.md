@@ -311,3 +311,43 @@ A perda do DeepSeek na pergunta do folio impresso (+18k tokens) virou funcionali
 No corpus, 7 PDFs ganham o número impresso: FEDS, Census P60-279 (i–iv e depois 1…), NASA, econi (i, ii e depois 1…), o artigo nigeriano (990–1002, páginas da revista), USGS e NPS. Nos que têm as duas fontes, rótulo e rodapé, elas nunca discordaram. O snippet do AGENTS.md ganhou uma frase sobre isso.
 
 As rodadas 6 continuam com o binário 1.1.2, para não misturar versões dentro da rodada. A 1.2.0 se mede à parte, na tarefa do folio e nas armadilhas de página (`feds-table5-pdfpage`), porque a frase nova no snippet pode mudar o comportamento.
+
+### Corte para o artigo (2026-12-11)
+
+As filas seguiram tentando a cada 30 minutos. Entre 00:30 e 01:10 UTC de 2026-12-11 o Zen liberou uma rajada, e depois nenhuma tarefa completou em mais de 10 horas de tentativas. Ao que parece, a cota gratuita do Zen também é diária, como a do OpenRouter (50 requisições por dia, renovadas às 00:00 UTC). No ritmo de uma janela por noite, completar a rodada levaria uma ou duas semanas.
+
+**Decisão:** o artigo sai com os pares completos até aqui. As filas continuam rodando, e o que vier depois entra só neste diário, como fonte de novas correções, sem reabrir o artigo.
+
+| Modelo | Conjunto | Pares | C certas | S certas | Tokens médios C | Tokens médios S | Δ | S mais barato | S usou pdfsift |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nemotron 3 Ultra (OpenRouter) | armadilhas | 9 | 5 | **9** | 60.721 | 20.053 | −67% | 9/9 | 9/9 |
+| Nemotron 3 Ultra (OpenRouter) | comuns | 3 | 3 | 3 | 83.215 | 14.568 | −82% | 3/3 | 3/3 |
+| DeepSeek V4.1 Flash | armadilhas | 12 | 11 | **12** | 63.315 | 19.073 | −70% | 11/12 | 12/12 |
+| DeepSeek V4.1 Flash | comuns | 20 | 20 | 20 | 39.208 | 15.793 | −60% | 19/20 | 20/20 |
+| MiMo V2.6 Flash | armadilhas | 2 | 2 | 2 | 110.699 | 19.077 | −83% | 2/2 | 2/2 |
+| MiMo V2.6 Flash | comuns | 2 | 2 | 2 | 62.289 | 11.706 | −81% | 2/2 | 2/2 |
+| Nemotron 3.5 Super | armadilhas | 11 | 10 | 10 | 92.049 | 57.011 | −38% | 7/11 | 10/11 |
+| Nemotron 3.5 Super | comuns | 2 | 2 | 2 | 70.854 | 57.708 | −19% | 2/2 | 2/2 |
+| **Total** | **armadilhas** | **34** | **28** | **33** | | | **−58%** | **29/34** | |
+| **Total** | **comuns** | **27** | **27** | **27** | | | **−62%** | **26/27** | |
+
+- **O DeepSeek é a única série completa** (12 armadilhas e 20 comuns): o S acertou tudo, o C errou uma armadilha (DCASE), e o S foi mais barato em 30 dos 32 pares.
+- **O único par comum em que o S custou mais:** DeepSeek, P90 de 2015 no Census (32,4k contra 26,1k, os dois certos). É tabela larga, a limitação já conhecida.
+- **Nemotron 3 Ultra:** o C errou 4 de 9 armadilhas, todas com o valor vizinho (DCASE, página PDF da Tabela 5, β da FEDS e KLM canal 13), e o S acertou as 9.
+- **Nemotron 3.5:** empate no acerto (10 contra 10). O S errou o KLM, a execução em que a caixa de areia negou o pdfsift, e o C errou a DCASE. Os quatro pares em que o S custou mais são do Nemotron 3.5 (ACS, DCASE, KLM e Dewey III); em três deles houve negações por `workdir` externo.
+
+### Medição da 1.3.0: número impresso e página do PDF (DeepSeek)
+
+O DeepSeek, já sem cota de rodada pendente, rodou as duas tarefas de página com o binário 1.3.0, que traz o número impresso no `find` desde a 1.2.0:
+
+| Tarefa | C | S 1.1.2 (rodada 6) | S 1.3.0 |
+|---|---|---|---|
+| `feds-table8-folio` | certa, 36,0k (rodada 6); certa, 68,5k (agora) | certa, 54,0k | certa, **18,9k**, 2 chamadas |
+| `feds-table5-pdfpage` | certa, 53,9k | — | certa, **18,7k**, 2 chamadas |
+
+O par que tinha piorado na rodada 6 se inverteu: o agente leu `p.25 (printed 23)` no `find` e respondeu sem abrir o rodapé. O C variou muito entre execuções (36k e 68,5k), o que reforça que um par só é uma amostra pequena.
+
+### O que continua rodando
+
+- MiMo (10 armadilhas e 18 comuns), Nemotron 3.5 (1 e 18) e Nemotron 3 Ultra (3 e 17), mesmo protocolo e binário 1.1.2.
+- Depois do lote do Nemotron 3.5, o teste do `--cwd-hint` (`hint-nemo`, 5 tarefas): a mesma instrução nas duas condições, dizendo que a pasta de trabalho já é a certa, para ver se as negações por `workdir` somem. O subcomando `denials` conta as negações por execução.
