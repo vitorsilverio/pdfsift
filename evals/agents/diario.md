@@ -334,7 +334,7 @@ As filas seguiram tentando a cada 30 minutos. Entre 00:30 e 01:10 UTC de 2026-12
 - **O DeepSeek é a única série completa** (12 armadilhas e 20 comuns): o S acertou tudo, o C errou uma armadilha (DCASE), e o S foi mais barato em 30 dos 32 pares.
 - **O único par comum em que o S custou mais:** DeepSeek, P90 de 2015 no Census (32,4k contra 26,1k, os dois certos). É tabela larga, a limitação já conhecida.
 - **Nemotron 3 Ultra:** o C errou 4 de 9 armadilhas, todas com o valor vizinho (DCASE, página PDF da Tabela 5, β da FEDS e KLM canal 13), e o S acertou as 9.
-- **Nemotron 3.5:** empate no acerto (10 contra 10). O S errou o KLM, a execução em que a caixa de areia negou o pdfsift, e o C errou a DCASE. Os quatro pares em que o S custou mais são do Nemotron 3.5 (ACS, DCASE, KLM e Dewey III); em três deles houve negações por `workdir` externo.
+- **Nemotron 3.5:** empate no acerto (10 contra 10). O S errou o KLM, a execução em que a caixa de areia negou o pdfsift, e o C errou a DCASE. Os quatro pares em que o S custou mais são do Nemotron 3.5 (ACS, DCASE, KLM e Dewey III). Em dois deles, ACS e KLM, a caixa de areia negou chamadas por `workdir` externo (auditado com `denials`); nos outros dois, o modelo explorou mais antes de usar o `find`.
 
 ### Medição da 1.3.0: número impresso e página do PDF (DeepSeek)
 
