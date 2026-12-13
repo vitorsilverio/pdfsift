@@ -351,3 +351,18 @@ O par que tinha piorado na rodada 6 se inverteu: o agente leu `p.25 (printed 23)
 
 - MiMo (10 armadilhas e 18 comuns), Nemotron 3.5 (1 e 18) e Nemotron 3 Ultra (3 e 17), mesmo protocolo e binário 1.1.2.
 - Depois do lote do Nemotron 3.5, o teste do `--cwd-hint` (`hint-nemo`, 5 tarefas): a mesma instrução nas duas condições, dizendo que a pasta de trabalho já é a certa, para ver se as negações por `workdir` somem. O subcomando `denials` conta as negações por execução.
+
+### Depois do corte (2026-12-13), só para o diário
+
+As filas rodaram de novo na janela de 00:00 UTC de 2026-12-13 até serem encerradas por falta de memória na máquina (não do executor). Pares completos agora: Nemotron 3 Ultra 11 armadilhas e 4 comuns, MiMo 10 e 2, Nemotron 3.5 11 e 17 (o DeepSeek já estava completo).
+
+| Modelo | Conjunto | Pares | C certas | S certas | Δ tokens | S mais barato |
+|---|---|---:|---:|---:|---:|---:|
+| Nemotron 3 Ultra | armadilhas | 11 | 7 | **11** | −64% | 11/11 |
+| Nemotron 3 Ultra | comuns | 4 | 4 | 4 | −92% | 4/4 |
+| MiMo V2.6 Flash | armadilhas | 10 | 10 | 10 | −71% | 10/10 |
+| Nemotron 3.5 Super | comuns | 17 | 16 | **17** | −41% | 13/17 |
+
+Nada contradiz o artigo: o pdfsift não errou nenhuma pergunta nova, e o padrão errou uma comum (Nemotron 3.5, página da seção 401 da lei: respondeu 4 em vez de 40).
+
+**O que aponta para melhoria:** os quatro pares comuns em que o S custou mais são todos do Nemotron 3.5 (econi, KLM albedo, NOAA-N potência a 80% e SNAP). No NOAA-N, o mais caro (82,7k contra 24,7k), o padrão é o já visto: três chamadas negadas por `workdir` externo, uma delas do pdfsift, e depois `info`, `find` e a página inteira, quando o `find` já bastava. Na SNAP o S nem chegou ao pdfsift. O teste do `--cwd-hint` (que não chegou a rodar) é o próximo passo; se as negações sumirem e o custo continuar alto, o problema passa a ser o roteiro `info` → página inteira, e a frase do snippet sobre começar pelo `find` precisa ficar mais forte.
