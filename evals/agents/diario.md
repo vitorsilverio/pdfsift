@@ -366,3 +366,29 @@ As filas rodaram de novo na janela de 00:00 UTC de 2026-12-13 até serem encerra
 Nada contradiz o artigo: o pdfsift não errou nenhuma pergunta nova, e o padrão errou uma comum (Nemotron 3.5, página da seção 401 da lei: respondeu 4 em vez de 40).
 
 **O que aponta para melhoria:** os quatro pares comuns em que o S custou mais são todos do Nemotron 3.5 (econi, KLM albedo, NOAA-N potência a 80% e SNAP). No NOAA-N, o mais caro (82,7k contra 24,7k), o padrão é o já visto: três chamadas negadas por `workdir` externo, uma delas do pdfsift, e depois `info`, `find` e a página inteira, quando o `find` já bastava. Na SNAP o S nem chegou ao pdfsift. O teste do `--cwd-hint` (que não chegou a rodar) é o próximo passo; se as negações sumirem e o custo continuar alto, o problema passa a ser o roteiro `info` → página inteira, e a frase do snippet sobre começar pelo `find` precisa ficar mais forte.
+
+### 2026-12-14: MiMo quase completo e o teste do `--cwd-hint`
+
+**Pares completos agora:** MiMo 12 armadilhas e 15 comuns, Nemotron 3.5 11 e 20, Nemotron 3 Ultra 11 e 9 (o DeepSeek já estava completo).
+
+| Modelo | Conjunto | Pares | C certas | S certas | Δ tokens | S mais barato |
+|---|---|---:|---:|---:|---:|---:|
+| MiMo V2.6 Flash | armadilhas | 12 | 12 | 12 | −73% | 12/12 |
+| MiMo V2.6 Flash | comuns | 15 | 15 | 15 | −67% | 14/15 |
+| Nemotron 3.5 Super | comuns | 20 | 19 | **20** | −39% | 15/20 |
+| Nemotron 3 Ultra | comuns | 9 | 8 | 8 | −87% | 9/9 |
+
+- **MiMo:** não caiu em nenhuma armadilha, nem com o `pdftotext`, mas pagou por isso (83k contra 22k tokens em média). É o perfil do Haiku: desconfia e gasta para se recuperar.
+- **Defeito do corretor:** o "erro" das duas condições do Ultra é `arbor-dracaena-freq`. As duas responderam `0.26%`, e o gabarito exige o texto `0,26`, com a vírgula do PDF em português. O valor está certo; o corretor é que é estrito demais com o separador decimal. Afeta C e S igualmente, então não muda nenhuma comparação, mas a tarefa deve virar `number` com `locale` que aceite os dois separadores.
+
+**O teste do `--cwd-hint`** (Nemotron 3.5, as 5 tarefas em que ele teve chamadas negadas; a mesma frase nas duas condições, dizendo que a pasta de trabalho já é a certa):
+
+| Tarefa | S sem dica (rodada 6) | S com dica | C com dica |
+|---|---|---|---|
+| KLM canal 13 | **errada** (4.45), 156,9k, pdfsift negado | certa, **26,9k** | certa, 94,0k |
+| FEDS β | certa, 67,4k | certa, **35,7k** | certa, 332,3k |
+| ACS, variação da MOE | certa, 105,2k | certa, **28,5k** | certa, 37,0k |
+| Manual, título 3.3 | certa, 82,3k | certa, **19,6k** | certa, 51,4k |
+| NASA, "Slewing Rate" | certa, 33,2k | sem resposta (cota) | errada (10), 62,2k |
+
+**Nenhuma chamada negada** nas 9 execuções com a dica (antes, KLM, FEDS β e ACS tinham negações). Com a dica, o S do Nemotron 3.5 ficou entre 20k e 36k tokens, a mesma faixa dos outros modelos, e o erro do KLM desapareceu. Isso confirma a leitura da rodada 6: o custo alto e o único erro do S no Nemotron 3.5 vinham do ambiente de teste, não do pdfsift. **Para as próximas rodadas:** o `--cwd-hint` passa a ser o padrão do protocolo, nas duas condições, desde o começo da rodada.
