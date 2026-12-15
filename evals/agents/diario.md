@@ -405,3 +405,5 @@ O Zen liberou o MiMo por volta das 01:00 UTC, e as 5 comuns que faltavam rodaram
 Empate no acerto (o MiMo, como o Haiku, não caiu nas armadilhas do `pdftotext`, mas pagou para escapar delas) e o pdfsift mais barato em 31 dos 32 pares. O único par em que o S custou mais foi a potência a 80% do NOAA-N, por menos de mil tokens (23,7k contra 22,7k), dentro da variação entre execuções.
 
 O Ultra também avançou na janela das 00:00 UTC (11 armadilhas e 11 comuns). Numa das comuns (construção nova no *Economic Indicators*), o fluxo padrão gastou 505k tokens em 27 chamadas e esgotou a cota do dia sozinho.
+
+**Fim do teste do `--cwd-hint` (2026-12-15).** A última execução (NASA, "Slewing Rate", condição S) terminou por tempo limite (600 s) sem nenhum evento do modelo: nem uma chamada, nem um token. Pelo padrão das outras, é a cota do Zen travando a requisição sem escrever o aviso no log. Pela regra do protocolo, execução sem resposta não se repete, então o teste fica com 4 pares válidos de 5, todos certos no S e sem nenhuma chamada negada.
