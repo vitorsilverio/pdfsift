@@ -392,3 +392,16 @@ Nada contradiz o artigo: o pdfsift não errou nenhuma pergunta nova, e o padrão
 | NASA, "Slewing Rate" | certa, 33,2k | sem resposta (cota) | errada (10), 62,2k |
 
 **Nenhuma chamada negada** nas 9 execuções com a dica (antes, KLM, FEDS β e ACS tinham negações). Com a dica, o S do Nemotron 3.5 ficou entre 20k e 36k tokens, a mesma faixa dos outros modelos, e o erro do KLM desapareceu. Isso confirma a leitura da rodada 6: o custo alto e o único erro do S no Nemotron 3.5 vinham do ambiente de teste, não do pdfsift. **Para as próximas rodadas:** o `--cwd-hint` passa a ser o padrão do protocolo, nas duas condições, desde o começo da rodada.
+
+### 2026-12-15: MiMo completo
+
+O Zen liberou o MiMo por volta das 01:00 UTC, e as 5 comuns que faltavam rodaram. O MiMo é a segunda série completa, depois do DeepSeek:
+
+| Conjunto | Pares | C certas | S certas | Tokens médios C | Tokens médios S | Δ | S mais barato |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| armadilhas | 12 | 12 | 12 | 83.050 | 22.043 | −73% | 12/12 |
+| comuns | 20 | 20 | 20 | 47.215 | 17.286 | −63% | 19/20 |
+
+Empate no acerto (o MiMo, como o Haiku, não caiu nas armadilhas do `pdftotext`, mas pagou para escapar delas) e o pdfsift mais barato em 31 dos 32 pares. O único par em que o S custou mais foi a potência a 80% do NOAA-N, por menos de mil tokens (23,7k contra 22,7k), dentro da variação entre execuções.
+
+O Ultra também avançou na janela das 00:00 UTC (11 armadilhas e 11 comuns). Numa das comuns (construção nova no *Economic Indicators*), o fluxo padrão gastou 505k tokens em 27 chamadas e esgotou a cota do dia sozinho.
