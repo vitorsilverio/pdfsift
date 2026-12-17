@@ -119,10 +119,9 @@
   "question": "In the species table of the Florestal urban-tree inventory (Tabela 1), what is the relative frequency (FREQUENCIA) of Dracaena spp.?",
   "gold": "0,26%",
   "score": {
-   "type": "contains",
-   "all": [
-    "0,26"
-   ]
+   "type": "number",
+   "value": 0.26,
+   "tol": 0.005
   },
   "tests": "table-cell-multipage",
   "evidence": [

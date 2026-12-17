@@ -407,3 +407,34 @@ Empate no acerto (o MiMo, como o Haiku, não caiu nas armadilhas do `pdftotext`,
 O Ultra também avançou na janela das 00:00 UTC (11 armadilhas e 11 comuns). Numa das comuns (construção nova no *Economic Indicators*), o fluxo padrão gastou 505k tokens em 27 chamadas e esgotou a cota do dia sozinho.
 
 **Fim do teste do `--cwd-hint` (2026-12-15).** A última execução (NASA, "Slewing Rate", condição S) terminou por tempo limite (600 s) sem nenhum evento do modelo: nem uma chamada, nem um token. Pelo padrão das outras, é a cota do Zen travando a requisição sem escrever o aviso no log. Pela regra do protocolo, execução sem resposta não se repete, então o teste fica com 4 pares válidos de 5, todos certos no S e sem nenhuma chamada negada.
+
+### 2026-12-17: rodada 6 completa
+
+O Nemotron 3 Ultra terminou na janela de 00:00 UTC de 2026-12-17, e com ele a rodada. Os quatro modelos rodaram as 32 tarefas (no Nemotron 3.5, uma armadilha ficou sem resposta e, pela regra, não foi repetida). Binário 1.1.2 em tudo.
+
+| Modelo | Conjunto | Pares | C certas | S certas | Tokens médios C | Tokens médios S | Δ | S mais barato | S usou pdfsift |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nemotron 3 Ultra (OpenRouter) | armadilhas | 12 | 8 | **11** | 58.665 | 27.795 | −53% | 11/12 | 12/12 |
+| Nemotron 3 Ultra (OpenRouter) | comuns | 20 | 20 | 20 | 128.760 | 18.139 | −86% | 20/20 | 20/20 |
+| DeepSeek V4.1 Flash | armadilhas | 12 | 11 | **12** | 63.315 | 19.073 | −70% | 11/12 | 12/12 |
+| DeepSeek V4.1 Flash | comuns | 20 | 20 | 20 | 39.208 | 15.793 | −60% | 19/20 | 20/20 |
+| MiMo V2.6 Flash | armadilhas | 12 | 12 | 12 | 83.050 | 22.043 | −73% | 12/12 | 12/12 |
+| MiMo V2.6 Flash | comuns | 20 | 20 | 20 | 47.215 | 17.286 | −63% | 19/20 | 20/20 |
+| Nemotron 3.5 Super | armadilhas | 11 | 10 | 10 | 92.049 | 57.011 | −38% | 7/11 | 10/11 |
+| Nemotron 3.5 Super | comuns | 20 | 19 | **20** | 69.109 | 42.155 | −39% | 15/20 | 19/20 |
+| **Total** | **armadilhas** | **47** | **41** | **45** | | | **−58%** | **41/47** | |
+| **Total** | **comuns** | **80** | **79** | **80** | | | **−67%** | **73/80** | |
+
+**O critério se cumpre na rodada inteira:** nas armadilhas, o pdfsift acertou mais (45 contra 41) e foi mais barato em 41 de 47 pares; nas comuns, não perdeu no acerto (80 contra 79) e foi mais barato em 73 de 80. O corte do artigo (2026-12-11: 33 contra 28 em 34 armadilhas, 27 contra 27 em 27 comuns, −58% e −62%) aponta na mesma direção do resultado completo.
+
+**Os dois erros do S:**
+- **Nemotron 3.5, KLM canal 13:** o pdfsift foi negado pela caixa de areia (`workdir` externo). Com o `--cwd-hint`, a mesma tarefa saiu certa com 26,9k tokens.
+- **Nemotron 3 Ultra, folio da FEDS Tabela 8:** respondeu 25 (a página do arquivo) em vez de 23 (o número impresso), depois de 113k tokens lendo páginas para achar o rodapé que o pdfsift remove. É exatamente o defeito que a 1.2.0 corrigiu (`p.25 (printed 23)` no `find`); com a 1.3.0, o DeepSeek acertou essa tarefa com 18,9k tokens.
+
+Os dois têm causa conhecida e já tratada, um no protocolo e outro no próprio pdfsift.
+
+**Corretor:** a tarefa `arbor-dracaena-freq` passou de `contains "0,26"` para `number 0.26`, que aceita os dois separadores decimais. Só mudou o par do Ultra (as duas condições responderam `0.26%`, certo); a tabela acima já está com o corretor novo. Nas rodadas anteriores, as respostas com `0,26` continuam certas.
+
+**Ambiente:** além das cotas, o OpenCode deu duas vezes "database is locked" (dois lotes em paralelo disputando o banco local dele). Foi tratado como erro de ambiente, igual à cota, e a execução foi repetida; nenhuma das duas tinha chegado a chamar o modelo.
+
+**Para a próxima rodada:** binário atual (1.3.0 ou mais nova), `--cwd-hint` nas duas condições desde o começo, e o pdfsift precisa ser medido de novo nas perguntas de página, agora com o número impresso.
