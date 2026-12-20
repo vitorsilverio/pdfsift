@@ -20,7 +20,7 @@ question) and the same task text. The baseline is therefore not restricted to "d
 | `prompt_A.md`, `prompt_B.md` | the exact instructions for a test agent; placeholders `{pdf}`, `{question}`, `{n}` inside the `<!-- task -->` block, plus `{tool_invocation}` and `{filter_note}` |
 | `make_prompts.py` | fills the prompts for the Claude agents: one file per batch and condition + `manifest.json` |
 | `score.py` | reads the runs JSONL, writes the Markdown report |
-| `run_openrouter.py` | runs free OpenRouter models as extra agents (tool-calling loop, objective logging) |
+| `run_openrouter.py`, `opencode_sandbox.py` | moved to the separate repository [pdfsift-eval](https://github.com/vitorsilverio/pdfsift-eval): they call model APIs and run tools for the model, which security scanners of the pdfsift package flag |
 | `verify_gold.py` | checks that every gold answer is in the PDF text layer (and on the stated page) |
 | `runs-dryrun.jsonl` | the Claude dry run (3 tasks per condition; see finding 048). The OpenRouter dry run produced no usable JSONL (see below) |
 
@@ -67,7 +67,9 @@ python -I evals/agents/score.py evals/agents/runs.jsonl --details --out evals/ag
 ```
 export OPENROUTER_API_KEY=...          # never printed or written by the script
 export PDFSIFT_PDFIUM=C:/.../pdfium.dll
-python -I evals/agents/run_openrouter.py --out evals/agents/runs-openrouter.jsonl \
+# run_openrouter.py lives in https://github.com/vitorsilverio/pdfsift-eval
+export PDFSIFT_REPO=../pdfsift
+python -I ../pdfsift-eval/run_openrouter.py --out evals/agents/runs-openrouter.jsonl \
     --models google/gemma-4-31b-it:free,nvidia/nemotron-3-ultra-550b-a55b:free
 ```
 
