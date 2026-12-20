@@ -15,3 +15,7 @@
 /pdfium/*
 !/pdfium/README.txt
 /pypi/
+
+# Python bytecode
+__pycache__/
+*.pyc
