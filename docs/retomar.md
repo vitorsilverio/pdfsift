@@ -14,7 +14,8 @@ Corte para o artigo (2026-12-11; rodada 6, binário 1.1.2, 4 modelos gratuitos, 
 - **1.3.0, tarefas de página (DeepSeek):** folio 54,0k → 18,9k; página do PDF da Tabela 5 18,7k contra 53,9k do padrão; tudo certo.
 
 Como rodar:
-- `python -I evals/agents/opencode_sandbox.py run --out DIR --model M TAREFAS…`, com DIR no scratchpad: `zen-<modelo>` para as armadilhas, `zc-<modelo>` para as comuns, e `oc5`/`oc5c` para o Nemotron 3 Ultra.
+- `PDFSIFT_REPO=<este repositório> python -I ../pdfsift-eval/opencode_sandbox.py run --out DIR --model M TAREFAS…`, com DIR no scratchpad: `zen-<modelo>` para as armadilhas, `zc-<modelo>` para as comuns, e `oc5`/`oc5c` para o Nemotron 3 Ultra.
+- O `opencode_sandbox.py` e o `run_openrouter.py` ficam no repositório separado `pdfsift-eval` desde 2026-12-20, para os scanners de segurança do pacote não os confundirem com o pdfsift.
 - O executor retoma de onde parou, para quando a cota acaba (lê o log do OpenCode) e limpa a caixa de areia a cada execução.
 - Modelos do OpenCode Zen, gratuitos e sem credencial: `opencode/deepseek-v4.1-flash-free`, `opencode/mimo-v2.6-flash-free`, `opencode/nemotron-3.5-super-vl-free`. A cota é por modelo e não renova às 00:00 UTC. A do OpenRouter renova.
 
