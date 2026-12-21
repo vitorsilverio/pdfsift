@@ -4,6 +4,11 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-21
+
+### Changed
+- The agent evaluation runners (`evals/agents/run_openrouter.py`, `evals/agents/opencode_sandbox.py`) moved to the separate repository [pdfsift-eval](https://github.com/vitorsilverio/pdfsift-eval). They call model APIs in a loop and run pdfsift for the model, which a security scanner of the MCP Registry entry reported as a remote-command loop; none of it was ever part of the program or its packages. The program, its output and the packages are the same as 1.3.0.
+
 ## [1.3.0] - 2026-12-10
 
 ### Changed
@@ -202,7 +207,8 @@ First alpha.
 - Debug commands `dump` (objects, marks, ActualText, structure tree, characters) and `blocks` (layout regions and blocks).
 - Prebuilt binaries for Linux, macOS and Windows (x86_64 and arm64) with PDFium bundled, on GitHub Releases, PyPI, npm and Homebrew; source on crates.io.
 
-[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/vitorsilverio/pdfsift/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/vitorsilverio/pdfsift/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/vitorsilverio/pdfsift/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/vitorsilverio/pdfsift/compare/v1.1.1...v1.1.2
