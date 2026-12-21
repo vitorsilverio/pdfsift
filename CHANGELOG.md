@@ -4,6 +4,9 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Added
+- `SECURITY.md`: how to report a vulnerability, verifiable statements about what pdfsift does and does not do (network, processes, the PDFium library, the MCP server, release verification) and the explanation of the scanner finding on 1.3.0.
+
 ## [1.4.0] - 2026-12-21
 
 ### Changed

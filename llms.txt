@@ -18,3 +18,4 @@
 - [README](https://github.com/vitorsilverio/pdfsift/blob/main/README.md): install channels, usage, comparison with pdftotext, limitations
 - [Agent Skill and AGENTS.md snippet](https://github.com/vitorsilverio/pdfsift/tree/main/integrations)
 - [Usage and output format](https://github.com/vitorsilverio/pdfsift/blob/main/docs/usage.md)
+- [Security](https://github.com/vitorsilverio/pdfsift/blob/main/SECURITY.md): what the program does and does not do, with commands to verify it; release verification; reporting; the 1.3.0 scanner finding
