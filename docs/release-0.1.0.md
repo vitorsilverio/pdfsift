@@ -27,12 +27,15 @@ Primeira release sem tokens: npm e crates.io por trusted publishing, PyPI idem. 
 
 0. **CI verde** no último commit da `main` (workflow "CI": `test` nos três sistemas e `msrv`; ver `docs/distribuicao.md`). Sem isso, não taguear. A CI cobre o que o passo 0b aproximava localmente.
 0b. Opcional, antes de empurrar: conferir que compila fora do Windows (a máquina de desenvolvimento só testa Windows; a 0.6.0 quebrou na CI por um `c_ulong`, que tem 32 bits no Windows e 64 no Unix): `rustup target add x86_64-unknown-linux-gnu aarch64-apple-darwin` uma vez, depois `cargo clippy --all-targets --target <alvo> -- -D warnings` para cada um (não precisa de linker).
-1. Subir a versão em `Cargo.toml` (e `pyproject.toml`, se ele fixar a versão), atualizar o `CHANGELOG.md`, commit na `main`.
+1. Subir a versão em `Cargo.toml`, `Cargo.lock`, `README.md`, `llms.txt` e `server.json` (as três ocorrências), atualizar o `CHANGELOG.md`, commit na `main`.
 2. Ensaio opcional: PR com `pr-run-mode = "upload"` (+ `dist generate`), fechado sem merge.
 3. `git tag vX.Y.Z && git push origin vX.Y.Z`: GitHub Release, Homebrew e npm.
 4. Workflow "PyPI" manual na `main`, com `publish` marcado.
 5. Workflow "crates.io" manual na `main`, com `publish` marcado (trusted publishing).
-6. Conferir cada canal.
+   Disparar os dois com `--ref main`, **não com a tag**: o environment `crates-io` só aceita a `main`, e disparar na tag falhou na 1.3.0 e na 1.4.0 ("not allowed to deploy to crates-io due to environment protection rules"). A `main` precisa estar no commit da tag.
+   `gh workflow run crates.yml --ref main -f publish=true && gh workflow run pypi.yml --ref main -f publish=true`
+6. Conferir cada canal. Se o "Release" falhar com um job `cancelled` e a anotação "The job was not acquired by Runner of type hosted" (falta de runner macOS arm64 no GitHub, aconteceu na 1.4.0), `gh run rerun <id> --failed` resolve: o npm e o Homebrew só publicam depois que todos os builds passam.
+7. Registro MCP: `mcp-publisher publish` na raiz (`C:\Users\user\tools\mcp-publisher\mcp-publisher.exe`), só depois de a versão estar no npm e no PyPI. Se der 401 `token_expired`: `mcp-publisher login github` (fluxo de dispositivo, interativo).
 
 ## Registro da preparação
 
