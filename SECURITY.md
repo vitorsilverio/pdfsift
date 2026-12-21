@@ -35,10 +35,9 @@ The command line writes only to stdout, to the `-o` file, and to the images dire
 
 **Release integrity.**
 - GitHub build attestations are generated for the release archives: `github-attestations = true` in `dist-workspace.toml`, and the `Attest` step (`actions/attest`) in `.github/workflows/release.yml`. Verify a downloaded archive with `gh attestation verify <file> --repo vitorsilverio/pdfsift`.
-- npm (`@vitorsilverio/pdfsift`) is published from `.github/workflows/release.yml` (`publish-npm`) through npm trusted publishing (OIDC, `id-token: write`, no stored npm token in that step).
+- npm (`@vitorsilverio/pdfsift`) is published from `.github/workflows/release.yml` (`publish-npm`) through npm trusted publishing (OIDC, `id-token: write`, no stored npm token in that step), which signs a provenance statement linking the package to that workflow run (1.4.0 has one: `dist.attestations` in `npm view @vitorsilverio/pdfsift@1.4.0 --json`). After installing, `npm audit signatures` checks it.
 - PyPI (`pdfsift`) is published from `.github/workflows/pypi.yml` with `pypa/gh-action-pypi-publish` and trusted publishing (`id-token: write`, no API token).
 - crates.io (`pdfsift`) is published from `.github/workflows/crates.yml` with `rust-lang/crates-io-auth-action` (trusted publishing, no stored token).
-- Not claimed here: the workflows contain no explicit npm `--provenance` flag, so this document does not say what `npm audit signatures` will show.
 
 **The bundled PDFium is pinned and checked.** `scripts/bundle-pdfium.sh` fixes the build (`TAG="chromium/8179"`, from [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)) and a SHA-256 for each platform's archive, fails on a mismatch, and additionally runs `gh attestation verify ... --repo bblanchon/pdfium-binaries` when `gh` is installed and authenticated. The same pinned build is what `src/engine.rs` (`PDFIUM_BUILD`) expects.
 
