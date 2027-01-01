@@ -51,7 +51,7 @@ Be conservative: when unsure, there are no columns (one region). A table must ne
 
 ## Page furniture (stage 5, finding 008)
 
-Candidates are only the **edge rows** of a page (topmost and bottommost page-wide row, `columns::rows`), cut into segments at gaps > `SEGMENT_GAP`. Every rule needs the edge row to be vertically isolated (`ISOLATION`). A segment is furniture when:
+Candidates are only the **edge rows** of a page (topmost and bottommost page-wide row, `columns::rows`), cut into segments at gaps > `SEGMENT_GAP`. Every rule needs the edge row to be vertically isolated (`ISOLATION`) and not to be a row of the body (`body_rows`: it steps like the rows next to it, and is on their columns or has numbers that do not follow the page; finding 060). A segment is furniture when:
 
 1. **repeated**: same text with digit runs masked (`1/3` = `2/3`, dates), same size, baseline within `POS_TOL`, left/right/centre (or mirrored) within `X_TOL`, on at least half of the pages and on at least 2;
 2. **page-number**: a lone number (arabic, roman, `n/N`) whose value − page index equals that of a lone number on another page's edge row (LaTeX: footer on page 1, header later). Single-page document: only an arabic `1` alone in its edge row, `SINGLE_PAGE_ISOLATION` away from the text;

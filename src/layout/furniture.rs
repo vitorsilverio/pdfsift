@@ -31,11 +31,15 @@
 //!   pagination (see [`Hint`], the extension point for marked content).
 //!
 //! Every rule except the artifact hint also requires the edge row to be vertically
-//! isolated from the rest of the page ([`ISOLATION`]). Being conservative here
+//! isolated from the rest of the page ([`ISOLATION`]) and not to be a row of the body
+//! itself ([`body_rows`], achado 060): in a table with generous row padding every row is
+//! isolated, and the first or last one of a page can repeat with other digits. Being conservative here
 //! keeps body text: a word is only removed with positive evidence, never because it
 //! happens to be at the top of the page (titles on page 1 stay).
 //!
 //! Pure functions over our own types, unit-tested with synthetic words.
+
+use std::collections::BTreeMap;
 
 use super::columns::{self, Row};
 use super::group::SIZE_TOL;
@@ -88,6 +92,24 @@ pub const MAX_STACK: usize = 3;
 /// journal / volume / copyright lines 3-8, arXiv conference and author lines 9-12
 /// (repeated labels), the Zenodo footnote with the DOI 68.
 pub const CONTENT_MIN_WORDS: usize = 15;
+
+/// An edge row steps like the body when it is at most this many times farther from the
+/// next row than the following rows are from each other. Rows of one table: 1.00 (achado
+/// 060); a running head or foot stands apart from the text by more than its own pitch.
+pub const PITCH_RATIO: f32 = 1.25;
+
+/// Rows after the edge row that tell the pitch and the columns of the body next to it. A
+/// row of a table with wrapped, vertically centred cells is up to 3 baselines.
+pub const BODY_ROWS: usize = 6;
+
+/// An edge row with this many segments on columns of the rows next to it is a table row.
+/// Two are not enough: a title at the left margin and a page number at the right one line
+/// up with any table as wide as the text.
+pub const MIN_COLUMNS: usize = 3;
+
+/// Baselines of one table row (cells centred vertically beside a wrapped one) are at most
+/// this far apart (em): below the smallest line pitch of the corpus, 1.15 em.
+pub const SAME_ROW_STEP: f32 = 1.0;
 
 /// Why a word was taken out of the reading order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -169,6 +191,9 @@ struct Segment {
     size: f32,
     masked: String,
     number: Option<(Numeral, i64)>,
+    /// The values of the runs that [`mask`] hides, left to right; `None` for a run too
+    /// long to be a page number.
+    values: Vec<Option<i64>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -184,6 +209,15 @@ struct Edge {
     step_max_em: f32,
     /// The edge row stands alone (no stack of rows around it).
     single: bool,
+    baseline: f32,
+    size: f32,
+    /// The top edge of the page, not the bottom one.
+    top: bool,
+    /// The rows next to it are as far from each other as it is from them
+    /// ([`PITCH_RATIO`]), so its isolation does not set it apart.
+    steps_like_body: bool,
+    /// Its segments are on the columns of the rows next to it ([`MIN_COLUMNS`]).
+    on_columns: bool,
     segments: Vec<usize>,
 }
 
@@ -244,22 +278,35 @@ pub fn detect(pages: &[PageWords]) -> Vec<Vec<Option<Reason>>> {
                 ids.push(segs.len());
                 segs.push(make_segment(pi, page_edges.len(), p.words, words));
             }
+            // The rows after the edge row (or its stack), away from the edge.
+            let top = ni.is_some_and(|x| x > inner);
+            let next: Vec<&Row> = match ni {
+                Some(x) if top => rows[x..].iter().take(BODY_ROWS).collect(),
+                Some(x) => rows[..=x].iter().rev().take(BODY_ROWS).collect(),
+                None => Vec::new(),
+            };
             page_edges.push(Edge {
                 isolated,
                 step_max_em,
                 single: depth == 1,
+                baseline: row.baseline,
+                size: row_size(p.words, row),
+                top,
+                steps_like_body: steps_like_body(&rows[inner], &next),
+                on_columns: on_columns(p.words, &segs, &ids, &next),
                 segments: ids,
             });
         }
         edges.push(page_edges);
     }
 
+    let body = body_rows(&segs, &edges, pages);
     let n = pages.len();
     let min_support = n.div_ceil(2).max(2);
     let mut reason: Vec<Option<Reason>> = vec![None; segs.len()];
     for (si, s) in segs.iter().enumerate() {
         let edge = &edges[s.page][s.edge];
-        if !edge.isolated {
+        if !edge.isolated || body[s.page][s.edge] {
             continue;
         }
         // Repeated: distinct pages with a matching segment (this one included).
@@ -281,6 +328,7 @@ pub fn detect(pages: &[PageWords]) -> Vec<Vec<Option<Reason>>> {
         let confirmed = segs.iter().any(|t| {
             t.page != s.page
                 && edges[t.page][t.edge].isolated
+                && !body[t.page][t.edge]
                 && t.number
                     .is_some_and(|(k, v)| k == kind && v - page_number(pages, t.page) == offset)
         });
@@ -298,9 +346,9 @@ pub fn detect(pages: &[PageWords]) -> Vec<Vec<Option<Reason>>> {
     }
 
     // The rest of an isolated edge row that holds furniture is furniture too.
-    for page_edges in &edges {
-        for e in page_edges {
-            if e.isolated && e.segments.iter().any(|&s| reason[s].is_some()) {
+    for (page_edges, body) in edges.iter().zip(&body) {
+        for (e, &body) in page_edges.iter().zip(body) {
+            if e.isolated && !body && e.segments.iter().any(|&s| reason[s].is_some()) {
                 for &s in &e.segments {
                     reason[s].get_or_insert(Reason::SharedRow);
                 }
@@ -324,6 +372,163 @@ pub fn detect(pages: &[PageWords]) -> Vec<Vec<Option<Reason>>> {
     }
     keep_first_content(pages, &mut out);
     out
+}
+
+/// Whether the edge row `row` is no farther from the first of the rows `next` to it than
+/// [`PITCH_RATIO`] times the widest step between those rows.
+fn steps_like_body(row: &Row, next: &[&Row]) -> bool {
+    let Some(first) = next.first() else {
+        return false;
+    };
+    let pitch = next
+        .windows(2)
+        .map(|p| (p[0].baseline - p[1].baseline).abs())
+        .fold(0.0f32, f32::max);
+    (row.baseline - first.baseline).abs() <= PITCH_RATIO * pitch
+}
+
+/// Whether at least [`MIN_COLUMNS`] segments of an edge row, and two thirds of them,
+/// share the left, right or centre x of a segment of the rows `next` to it.
+fn on_columns(words: &[Word], segs: &[Segment], ids: &[usize], next: &[&Row]) -> bool {
+    if ids.len() < MIN_COLUMNS {
+        return false;
+    }
+    let cells: Vec<(f32, f32)> = next
+        .iter()
+        .flat_map(|row| segments(words, row))
+        .map(|ids| extent(words, &ids))
+        .collect();
+    let aligned = ids
+        .iter()
+        .filter_map(|&i| segs.get(i))
+        .filter(|s| {
+            let tol = X_TOL * s.size;
+            cells.iter().any(|&c| same_x((s.left, s.right), c, tol))
+        })
+        .count();
+    aligned >= MIN_COLUMNS && 3 * aligned >= 2 * ids.len()
+}
+
+/// How the numbers of a segment change on the pages that repeat it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Change {
+    /// The same numbers, or none.
+    Same,
+    /// Every number that changes, changes by as much as the page does (`Página 3 de 10`).
+    WithPage,
+    /// Another way: a value, not a page number.
+    Otherwise,
+}
+
+fn change(s: &Segment, t: &Segment, pages: &[PageWords]) -> Change {
+    if s.values == t.values && !s.values.contains(&None) {
+        return Change::Same;
+    }
+    let delta = page_number(pages, t.page) - page_number(pages, s.page);
+    let follows = s.values.len() == t.values.len()
+        && s.values.iter().zip(&t.values).all(|(a, b)| match (a, b) {
+            (Some(a), Some(b)) => a == b || b.checked_sub(*a) == Some(delta),
+            _ => false,
+        });
+    if follows {
+        Change::WithPage
+    } else {
+        Change::Otherwise
+    }
+}
+
+/// Edge rows that are rows of the body: `[page][edge]` (achado 060). A table whose rows
+/// are padded (24 pt apart at 7 pt) has isolated rows from top to bottom, so its header or
+/// last row at a page edge looked like a running head, and a data row was lost when the
+/// edge row of another page had the same text with other digits.
+///
+/// Only a row that [`Edge::steps_like_body`] can be one. It is when
+/// - its segments are on the columns of the rows next to it ([`Edge::on_columns`]), which
+///   also keeps a table header that repeats word for word, and none of them is a page
+///   number (`Oficina | Ordens | Página 3 de 10`, one row above the table); or
+/// - its numbers change from page to page, and not with the page number in any segment of
+///   the row: a running title changes beside a page number that does (`Art. 12 … 45`).
+///
+/// A row less than [`SAME_ROW_STEP`] from one of these is part of the same table row. Last,
+/// the pages that repeat a row decide together, so that a page where the table has a single
+/// row does not lose what the others keep.
+fn body_rows(segs: &[Segment], edges: &[Vec<Edge>], pages: &[PageWords]) -> Vec<Vec<bool>> {
+    let mut by_text: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (i, s) in segs.iter().enumerate() {
+        by_text.entry(&s.masked).or_default().push(i);
+    }
+    // The segments of other pages that repeat segment `i`.
+    let twins = |i: usize| {
+        let s = &segs[i];
+        by_text
+            .get(s.masked.as_str())
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(move |&k| segs[k].page != s.page && same_furniture(s, &segs[k], pages))
+    };
+    let values_change = |e: &Edge| {
+        let mut otherwise = false;
+        for &i in &e.segments {
+            let changes = || twins(i).map(|k| change(&segs[i], &segs[k], pages));
+            if changes().any(|c| c == Change::WithPage) {
+                return false;
+            }
+            otherwise |=
+                changes().any(|c| c == Change::Otherwise) && !changes().any(|c| c == Change::Same);
+        }
+        otherwise
+    };
+    // A page number: a segment whose numbers follow the page on every page that repeats it.
+    let numbered = |e: &Edge| {
+        e.segments.iter().any(|&i| {
+            let mut changes = twins(i).map(|k| change(&segs[i], &segs[k], pages));
+            changes.next() == Some(Change::WithPage) && changes.all(|c| c == Change::WithPage)
+        })
+    };
+    let mut body: Vec<Vec<bool>> = edges
+        .iter()
+        .map(|es| {
+            es.iter()
+                .map(|e| e.steps_like_body && (e.on_columns && !numbered(e) || values_change(e)))
+                .collect()
+        })
+        .collect();
+    if !body.iter().flatten().any(|&b| b) {
+        return body;
+    }
+    for (es, body) in edges.iter().zip(&mut body) {
+        let found = body.clone();
+        for (e, b) in es.iter().zip(body.iter_mut()) {
+            *b |= es.iter().zip(&found).any(|(f, &in_body)| {
+                in_body
+                    && f.top == e.top
+                    && (f.baseline - e.baseline).abs() <= SAME_ROW_STEP * f.size.max(e.size)
+            });
+        }
+    }
+    edges
+        .iter()
+        .zip(&body)
+        .map(|(es, own)| {
+            es.iter()
+                .zip(own)
+                .map(|(e, &own)| {
+                    let votes = e.segments.iter().flat_map(|&i| twins(i));
+                    let (mut yes, mut all) = (0, 0);
+                    for k in votes {
+                        all += 1;
+                        yes += usize::from(body[segs[k].page][segs[k].edge]);
+                    }
+                    if all == 0 {
+                        own
+                    } else {
+                        2 * yes > all || own && 2 * yes == all
+                    }
+                })
+                .collect()
+        })
+        .collect()
 }
 
 /// A repeated footer that carries real content (a footnote with a DOI, a data
@@ -454,6 +659,21 @@ fn segments(words: &[Word], row: &Row) -> Vec<Vec<usize>> {
     out
 }
 
+/// Left and right x of some words.
+fn extent(words: &[Word], ids: &[usize]) -> (f32, f32) {
+    ids.iter()
+        .map(|&i| &words[i].bbox)
+        .fold((f32::INFINITY, f32::NEG_INFINITY), |(l, r), b| {
+            (l.min(b.left), r.max(b.right))
+        })
+}
+
+/// The same left, right or centre x.
+fn same_x(a: (f32, f32), b: (f32, f32), tol: f32) -> bool {
+    let near = |a: f32, b: f32| (a - b).abs() <= tol;
+    near(a.0, b.0) || near(a.1, b.1) || near((a.0 + a.1) / 2.0, (b.0 + b.1) / 2.0)
+}
+
 fn make_segment(page: usize, edge: usize, words: &[Word], ids: Vec<usize>) -> Segment {
     let mut text = String::new();
     let (mut left, mut right, mut size) = (f32::INFINITY, f32::NEG_INFINITY, 0.0f32);
@@ -477,6 +697,7 @@ fn make_segment(page: usize, edge: usize, words: &[Word], ids: Vec<usize>) -> Se
         size,
         masked: mask(&text),
         number: numeral(&text),
+        values: values(&text),
         words: ids,
     }
 }
@@ -498,6 +719,18 @@ fn mask(text: &str) -> String {
         }
     }
     out
+}
+
+/// The values of the runs of digits of `text` (or of a lone roman numeral) that [`mask`]
+/// replaces; `None` for a run longer than a page number ([`is_digits`]).
+fn values(text: &str) -> Vec<Option<i64>> {
+    if let Some(v) = roman(text.trim()) {
+        return vec![Some(v)];
+    }
+    text.split(|c: char| !c.is_ascii_digit())
+        .filter(|run| !run.is_empty())
+        .map(|run| is_digits(run).then(|| run.parse().ok()).flatten())
+        .collect()
 }
 
 /// The value of a lone page number: `7`, `- 7 -`, `7/12`, `vii`. Decorations are
@@ -593,14 +826,10 @@ fn same_furniture(s: &Segment, t: &Segment, pages: &[PageWords]) -> bool {
         return false;
     }
     let tol = X_TOL * size;
-    let near = |a: f32, b: f32| (a - b).abs() <= tol;
-    let centre = |l: f32, r: f32| (l + r) / 2.0;
-    if near(s.left, t.left)
-        || near(s.right, t.right)
-        || near(centre(s.left, s.right), centre(t.left, t.right))
-    {
+    if same_x((s.left, s.right), (t.left, t.right), tol) {
         return true;
     }
+    let near = |a: f32, b: f32| (a - b).abs() <= tol;
     let wt = pages.get(t.page).map_or(0.0, |p| p.width);
     near(s.left, wt - t.right) || near(s.right, wt - t.left)
 }
@@ -832,6 +1061,117 @@ mod tests {
                 ws.extend(line("Valor", 300.0, 60.0, 10.0));
                 ws.extend(body(72.0, 20, &format!("p{p}")));
                 ws
+            })
+            .collect();
+        assert!(none(&run(&pages)));
+    }
+
+    /// A table with rows 2.25 em apart: `rows` rows of 4 cells from `base` down. Every
+    /// row is isolated, and its numbers are a function of the row and the page.
+    fn padded_table(base: f32, rows: usize, page: usize) -> Vec<Word> {
+        (0..rows)
+            .flat_map(|i| {
+                let y = base + 18.0 * i as f32;
+                let n = 41 * page + i;
+                let mut ws = line(&format!("{}", 100 + n), 72.0, y, 8.0);
+                ws.extend(line("Prensas", 180.0, y, 8.0));
+                ws.extend(line(
+                    &format!("{},{}", 10 + 7 * n % 80, 10 + n),
+                    300.0,
+                    y,
+                    8.0,
+                ));
+                ws.extend(line("Encerrada", 420.0, y, 8.0));
+                ws
+            })
+            .collect()
+    }
+
+    /// achado 060: the first and the last row of a padded table repeat on every page with
+    /// other digits, and so does its header. None of them is furniture, not even on a last
+    /// page with a single row, where nothing below it tells the pitch.
+    #[test]
+    fn rows_of_a_padded_table_at_the_page_edges_are_kept() {
+        let head = |y: f32| {
+            let mut ws = line("Ordem", 72.0, y, 8.0);
+            ws.extend(line("Setor", 180.0, y, 8.0));
+            ws.extend(line("Horas", 300.0, y, 8.0));
+            ws.extend(line("Estado", 420.0, y, 8.0));
+            ws
+        };
+        let mut pages: Vec<Vec<Word>> = (1..=3)
+            .map(|p| {
+                let mut ws = head(60.0);
+                ws.extend(padded_table(78.0, 40, p));
+                ws
+            })
+            .collect();
+        assert!(none(&run(&pages)));
+        let mut last = head(60.0);
+        last.extend(padded_table(78.0, 1, 4));
+        pages.push(last);
+        assert!(none(&run(&pages)));
+    }
+
+    /// The same table with a head on its columns and a foot, each one row away: their page
+    /// numbers tell them from rows of the table.
+    #[test]
+    fn a_numbered_head_or_foot_one_row_from_a_padded_table_is_furniture() {
+        let pages: Vec<Vec<Word>> = (1..=4)
+            .map(|p| {
+                let mut ws = line("Oficina", 72.0, 60.0, 8.0);
+                ws.extend(line("Ordens", 180.0, 60.0, 8.0));
+                ws.extend(line(&format!("Página {p} de 4"), 420.0, 60.0, 8.0));
+                ws.extend(padded_table(78.0, 38, p));
+                ws.extend(line(&format!("{p}"), 290.0, 78.0 + 18.0 * 38.0, 8.0));
+                ws
+            })
+            .collect();
+        for (ws, r) in pages.iter().zip(&run(&pages)) {
+            let f: Vec<String> = furniture(ws, r).into_iter().map(|(t, _)| t).collect();
+            assert_eq!(f.len(), 7, "{f:?}");
+            assert_eq!(f[..2], ["Oficina", "Ordens"]);
+        }
+    }
+
+    /// Double-spaced text: a running title whose own number changes (`Art. 12`) is known by
+    /// the page number beside it, chapter-page numbers (`3-12`) by the pages of the chapter.
+    #[test]
+    fn heads_of_double_spaced_text_are_furniture() {
+        let text = |p: usize| {
+            (0..30)
+                .flat_map(|i| {
+                    let y = 90.0 + 20.0 * i as f32;
+                    line(&format!("p{p} linha {i} de texto corrido"), 72.0, y, 10.0)
+                })
+                .collect::<Vec<Word>>()
+        };
+        let pages: Vec<Vec<Word>> = (1..=6)
+            .map(|p| {
+                let mut ws = line(&format!("Art. {}", 12 + 5 * p), 72.0, 70.0, 10.0);
+                ws.extend(line(&format!("{p}"), 500.0, 70.0, 10.0));
+                ws.extend(text(p));
+                let (chapter, n) = (1 + p / 4, 1 + p % 4);
+                ws.extend(line(&format!("{chapter}-{n}"), 290.0, 690.0, 10.0));
+                ws
+            })
+            .collect();
+        for (ws, r) in pages.iter().zip(&run(&pages)) {
+            assert_eq!(furniture(ws, r).len(), 4, "{:?}", furniture(ws, r));
+        }
+    }
+
+    /// The last line of a loose list, alone in its row: its number is not the page's.
+    #[test]
+    fn the_last_item_of_a_loose_list_is_kept() {
+        let pages: Vec<Vec<Word>> = (0..3)
+            .map(|p| {
+                (0..12)
+                    .flat_map(|i| {
+                        let y = 60.0 + 20.0 * i as f32;
+                        line(&format!("Medidor {}", 200 + 12 * p + i), 72.0, y, 10.0)
+                    })
+                    .collect()
             })
             .collect();
         assert!(none(&run(&pages)));
