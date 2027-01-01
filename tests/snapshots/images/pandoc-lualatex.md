@@ -44,13 +44,12 @@ Imagens pequenas também aparecem dentro de células de tabela e no meio de uma 
 ao lado da palavra que ele ilustra. A tabela abaixo usa dois ícones, cada um repetido mais
 
 <!-- page: 3 -->
-```
-Produtor    Gera tags  Resultado
-LaTeX       não
-Typst       sim
-LibreOffice  opcional
-Chrome      sim
-```
+| Produtor | Gera tags | Resultado |
+|---|---|---|
+| LaTeX | não | |
+| Typst | sim | |
+| LibreOffice | opcional | |
+| Chrome | sim | |
 
 ![](pandoc-lualatex_assets/p003-01.png)
 

@@ -92,6 +92,8 @@ const EXPECTED: &[(&str, usize)] = &[
     // A display fraction and a ruled table, no figure (achado 039).
     ("generated/loose-layout/out/chrome.pdf", 0),
     ("generated/tables-paged/out/chrome.pdf", 0),
+    // Filled cells, empty ones among them (achado 059).
+    ("generated/blank-columns/out/handmade.pdf", 0),
     // ACM: one raster figure, stays an image object.
     ("third-party/arxiv/2502.12447v3.pdf", 0),
     // Word Fig. 2 (vector form); Fig. 1 is a JPEG.
