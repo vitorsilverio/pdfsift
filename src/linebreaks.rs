@@ -353,7 +353,7 @@ fn starts_block(rest: &str) -> bool {
         '-' | '+' | '*' if blank_after => true,
         '`' if rest.starts_with("```") => true,
         '[' => true, // `[^1]:` and `[x]:` definitions; escaped brackets start with `\`
-        '1'..='9' | '0' => {
+        '0'..='9' => {
             let digits = rest.chars().take_while(char::is_ascii_digit).count();
             let mut after = rest[digits..].chars();
             digits <= 9
