@@ -4,13 +4,13 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
-### Fixed
-- The first or last row of a table is no longer lost when the table reaches the top or the bottom of the page. In a table with padded rows every row is as isolated as a running head, so a row that another page repeats at the same place (a header, or a data row that differs only in its digits) was taken for a page header or footer. An edge row that steps like the rows next to it now stays when it is on their columns, or when its numbers change from page to page and do not follow the page number. Running heads and feet with a page number are left out as before, also one row away from a table.
+## [1.4.1] - 2027-01-01
 
 ### Added
 - `SECURITY.md`: how to report a vulnerability, verifiable statements about what pdfsift does and does not do (network, processes, the PDFium library, the MCP server, release verification) and the explanation of the scanner finding on 1.3.0.
 
 ### Fixed
+- The first or last row of a table is no longer lost when the table reaches the top or the bottom of the page. In a table with padded rows every row is as isolated as a running head, so a row that another page repeats at the same place (a header, or a data row that differs only in its digits) was taken for a page header or footer. An edge row that steps like the rows next to it now stays when it is on their columns, or when its numbers change from page to page and do not follow the page number. Running heads and feet with a page number are left out as before, also one row away from a table.
 - Tables: a column with a header and no value on the page (`Visto` left blank, a wide report whose `LACRE` applies to a few rows only) no longer turns the whole table into a code block: it comes out as a grid with that column empty. Before, its boundaries had no row with text on both sides and were rejected. Accepted only when the first row has a label in every column but the first, a cell gap away from the labels beside it, and the columns with values around it pass the usual test.
 - Tables with a filled rectangle per cell (JasperReports) and three empty cells or more were taken for a vector figure, so the page's table came out as a picture and its text was lost from the Markdown (kept as a comment with `--no-images`). Empty cells of a row that has three cells with text or more no longer count as shapes of a drawing. A row of totals drawn that way comes out as text too.
 
@@ -217,7 +217,8 @@ First alpha.
 - Debug commands `dump` (objects, marks, ActualText, structure tree, characters) and `blocks` (layout regions and blocks).
 - Prebuilt binaries for Linux, macOS and Windows (x86_64 and arm64) with PDFium bundled, on GitHub Releases, PyPI, npm and Homebrew; source on crates.io.
 
-[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/vitorsilverio/pdfsift/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/vitorsilverio/pdfsift/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/vitorsilverio/pdfsift/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/vitorsilverio/pdfsift/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/vitorsilverio/pdfsift/compare/v1.1.2...v1.2.0
