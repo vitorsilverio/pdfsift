@@ -4,6 +4,9 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 
 ## [Unreleased]
 
+### Fixed
+- The first or last row of a table is no longer lost when the table reaches the top or the bottom of the page. In a table with padded rows every row is as isolated as a running head, so a row that another page repeats at the same place (a header, or a data row that differs only in its digits) was taken for a page header or footer. An edge row that steps like the rows next to it now stays when it is on their columns, or when its numbers change from page to page and do not follow the page number. Running heads and feet with a page number are left out as before, also one row away from a table.
+
 ### Added
 - `SECURITY.md`: how to report a vulnerability, verifiable statements about what pdfsift does and does not do (network, processes, the PDFium library, the MCP server, release verification) and the explanation of the scanner finding on 1.3.0.
 

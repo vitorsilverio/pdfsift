@@ -87,6 +87,10 @@ const EXPECTED: &[(&str, usize)] = &[
     ("generated/tables-ii/out/libreoffice-tagged.pdf", 0),
     ("generated/tables-ii/out/pandoc-lualatex.pdf", 0),
     ("generated/tables-ii/out/pandoc-typst.pdf", 0),
+    ("generated/edge-rows/out/wide.pdf", 0),
+    ("generated/edge-rows/out/narrow.pdf", 0),
+    ("generated/edge-rows/out/heads.pdf", 0),
+    ("generated/edge-rows/out/close.pdf", 0),
     ("generated/right-intrusion/out/pandoc-lualatex.pdf", 0),
     ("generated/rotation/out/handmade.pdf", 0),
     // A display fraction and a ruled table, no figure (achado 039).
