@@ -7,6 +7,10 @@ All notable changes to pdfsift are documented here. The format follows [Keep a C
 ### Added
 - `SECURITY.md`: how to report a vulnerability, verifiable statements about what pdfsift does and does not do (network, processes, the PDFium library, the MCP server, release verification) and the explanation of the scanner finding on 1.3.0.
 
+### Fixed
+- Tables: a column with a header and no value on the page (`Visto` left blank, a wide report whose `LACRE` applies to a few rows only) no longer turns the whole table into a code block: it comes out as a grid with that column empty. Before, its boundaries had no row with text on both sides and were rejected. Accepted only when the first row has a label in every column but the first, a cell gap away from the labels beside it, and the columns with values around it pass the usual test.
+- Tables with a filled rectangle per cell (JasperReports) and three empty cells or more were taken for a vector figure, so the page's table came out as a picture and its text was lost from the Markdown (kept as a comment with `--no-images`). Empty cells of a row that has three cells with text or more no longer count as shapes of a drawing. A row of totals drawn that way comes out as text too.
+
 ## [1.4.0] - 2026-12-21
 
 ### Changed

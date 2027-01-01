@@ -52,6 +52,13 @@ pub const SHAPE_MIN: f32 = 2.0;
 /// background holds the labels). Table backgrounds, row shading, code and highlight boxes
 /// all hold text, so they count 0.
 pub const MIN_INK_SHAPES: usize = 3;
+/// A row of cell backgrounds (same top and bottom, each touching the next) is a table row
+/// when at least this many of them hold text: its empty cells are not bars (achado 059, a
+/// JasperReports statement: 16 or 17 of 18 cells of a data row hold text, 12 of 18 of the row of
+/// totals). Bars of a chart stand apart or differ in height.
+pub const MIN_ROW_CELLS: usize = 3;
+/// Edges of two cell backgrounds of one row agree within this (pt); JasperReports: 0.0.
+pub const CELL_EDGE_TOL: f32 = 1.0;
 /// A text block is a label of the figure when at least this share of its box lies in
 /// the figure's region.
 pub const LABEL_OVERLAP: f32 = 0.5;
@@ -268,6 +275,28 @@ fn prose_lines(page: &Page, r: &Rect, em: f32) -> usize {
         .count()
 }
 
+/// The shapes of `shapes` (box, holds text) that hold no text and are not a cell of a
+/// table row ([`MIN_ROW_CELLS`]).
+fn ink_shapes(shapes: &[(Rect, bool)]) -> usize {
+    let near = |a: f32, b: f32| (a - b).abs() <= CELL_EDGE_TOL;
+    let mut ink = 0;
+    let mut all = shapes.to_vec();
+    all.sort_by(|a, b| a.0.top.total_cmp(&b.0.top));
+    for tops in all.chunk_by_mut(|a, b| near(a.0.top, b.0.top)) {
+        tops.sort_by(|a, b| a.0.bottom.total_cmp(&b.0.bottom));
+        for row in tops.chunk_by_mut(|a, b| near(a.0.bottom, b.0.bottom)) {
+            row.sort_by(|a, b| a.0.left.total_cmp(&b.0.left));
+            for cells in row.chunk_by(|a, b| near(a.0.right, b.0.left)) {
+                let filled = cells.iter().filter(|c| c.1).count();
+                if filled < MIN_ROW_CELLS {
+                    ink += cells.len() - filled;
+                }
+            }
+        }
+    }
+    ink
+}
+
 /// The form object every word of the block is drawn in (achado 012).
 fn block_form(b: &Block) -> Option<u32> {
     let mut words = b.lines.iter().flat_map(|l| &l.words);
@@ -404,12 +433,16 @@ pub fn detect(page: &Page, drawings: &[Drawing], tags: &FigureTags) -> Vec<Regio
         let Some(rect) = rect.filter(|r| small(r)) else {
             continue;
         };
-        let ink = members
+        let shapes: Vec<(Rect, bool)> = members
             .iter()
-            .map(|&k| &drawings[k].rect)
+            .map(|&k| drawings[k].rect)
             .filter(|r| r.width() >= SHAPE_MIN * em && r.height() >= SHAPE_MIN * em)
-            .filter(|r| !word_centers.iter().any(|&(x, y)| contains_point(r, x, y)))
-            .count();
+            .map(|r| {
+                let text = word_centers.iter().any(|&(x, y)| contains_point(&r, x, y));
+                (r, text)
+            })
+            .collect();
+        let ink = ink_shapes(&shapes);
         let labels = word_centers
             .iter()
             .filter(|&&(x, y)| contains_point(&rect, x, y))
@@ -711,6 +744,38 @@ mod tests {
         }
         let p = page(blocks);
         assert!(detect(&p, &d, &FigureTags::new()).is_empty());
+    }
+
+    /// Rows of touching cell backgrounds, `text[row][col]` telling which hold text.
+    fn cells(text: &[&[bool]]) -> (Vec<Drawing>, Vec<Block>) {
+        let (mut d, mut blocks) = (Vec::new(), Vec::new());
+        for (i, row) in text.iter().enumerate() {
+            for (k, &t) in row.iter().enumerate() {
+                let (x, y) = (100.0 + 50.0 * k as f32, 100.0 + 30.0 * i as f32);
+                d.push(path(d.len(), (x, y, x + 50.0, y + 30.0)));
+                if t {
+                    blocks.push(block("42", x + 10.0, y + 18.0, 10.0));
+                }
+            }
+        }
+        (d, blocks)
+    }
+
+    /// achado 059: the empty cells of a table row (an empty column, a row of totals) are
+    /// not bars.
+    #[test]
+    fn empty_cells_of_a_table_row_are_not_ink() {
+        let t = true;
+        let f = false;
+        let column: &[&[bool]] = &[&[t, t, t, t], &[t, t, f, t], &[t, t, f, t], &[t, t, f, t]];
+        let totals: &[&[bool]] = &[&[t, f, f, f, t, t, f]];
+        for text in [column, totals] {
+            let (d, blocks) = cells(text);
+            assert!(detect(&page(blocks), &d, &FigureTags::new()).is_empty());
+        }
+        // Too few cells with text to be a row: shapes of a drawing, as before.
+        let (d, blocks) = cells(&[&[t, f, f, f, t, f, f]]);
+        assert_eq!(detect(&page(blocks), &d, &FigureTags::new()).len(), 1);
     }
 
     #[test]

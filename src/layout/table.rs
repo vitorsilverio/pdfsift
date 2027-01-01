@@ -1251,24 +1251,74 @@ fn column_aligns(grid: &[Vec<Cell>], ncols: usize, head: usize, tol: f32) -> Vec
         .collect()
 }
 
-/// Rows with text in both columns `c` and `c + 1`.
-fn both(grid: &[Vec<Cell>], c: usize) -> usize {
+/// Rows with text in both columns `a` and `b`.
+fn both(grid: &[Vec<Cell>], a: usize, b: usize) -> usize {
     grid.iter()
         .filter(|row| {
-            row.get(c).is_some_and(|x| !x.is_empty())
-                && row.get(c + 1).is_some_and(|x| !x.is_empty())
+            row.get(a).is_some_and(|x| !x.is_empty()) && row.get(b).is_some_and(|x| !x.is_empty())
         })
         .count()
 }
 
-/// Whether the boundary between columns `c` and `c + 1` is supported (variant C).
-fn supported(grid: &[Vec<Cell>], c: usize, ncols: usize, tol: f32, min: usize) -> bool {
-    if both(grid, c) < min {
+/// Columns with a label in the header row and nothing below it, which a report writes
+/// when no row of the page has a value for them (achado 059: a wide JasperReports
+/// statement with one column empty on 9 of its 10 pages). Such a column never has
+/// [`MIN_BOTH`] rows with text, so its boundaries cannot be judged by its own cells. It
+/// counts as a column only when
+/// - the header row has a label in every column but the first (the corner may be empty):
+///   a stray word at the end of a first line that is not a header makes no column; and
+/// - its label is a cell gap ([`LINE_SPLIT_GAP`]) away from the labels beside it: two
+///   words of one label do not become two columns.
+///
+/// The first column is never one: an empty first column is how a wrapped row looks.
+fn blank_columns(grid: &[Vec<Cell>], ncols: usize) -> Vec<bool> {
+    let none = vec![false; ncols];
+    let Some((head, body)) = grid.split_first() else {
+        return none;
+    };
+    if body.len() < MIN_BOTH || head.iter().skip(1).any(Vec::is_empty) {
+        return none;
+    }
+    let size = |cell: &Cell| cell.iter().flatten().map(|w| w.size).fold(0.0, f32::max);
+    let apart = |a: &Cell, b: &Cell| match (cell_edges(a), cell_edges(b)) {
+        (Some(l), Some(r)) => r.0 - l.1 > LINE_SPLIT_GAP * size(a).max(size(b)),
+        _ => true,
+    };
+    let blank: Vec<bool> = (0..ncols)
+        .map(|c| {
+            c > 0
+                && body.iter().all(|r| r.get(c).is_none_or(Vec::is_empty))
+                && head.get(c).is_some_and(|label| {
+                    head.get(c - 1).is_none_or(|l| apart(l, label))
+                        && head.get(c + 1).is_none_or(|r| apart(label, r))
+                })
+        })
+        .collect();
+    // Two columns with values at least, or there is no grid to add the blank ones to.
+    if blank.iter().filter(|&&b| !b).count() < 2 {
+        return none;
+    }
+    blank
+}
+
+/// Whether the boundary between columns `c` and `c + 1` is supported (variant C). Next to
+/// a blank column ([`blank_columns`]) the columns with values on its two sides are judged
+/// instead; after the last column with values there is nothing left to judge.
+fn supported(grid: &[Vec<Cell>], c: usize, blank: &[bool], tol: f32, min: usize) -> bool {
+    let full = |k: &usize| !blank.get(*k).copied().unwrap_or(false);
+    let Some(l) = (0..=c).rev().find(full) else {
+        return false;
+    };
+    let Some(r) = (c + 1..blank.len()).find(full) else {
+        return true;
+    };
+    if both(grid, l, r) < min {
         return false;
     }
-    let a = alignment(grid, c, tol);
-    let b = alignment(grid, c + 1, tol);
-    a.right || a.center || a.left && c > 0 || b.left || b.center || b.right && c + 1 < ncols - 1
+    let last = !(r + 1..blank.len()).any(|k| full(&k));
+    let a = alignment(grid, l, tol);
+    let b = alignment(grid, r, tol);
+    a.right || a.center || a.left && l > 0 || b.left || b.center || b.right && !last
 }
 
 /// A cell line holds two words farther apart than a cell gap: a column boundary that
@@ -1331,14 +1381,14 @@ fn solve(rows: &[Phys], size: f32, tol: f32, rules: &RuleRows, min: usize) -> So
         let cols = split_cols(rows, &bounds);
         let logical = logical_rows(rows, &cols, size);
         let grid = cells(&cols, &logical);
-        let ncols = bounds.len() + 1;
+        let blank = blank_columns(&grid, bounds.len() + 1);
         // The weakest unsupported boundary goes first (fewest rows with text on both
         // sides, then the narrowest). A boundary the rules confirm stays.
         let bad = (0..bounds.len())
-            .filter(|&c| !supported(&grid, c, ncols, tol, min) && !rules.confirms(gaps[c], size))
+            .filter(|&c| !supported(&grid, c, &blank, tol, min) && !rules.confirms(gaps[c], size))
             .min_by(|&x, &y| {
-                both(&grid, x)
-                    .cmp(&both(&grid, y))
+                both(&grid, x, x + 1)
+                    .cmp(&both(&grid, y, y + 1))
                     .then((gaps[x].1 - gaps[x].0).total_cmp(&(gaps[y].1 - gaps[y].0)))
             });
         match bad {
@@ -3301,13 +3351,14 @@ mod tests {
         assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
     }
 
-    /// Three columns; the third holds only its header (Chrome `images`: the cells are
-    /// icons). Variant C rejects that boundary (one row with text on both sides).
-    fn icon_table() -> Page {
+    /// Three columns; the third holds its header and one value, so variant C rejects that
+    /// boundary (two rows with text on both sides).
+    fn sparse_table() -> Page {
         page(vec![
             column(&["Produtor", "LaTeX", "Typst", "Chrome"], |_| 50.0),
             column(&["Tags", "nao", "sim", "sim"], |_| 150.0),
             column(&["Resultado"], |_| 250.0),
+            block(&[("ok", 250.0, y(3))]),
         ])
     }
 
@@ -3326,15 +3377,76 @@ mod tests {
             .collect()
     }
 
+    /// achado 059: a column with its label and no value, in the middle and at the end
+    /// (`images`, LaTeX: the cells of the last one are icons).
+    #[test]
+    fn a_column_with_only_its_label_is_a_column() {
+        let p = page(vec![
+            column(&["Item", "Cimento", "Areia", "Brita"], |_| 50.0),
+            column(&["Lacre"], |_| 120.0),
+            column(&["Qtd", "120", "18", "22"], |t| r(t, 200.0)),
+            column(&["Unidade", "sacos", "m3", "m3"], |_| 220.0),
+            column(&["Visto"], |_| 290.0),
+        ]);
+        let ts = detect(&p, |_| true);
+        let (align, rows) = grid(&ts[0]);
+        assert_eq!(align.len(), 5);
+        assert_eq!(rows[0], ["Item", "Lacre", "Qtd", "Unidade", "Visto"]);
+        assert_eq!(rows[1], ["Cimento", "", "120", "sacos", ""]);
+        assert_eq!(rows.len(), 4);
+    }
+
+    /// The columns with values on the two sides of a blank one still have to be aligned.
+    #[test]
+    fn a_blank_column_does_not_support_its_neighbours() {
+        let xs = |t: &str| match t {
+            "Qtd" => 200.0,
+            "120" => 207.0,
+            "18" => 213.0,
+            _ => 203.0,
+        };
+        let p = page(vec![
+            column(&["Item", "Cimento", "Areia", "Brita"], |_| 50.0),
+            column(&["Lacre"], |_| 120.0),
+            column(&["Qtd", "120", "18", "22"], xs),
+        ]);
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
+    }
+
+    /// Text at the end of the first row is a column only under a full header, and only a
+    /// cell gap away from the label beside it.
+    #[test]
+    fn a_stray_word_in_the_first_row_is_not_a_column() {
+        // The second column has no label: the first row is not a header.
+        let p = page(vec![
+            column(&["Item", "Cimento", "Areia", "Brita"], |_| 50.0),
+            block(&[
+                ("120", 150.0, y(1)),
+                ("18", 150.0, y(2)),
+                ("22", 150.0, y(3)),
+            ]),
+            column(&["(cont.)"], |_| 250.0),
+        ]);
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
+        // `Valor` and `pago` 0.8 em apart: one label.
+        let p = page(vec![
+            column(&["Item", "Cimento", "Areia", "Brita"], |_| 50.0),
+            column(&["Valor", "12000", "18000", "22000"], |_| 150.0),
+            column(&["pago"], |_| 183.0),
+        ]);
+        assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
+    }
+
     #[test]
     fn partitioned_rules_confirm_a_boundary() {
-        let mut p = icon_table();
+        let mut p = sparse_table();
         assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));
         p.rules = partitioned(&[145.0, 245.0]);
         let ts = detect(&p, |_| true);
         let (_, rows) = grid(&ts[0]);
         assert_eq!(rows[0], ["Produtor", "Tags", "Resultado"]);
         assert_eq!(rows[1], ["LaTeX", "nao", ""]);
+        assert_eq!(rows[3], ["Chrome", "sim", "ok"]);
         // One rule row is not enough.
         p.rules.truncate(3);
         assert!(matches!(detect(&p, |_| true)[0].body, Body::Layout { .. }));

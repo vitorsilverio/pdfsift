@@ -137,7 +137,7 @@ struct Cand {
 pub(crate) fn step(prev: &Block, b: &Block) -> Option<f32> {
     let a = prev.lines.last()?.baseline;
     let c = b.lines.first()?.baseline;
-    (b.size > 0.0).then(|| (c - a) / b.size)
+    (b.size > 0.0).then_some((c - a) / b.size)
 }
 
 fn words_per_line(b: &Block) -> f32 {
